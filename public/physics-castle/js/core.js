@@ -169,6 +169,13 @@ function lampMatAt(d, z){
   for (const e of d.els.filter(e => e.type !== 'pol' && e.x < z).sort((p, q) => p.x - q.x)){ const L = e.x - pos; M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; pos = e.x; const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
   const L = z - pos; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]];
 }
+/* 램프가 낸 빛 중 경통 안 z까지 벽에 안 먹히고 온 몫 (렌즈와 상관없이 · 그림용). 점광원 람베르트: 각 θ 안의 몫 = sin²θ
+   흡수 벽: tanθ = a/z 안쪽만 남는다. 거울 벽: 벽에 k번 튕긴 빛은 R_WALL^k만큼 남는다 (lampOptics의 halo와 같은 식) */
+function lampReach(d, z){
+  const u = apR(d)/Math.max(z, 1e-6); let F = gAcc(u);
+  if (wallOf(d) === 'mirror') for (let k = 1; k < 80; k++){ const r = R_WALL**k; if (r < 1e-3) break; F += r*(gAcc((2*k + 1)*u) - gAcc((2*k - 1)*u)); }
+  return F;
+}
 /* 경통 안 z에서 실제로 있는 빛 (그림용): 첫 렌즈로 들어간 광선 중 z까지 벽에 안 닿은 것
    w = 그 광선들의 높이 최댓값(경통 반지름 이하), f = 첫 렌즈로 들어간 빛 중 남은 몫 (넓이 비²) */
 function lampSlice(d, z){

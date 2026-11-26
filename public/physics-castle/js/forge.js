@@ -43,11 +43,23 @@ function fTrace(toCm){
     const rec = {yIn:ay, uIn:au, byIn:by, buIn:bu, polIn:pol, tIn:t};
     if (e.type === 'convex'){ au -= ay/e.f; bu -= by/e.f; } else if (e.type === 'concave'){ au += ay/e.f; bu += by/e.f; }
     else { t *= pol == null ? .5 : cos2(e.theta - pol); pol = e.theta; }
-    rec.uOut = au; info[e.id] = rec; samples.push({x:pos, w:Math.abs(ay) + Math.abs(by), t, pol});
+    rec.uOut = au; info[e.id] = rec; samples.push({x:pos, w:Math.abs(ay) + Math.abs(by), t, pol, post:true});
   }
   go(toCm);
   // 램프: 빔 반지름은 지나가는 광선 다각형으로 (벽에 먹힌 광선 빼고) · 레이저: 광선 두 개
-  if (!fIsLaser()){ for (const q of samples){ const sl = lampSlice(d, q.x); q.w = sl.w; q.f = sl.f; } return {samples, w:lampW(d, toCm), t, pol, info}; }
+  /* 램프: 첫 렌즈 전까지는 렌즈가 없는 것처럼 — 빛이 사방으로 퍼져 경통을 꽉 채우고, 벽에 먹힌 만큼 어두워진다 (lampReach)
+     첫 렌즈부터는 그 렌즈에 들어간 광선만 따라간다 (lampSlice). 거울 벽은 튕긴 빛이 경통을 계속 채운다. q.F = 램프가 낸 빛 중 남은 몫 */
+  if (!fIsLaser()){
+    const o = lampOptics(d), b = lampBundle(d), x1 = b.x1, a = o.a, base = o.core/gAcc(o.u), mir = wallOf(d) === 'mirror' && o.halo > 0;
+    for (const k of [.04, .12, .25, .45, .7, 1, 1.5, 2.2, 3.2, 5, 8]){ const z = k*a; if (z >= Math.min(x1, toCm)) break; const prev = samples.filter(q => q.x <= z).pop(); samples.push({x:z, t:prev.t, pol:prev.pol}); }
+    samples.sort((p, q) => p.x - q.x);
+    for (const q of samples){
+      if (q.x <= 0){ q.w = o.ls; q.F = 1; }
+      else if (q.x < x1 || (q.x === x1 && !q.post)){ q.w = a; q.F = lampReach(d, q.x); }
+      else { const sl = lampSlice(d, q.x); q.w = mir ? Math.max(sl.w, a) : sl.w; q.F = (o.core*sl.f + o.halo)/base; }
+    }
+    return {samples, w:lampW(d, toCm), t, pol, info, out:(o.core*b.vig + o.halo)/base};
+  }
   return {samples, w:Math.abs(ay) + Math.abs(by), t, pol, info};
 }
 /* 광선 A(가운데에서 출발)가 축을 지나는 곳 = 상(초점) 위치 */
@@ -123,7 +135,7 @@ function buildBench(){
   for (const e of F.free){ const g = part(e.type, e.type === 'pol' ? {theta:e.theta, R:BAR_R - .05} : {f:e.f*fCS(), R:BAR_R - .05}); g.position.set(bToW(e.x), BEAM_Y, 0); fAddPick(g, {kind:'free', id:e.id}); if (fIsSel('free', e.id)) fRing(bToW(e.x), 0); }
   if (!hide && fReady() && p){
     const tr = fTrace(L);
-    fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:q.f == null ? 1 : Math.max(.05, Math.sqrt(q.f))})), col, true, false, !F.learn && !fIsLaser() ? .3 : .65);   // 벽에 먹힌 만큼 어두워진다 · 보조선이 보이게 옅게
+    fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:q.F == null ? 1 : clamp(1 + Math.log10(Math.max(q.F, 1e-6))/3.5, .06, 1)})), col, true, false, !F.learn && !fIsLaser() ? .3 : .65);   // 램프 빛 중 남은 몫만큼 어두워진다(로그 눈금) · 보조선이 보이게 옅게
     if (!F.learn && !fIsLaser()) fDrawRays(d, RS);
     const imgs = fImages(); let exitTxt = [];
     for (const im of imgs){
@@ -131,7 +143,7 @@ function buildBench(){
         const l = label(fIsLaser() ? '초점' : '상', {size:18, h:.016}); l.position.set(X, BEAM_Y + .75, 0); fDyn.add(l); }
       else exitTxt.push(`${fIsLaser() ? '초점' : '상'} ${r1(im.at/100)} m`);
     }
-    const vg = fIsLaser() ? 1 : lampBundle(d).vig, pct = vg < .005 ? '거의 다' : `${Math.round((1 - vg)*100)}%`, lost = vg < .995 ? (F.wall === 'mirror' ? ` · ${pct} 벽에서 튕겨 번짐` : ` · 렌즈 뒤 벽에 ${pct} 먹힘`) : '';
+    const lost = fIsLaser() ? '' : ` · 램프 빛의 ${fmtShare(tr.out)} 나가요`;
     const ex = label(['경통 밖으로 →', (exitTxt.length ? exitTxt.join(' · ') : `출구 빔 반지름 ${r1(tr.w)} cm`) + lost], {size:20, color:'#ffffff', sub:'#ffd9b8', bg:'rgba(10,36,64,.9)', h:.018}); ex.position.set(BX1 - 2.4, BEAM_Y + 2.9, 0); fDyn.add(ex);
   }
   if (hide){ const l = label('시험 발사 전', {size:22, color:'#ffffff', bg:'rgba(10,36,64,.9)', h:.018, bold:true}); l.position.set(BX1 - 2.4, BEAM_Y + 2.9, 0); fDyn.add(l); }
@@ -175,6 +187,7 @@ function lampGeo(src, Rw){
    표면은 공이면 그 점의 바깥쪽(법선 쪽 반구)으로만 빛이 나간다. 방향은 고정(축과 나란히 · 조금 · 많이 비스듬히), 렌즈를 만날 때마다 꺾인다
    (빛나는 공을 앞에서 보면 같은 반지름의 빛나는 원판과 같아서, 계산은 원판 램프로 해도 같다)
    흡수 벽은 닿은 곳에 빨간 점 · 거울 벽은 튕긴다. 화살표가 빛이 가는 방향으로 흘러간다 */
+const fmtShare = f => { const p = f*100; return p >= 10 ? `${Math.round(p)}%` : p >= 1 ? `${p.toFixed(1)}%` : p >= .01 ? `${p.toFixed(2)}%` : '0.01% 미만'; };
 function benchLamp(src, lg){
   if (src === 'bulb' || src === 'fluo') return lampModel(src, lg.s);
   const g = new THREE.Group(), R = lg.Rw, S = SOURCES[src];
