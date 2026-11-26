@@ -169,6 +169,16 @@ function lampMatAt(d, z){
   for (const e of d.els.filter(e => e.type !== 'pol' && e.x < z).sort((p, q) => p.x - q.x)){ const L = e.x - pos; M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; pos = e.x; const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
   const L = z - pos; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]];
 }
+/* 경통 안 z에서 실제로 있는 빛 (그림용): 첫 렌즈로 들어간 광선 중 z까지 벽에 안 닿은 것
+   w = 그 광선들의 높이 최댓값(경통 반지름 이하), f = 첫 렌즈로 들어간 빛 중 남은 몫 (넓이 비²) */
+function lampSlice(d, z){
+  const b = lampBundle(d);
+  if (z >= b.B) return {w:lampW(d, z), f:b.vig};
+  let P = b.P1; const A1 = polyArea(b.P1);
+  if (z > b.planes[0].x){ for (const pl of b.planes.slice(1)) if (pl.x < z && P.length) P = clipPlane(P, pl.m, b.a); if (P.length) P = clipPlane(P, lampMatAt(d, z), b.a); }
+  const M = lampMatAt(d, z);
+  return {w:P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0), f:A1 > 0 ? (polyArea(P)/A1)**2 : 0};
+}
 /* z에서 빔 반지름 = 지나가는 광선(다각형 꼭짓점) 높이의 최댓값 */
 function lampW(d, z){ const b = lampBundle(d), M = lampMatAt(d, z); return b.P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0); }
 /* 경통 밖에서 빔이 가장 가는 곳(허리 · 초점): 반지름은 꼭짓점 광선들의 |y + uL| 최댓값 = L에 대해 아래로 볼록 → 삼분 탐색 */
@@ -178,26 +188,29 @@ function lampWaist(d){
   let lo = 0, hi = 1e6; for (let k = 0; k < 120; k++){ const m1 = lo + (hi - lo)/3, m2 = hi - (hi - lo)/3; if (f(m1) <= f(m2)) hi = m2; else lo = m1; }
   return {z:b.B + lo, w:f(lo)};
 }
-/* 그림용 광선 3개: 램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 가장자리 → 첫 렌즈 가운데(주광선)
-   흡수 벽이면 벽에 닿는 곳에서 끝, 거울 벽이면 튕긴다. 반환: [[z, y], …] (cm) */
-function lampRays(d, zEnd){
+/* 광선 하나 따라가기 (그림용): 램프 면 앞뒤 z₀(cm, 램프 표면은 0보다 뒤일 수 있음)에서 높이 y₀ · 기울기 u로 출발
+   경통 입구(z = 0)부터 벽(|y| = a): 흡수 벽이면 거기서 끝, 거울 벽이면 튕긴다. 렌즈에서 u += −y/f (볼록) · +y/f (오목). 반환 점: [[z, y], …] (cm) */
+function traceRay(d, z0, y0, u, zEnd){
   const b = lampBundle(d), a = b.a, mir = wallOf(d) === 'mirror', B = b.B, els = d.els.filter(e => e.type !== 'pol' && e.x <= B).sort((p, q) => p.x - q.x);
-  const starts = [[0, a/b.x1, 'edge'], [0, -a/b.x1, 'edge'], [b.ls, -b.ls/b.x1, 'chief']];
-  return starts.map(([y0, u0, kind]) => {
-    let y = y0, u = u0, z = 0, alive = true, bounce = 0; const pts = [[0, y]];
-    const run = zTo => {   // 경통 안 직진: 벽에 닿으면 흡수 또는 반사
-      while (alive && z < zTo - 1e-9){
-        const yE = y + u*(zTo - z);
-        if (Math.abs(yE) <= a*(1 + 1e-6)){ y = yE; z = zTo; pts.push([z, y]); break; }
-        const zw = z + (Math.sign(u)*a - y)/u; pts.push([zw, Math.sign(u)*a]);
-        if (!mir || ++bounce > 40){ alive = false; break; }
-        y = Math.sign(u)*a; z = zw; u = -u;
-      }
-    };
-    for (const e of els){ run(e.x); if (!alive) break; const p = e.type === 'convex' ? -1/e.f : 1/e.f; u += p*y; }
-    if (alive){ run(B); if (alive && zEnd > B){ pts.push([zEnd, y + u*(zEnd - B)]); } }
-    return {kind, pts, alive};
-  });
+  let y = y0, z = z0, alive = true, bounce = 0; const pts = [[z, y]];
+  if (z < 0){ y += u*(0 - z); z = 0; pts.push([0, y]); if (Math.abs(y) > a*(1 + 1e-6)) return {pts, alive:false}; }
+  const run = zTo => {
+    while (alive && z < zTo - 1e-9){
+      const yE = y + u*(zTo - z);
+      if (Math.abs(yE) <= a*(1 + 1e-6)){ y = yE; z = zTo; pts.push([z, y]); break; }
+      const zw = z + (Math.sign(u)*a - y)/u; pts.push([zw, Math.sign(u)*a]);
+      if (!mir || ++bounce > 40){ alive = false; break; }
+      y = Math.sign(u)*a; z = zw; u = -u;
+    }
+  };
+  for (const e of els){ if (e.x < z) continue; run(e.x); if (!alive) break; u += (e.type === 'convex' ? -1 : 1)*y/e.f; }
+  if (alive){ run(B); if (alive && zEnd > B) pts.push([zEnd, y + u*(zEnd - B)]); }
+  return {pts, alive};
+}
+/* 대표 광선 3개: 램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 끝 → 첫 렌즈 가운데 */
+function lampRays(d, zEnd){
+  const b = lampBundle(d), a = b.a;
+  return [[0, a/b.x1, 'edge'], [0, -a/b.x1, 'edge'], [b.ls, -b.ls/b.x1, 'chief']].map(([y0, u0, kind]) => Object.assign({kind}, traceRay(d, 0, y0, u0, zEnd)));
 }
 /* 대형 무기(6.4): 같은 광원 N개를 한 경통에 묶는다(mods) → 광출력 N배 · 전기 N배 */
 const modsOf = d => d.mods || 1;

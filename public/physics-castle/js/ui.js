@@ -417,6 +417,7 @@ function frame(){
     const span = X_OUT - X_REAR - .3;
     for (const ph of fAnim.photons || []){ const s = (time*.9 + ph.userData.phase) % 2, f = s < 1 ? s : 2 - s; ph.position.set(X_REAR + .15 + f*span, BEAM_Y + ph.userData.dy, ph.userData.dz); }
     if (fAnim.ring) fAnim.ring.scale.setScalar(1 + .04*Math.sin(time*4));
+    fFlowArrows(time);
     if (fAnim.body) fAnim.body.material.emissiveIntensity = fAnim.hit ? .25 + .35*Math.abs(Math.sin(time*14)) : .1;
   } else if (G.mode === 'town' || G.mode === 'keep') roamTick(dt, time);   // 6.5 마을 · 성주관 걷기 (town3d.js)
   else if (G.mode === 'train' || G.mode === 'solar' || G.mode === 'dress'){ if (G.mode === 'solar') updateLab(dt); if (G.mode === 'dress'){ if (!dDrag) dSpin += dt*.4; dHero.rotation.y = dSpin; } }

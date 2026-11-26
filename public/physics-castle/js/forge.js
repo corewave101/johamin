@@ -47,7 +47,7 @@ function fTrace(toCm){
   }
   go(toCm);
   // 램프: 빔 반지름은 지나가는 광선 다각형으로 (벽에 먹힌 광선 빼고) · 레이저: 광선 두 개
-  if (!fIsLaser()){ for (const q of samples) q.w = lampW(d, q.x); return {samples, w:lampW(d, toCm), t, pol, info}; }
+  if (!fIsLaser()){ for (const q of samples){ const sl = lampSlice(d, q.x); q.w = sl.w; q.f = sl.f; } return {samples, w:lampW(d, toCm), t, pol, info}; }
   return {samples, w:Math.abs(ay) + Math.abs(by), t, pol, info};
 }
 /* 광선 A(가운데에서 출발)가 축을 지나는 곳 = 상(초점) 위치 */
@@ -115,15 +115,16 @@ function buildBench(){
   // 광원
   if (fIsLaser()) buildCavity(hide, p, col);
   else {
-    const g = new THREE.Group(), lm = lampModel(F.source, clamp(.25 + 1.5*lampR(d)/apR(d), .3, 1.75)); g.add(lm); g.add(post()); g.position.set(X_LAMP, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(X_LAMP, 0);
+    const lg = lampGeo(F.source, lampR(d)*RS), g = new THREE.Group(), lm = benchLamp(F.source, lg); if (lg.rot) lm.rotation.x = Math.PI/2;
+    g.add(lm); g.add(post()); g.position.set(lg.X, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(lg.X, 0);
     const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${+lampR(d).toFixed(1)} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(X_LAMP + .6, .2, BAR_R + 2.0); fDyn.add(lab);
     if (!hide){ const glow = new THREE.PointLight(new THREE.Color(col), 1.2, 6); glow.position.set(X_LAMP, BEAM_Y + .3, 0); fDyn.add(glow); }
   }
   for (const e of F.free){ const g = part(e.type, e.type === 'pol' ? {theta:e.theta} : {f:e.f*fCS()}); g.position.set(bToW(e.x), BEAM_Y, 0); fAddPick(g, {kind:'free', id:e.id}); if (fIsSel('free', e.id)) fRing(bToW(e.x), 0); }
   if (!hide && fReady() && p){
-    const tr = fTrace(L), rays = !F.learn && !fIsLaser();
-    fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:1})), col, true, rays);
-    if (rays) fDrawRays(d, col, RS);
+    const tr = fTrace(L);
+    fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:q.f == null ? 1 : Math.max(.05, Math.sqrt(q.f))})), col, true, false, !F.learn && !fIsLaser() ? .3 : .65);   // 벽에 먹힌 만큼 어두워진다 · 보조선이 보이게 옅게
+    if (!F.learn && !fIsLaser()) fDrawRays(d, RS);
     const imgs = fImages(); let exitTxt = [];
     for (const im of imgs){
       if (im.at <= L){ const X = bToW(im.at); const dot = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), new THREE.MeshBasicMaterial({color:0xffffff})); dot.position.set(X, BEAM_Y, 0); fDyn.add(dot);
@@ -162,24 +163,69 @@ function buildRange(){
   fAnim.hit = hide ? 0 : hit.v; if (hit.v && !hide) bumpBest(hit.v);
 }
 /* s: [{X, r, t, pol, b}] 월드 좌표 · 반지름 · 세기 */
-/* 7.0 자유 설계: 빛 다발 대신 광선 3개 (램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 끝 → 첫 렌즈 가운데)
-   흡수 벽은 닿은 곳에 빨간 점 · 거울 벽은 튕긴다. 경통 밖으로 조금 더 그린다. 위에서 내려다보니 수평면(z)에 그린다 */
-function fDrawRays(d, colorHex, RS){
-  const cs = fCS(), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
-  const stick = (p, q, color, r, op) => { const a = V(bToW(p[0]), BEAM_Y, -p[1]*RS), b = V(bToW(q[0]), BEAM_Y, -q[1]*RS), len = a.distanceTo(b); if (len < 1e-4) return;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6, 1), new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, depthWrite:false}));
-    m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); fDyn.add(m); };
-  for (const ray of lampRays(d, zEnd)){
-    const color = ray.kind === 'chief' ? 0xffd28a : new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), .35), pts = ray.pts;
-    for (let i = 1; i < pts.length; i++){
-      let p = pts[i - 1], q = pts[i];
-      if (Math.abs(q[1])*RS > yMax){ const k = (Math.sign(q[1])*yMax/RS - p[1])/(q[1] - p[1]); q = [p[0] + k*(q[0] - p[0]), p[1] + k*(q[1] - p[1])]; stick(p, q, color, .05, .95); break; }
-      stick(p, q, color, .05, .95);
+/* 7.0 램프 모형: 지름 방향 반지름 = 램프 반지름(그림 비율 RS) · 앞쪽 표면이 광학 0 cm(경통 입구 BX0)
+   백열전구 · LED는 공(돔) 표면, 형광등은 관을 가로로 눕힌다 */
+function lampGeo(src, Rw){
+  Rw = Math.max(.1, Rw);
+  if (src === 'bulb'){ const s = Rw/.55; return {s, X:BX0 - Rw, surf:'ball', Rw}; }
+  if (src === 'fluo'){ const s = Rw/.8; return {s, X:BX0 - .18*s, surf:'flat', Rw, rot:true}; }
+  const s = Rw/.3; return {s, X:BX0 - Rw, surf:'ball', Rw};   // LED · UV · 디스플레이: 빛나는 돔(반지름 .3)
+}
+/* 7.0 자유 설계 보조선: 램프 표면 여러 점(위 · 가운데 · 아래)에서 여러 방향으로 나가는 광선
+   표면은 공이면 그 점의 바깥쪽(법선 쪽 반구)으로만 빛이 나간다. 방향 = 첫 렌즈 위 테두리 · 가운데 · 아래 테두리, 그리고 벽으로 가는 비스듬한 빛
+   (빛나는 공을 앞에서 보면 같은 반지름의 빛나는 원판과 같아서, 계산은 원판 램프로 해도 같다)
+   흡수 벽은 닿은 곳에 빨간 점 · 거울 벽은 튕긴다. 화살표가 빛이 가는 방향으로 흘러간다 */
+function benchLamp(src, lg){
+  if (src === 'bulb' || src === 'fluo') return lampModel(src, lg.s);
+  const g = new THREE.Group(), R = lg.Rw, S = SOURCES[src];
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 12, 0, Math.PI*2, 0, Math.PI/2), std(0xf2f5ff, {emissive:new THREE.Color(S.color).lerp(new THREE.Color(0xffffff), .5), emissiveIntensity:1.1, transparent:true, opacity:.95}));
+  dome.rotation.z = -Math.PI/2; g.add(dome);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.5*R, 1.5*R), std(0x2b3346, {metalness:.5})); board.position.x = -.08; g.add(board);
+  return g;
+}
+function fDrawRays(d, RS){
+  const cs = fCS(), b = lampBundle(d), a = b.a, x1 = b.x1, ls = lampR(d), lg = lampGeo(F.source, ls*RS), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
+  const W = (z, y) => V(bToW(z), BEAM_Y, -y*RS);
+  // 표면 점 (cm 좌표 z ≤ 0, y) + 바깥 법선 (그림 공간)
+  const pts = lg.surf === 'ball' ? [55, 0, -55].map(deg => { const f = rad(deg), Rw = lg.Rw, xw = BX0 - Rw + Rw*Math.cos(f); return {z:(xw - BX0)/cs, y:Math.min(ls, Rw*Math.sin(f)/RS), nx:Math.cos(f), ny:Math.sin(f)}; })
+    : [.8, 0, -.8].map(k => ({z:0, y:k*ls, nx:1, ny:0}));
+  const tz = Math.min(x1*.45, x1 - .5);
+  const lines = [], arrows = [];
+  for (const p of pts) for (const [zt, yt] of [[x1, a*.97], [x1, 0], [x1, -a*.97], ...(p.y > 1e-9 ? [[tz, a]] : p.y < -1e-9 ? [[tz, -a]] : [])]){   // 렌즈 위 · 가운데 · 아래 + 자기 쪽 벽
+    if (zt <= p.z + .01) continue;
+    const u = (yt - p.y)/(zt - p.z), dx = cs, dy = u*RS;      // 그림 공간 방향
+    if (p.nx*dx + p.ny*dy <= .05*Math.hypot(dx, dy)) continue;  // 공 표면 안쪽으로는 안 나간다
+    const r = traceRay(d, p.z, p.y, u, zEnd); let P = r.pts.map(([z, y]) => W(z, y));
+    // 경통 밖에서 화면 밖으로 너무 나가면 자른다
+    for (let i = 1; i < P.length; i++) if (Math.abs(P[i].z) > yMax){ const k = (Math.sign(P[i].z)*yMax - P[i-1].z)/(P[i].z - P[i-1].z); P = P.slice(0, i).concat([P[i-1].clone().lerp(P[i], k)]); break; }
+    lines.push({P, alive:r.alive});
+  }
+  const matOn = new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:.9, depthWrite:false}), matOff = new THREE.MeshBasicMaterial({color:0xffb0a0, transparent:true, opacity:.55, depthWrite:false});
+  const stick = (p, q, mat) => { const len = p.distanceTo(q); if (len < 1e-4) return; const m = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, len, 5, 1), mat);
+    m.position.copy(p).add(q).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), q.clone().sub(p).normalize()); m.renderOrder = 3; fDyn.add(m); };
+  for (const ln of lines){
+    for (let i = 1; i < ln.P.length; i++) stick(ln.P[i-1], ln.P[i], ln.alive ? matOn : matOff);
+    if (!ln.alive){ const e = ln.P[ln.P.length - 1], dot = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({color:0xff5a5a})); dot.position.copy(e); fDyn.add(dot); }
+    const seg = []; let cum = 0; for (let i = 1; i < ln.P.length; i++){ const l = ln.P[i-1].distanceTo(ln.P[i]); if (l < 1e-4) continue; seg.push({a:ln.P[i-1], b:ln.P[i], l, c0:cum}); cum += l; }
+    if (cum < .05) continue;
+    for (let k = 0; k < Math.max(1, Math.round(cum/4)); k++){
+      const ar = new THREE.Mesh(new THREE.ConeGeometry(.075, .24, 8), new THREE.MeshBasicMaterial({color:ln.alive ? 0xffffff : 0xffc2b5, transparent:true, opacity:.95, depthWrite:false}));
+      ar.renderOrder = 4; ar.userData = {seg, L:cum, ph:k/Math.max(1, Math.round(cum/4)) + Math.random()*.1}; fDyn.add(ar); arrows.push(ar);
     }
-    if (!ray.alive){ const e = pts[pts.length - 1]; const x = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color:0xff5a5a})); x.position.set(bToW(e[0]), BEAM_Y, -e[1]*RS); fDyn.add(x); }
+  }
+  fAnim.arrows = arrows;
+}
+/* 화살표를 광선 따라 흘린다 (ui.js frame에서 부름) */
+const _upY = new THREE.Vector3(0, 1, 0);
+function fFlowArrows(time){
+  for (const ar of fAnim.arrows || []){
+    const u = ar.userData, s = (time*2.2 + u.ph*u.L) % u.L; let g = u.seg[u.seg.length - 1];
+    for (const q of u.seg) if (s < q.c0 + q.l){ g = q; break; }
+    const t = clamp((s - g.c0)/g.l, 0, 1); ar.position.copy(g.a).lerp(g.b, t);
+    ar.quaternion.setFromUnitVectors(_upY, g.b.clone().sub(g.a).normalize());
   }
 }
-function fDrawBeam(s, colorHex, inBarrel, polOnly){
+function fDrawBeam(s, colorHex, inBarrel, polOnly, op = .65){
   const base = new THREE.Color(colorHex), seg = 18, pos = [], cols = [], idx = [];
   s.forEach((q, i) => {
     const b = q.t > .002 ? Math.max(.06, q.t*q.b) : 0;
@@ -187,7 +233,7 @@ function fDrawBeam(s, colorHex, inBarrel, polOnly){
     if (i) for (let j = 0; j < seg; j++){ const a0 = (i-1)*seg + j, a1 = (i-1)*seg + (j+1)%seg, b0 = i*seg + j, b1 = i*seg + (j+1)%seg; idx.push(a0, b0, a1, a1, b0, b1); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
-  if (!polOnly) fDyn.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.65, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})));
+  if (!polOnly) fDyn.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:op, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})));
   const X0 = s[0].X, X1 = s[s.length - 1].X, n = inBarrel ? 6 : Math.max(2, Math.round((X1 - X0)/1.8));
   for (let k = 1; k < n; k++){
     const X = X0 + (X1 - X0)*k/n; let q = s[0]; for (const z of s){ if (z.X <= X) q = z; else break; }
