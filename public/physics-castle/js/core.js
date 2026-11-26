@@ -55,7 +55,7 @@ const PUMPS = [
 ];
 const PRICE = {mirror:10, convex:30, concave:30, pol:20};
 const BARRELS = [{L:20, price:0}, {L:40, price:15}, {L:80, price:40}, {L:120, price:70}, {L:160, price:110}];
-const barrelPrice = L => (BARRELS.find(b => b.L === L) || BARRELS[0]).price;
+const barrelPrice = L => L > 160 ? Math.round(110 + (L - 160)*.5) : (BARRELS.find(b => b.L === L) || BARRELS[0]).price;   // 160 cm 넘는 건 대형 포 경통
 /* 몬스터 = 광전관에 물린 저항 R. W는 일함수 */
 const FOES = {
   ag:{name:'산화세슘 젤리', short:'젤리', W:1.1, R:3,  color:'#ff9ad5', hp:40,  speed:4.6, reward:6,  wall:1, drop:3, rb:30},
@@ -96,32 +96,66 @@ function specOf(d){
   return SPEC[d.source];
 }
 function capMult(){ const r = G.research; return r.ap2 ? 16 : r.ap1 ? 9 : r.doublet ? 6 : 4; }
-/* 큰 렌즈 · 겹렌즈 연구: 램프에서 퍼져 나가는 빛을 렌즈가 더 많이 받아 모은다 (렌즈 지름 ∝ √capMult → 모으는 빛 ×√(capMult/4)) */
-const lampGain = () => Math.sqrt(capMult()/4);
 function minWOf(d){ return isLaser(d) ? LASER_WMIN/Math.sqrt(capMult()/4) : 0; }
+/* ═════════ 7.0 경통 구경 · 램프 크기 · 경통 벽 (사용자: "사람만 한 괴물한테 1 cm 전구는 이상함 · 전등을 크게 · 경통은 인치로 · 거울 또는 흡수")
+   구경 inch: 경통 안지름(인치). 반지름 a = inch × 1.27 cm. 대장간은 10″까지(큰 건 연구), 그 위는 대형 무기 공방
+   램프 반지름 ls: 0.2 cm ~ a. 빛 · 전기 모두 램프 넓이(ls²)에 비례
+   램프는 사방(람베르트)으로 빛을 낸다 → 첫 렌즈(없으면 경통 출구, 거리 x₁)가 받는 몫 = sin²θ, tanθ = a/x₁
+     → 렌즈를 램프에 붙일수록 많이 모으지만, 상이 커진다(배율 = 상 거리/x₁). 멀리서 몸에 맞는 빛은 결국 구경 넓이에 비례(휘도 보존)
+   기준(LS_REF = 2.54 cm 램프, 2″, 렌즈 80 cm)에서 예전 광출력 out · 전기 draw와 같다
+   흡수 벽: 뒤쪽 렌즈 · 출구에서 빔이 a보다 크면 (a/h)²만 지나간다
+   거울 벽: 벽에 닿은 빛이 튕겨 살아남는다(한 번에 R_WALL). 튕긴 빛은 비스듬해서 넓게 퍼지는 '번진 빛'(halo)이 된다
+     k번 튕기는 기울기 구간: (2k − 1)a/x₁ ~ (2k + 1)a/x₁ */
+const INCH_CM = 2.54, LS_REF = 2.54, U_REF = 2.54/80, LS_MIN = .2, R_WALL = .9;
+const FORGE_INCH = [{in:2, price:0}, {in:4, price:20}, {in:6, price:45, research:'doublet'}, {in:8, price:80, research:'ap1'}, {in:10, price:120, research:'ap2'}];
+const SIEGE_INCH = [{in:16, price:260}, {in:24, price:480}, {in:40, price:900}];
+const WALLS = {black:{name:'흡수 경통', price:0, sub:'벽에 닿은 빛은 사라져요'}, mirror:{name:'거울 경통', price:35, sub:'벽에서 튕겨 살아남지만 비스듬히 퍼져요'}};
+const inchOf = d => d.inch || 2;
+const inchOk = q => !q.research || G.research[q.research];
+const maxForgeInch = () => Math.max(...FORGE_INCH.filter(inchOk).map(q => q.in));
+const apR = d => inchOf(d)*INCH_CM/2;
+const lampR = d => clamp(d.ls ?? LS_REF, LS_MIN, apR(d));
+const wallOf = d => d.wall === 'mirror' ? 'mirror' : 'black';
+const gAcc = u => u*u/(1 + u*u);   // sin²θ (tanθ = u)
+const firstLensX = d => { const e = d.els.find(q => q.type !== 'pol'); return e ? e.x : barrelOf(d); };
+/* 램프 광학: 모은 빛(core) · 번진 빛(halo) · 시작 광선 */
+function lampOptics(d){
+  const s = srcOf(d), a = apR(d), ls = lampR(d), x1 = Math.max(1, firstLensX(d)), u = a/x1;
+  const base = s.out*(ls/LS_REF)**2/gAcc(U_REF)*(d.source === 'disp' && d.pix && d.pix !== 'w' ? 1/3 : 1);
+  let halo = 0, hu2 = 0;
+  if (wallOf(d) === 'mirror') for (let k = 1; k < 80; k++){ const r = R_WALL**k; if (r < 1e-3) break; const u0 = (2*k - 1)*u, u1 = (2*k + 1)*u, dp = base*r*(gAcc(u1) - gAcc(u0)); halo += dp; hu2 += dp*(k*2*u)**2; }
+  return {core:base*gAcc(u), halo, hu:halo > 0 ? Math.sqrt(hu2/halo) : 0, u, a, ls, x1};
+}
+/* 시작 광선 두 개 (cm · 기울기): A = 가운데에서 출발, B = 광원 가장자리에서 평행. 빔 반지름 ≈ |A| + |B| */
+function rayStart(d){ const s = srcOf(d); if (isLaser(d)) return {ay:s.r0, au:0, by:0, bu:s.th}; const o = lampOptics(d); return {ay:0, au:o.u, by:o.ls, bu:0}; }
 /* 대형 무기(6.4): 같은 광원 N개를 한 경통에 묶는다(mods) → 광출력 N배 · 전기 N배 */
 const modsOf = d => d.mods || 1;
-function srcPower(d){ return modsOf(d)*(isLaser(d) ? (d.medium && d.pump ? powerAt(d.pump, d.R, d.loss ?? LOSS)*LASER_MW : 0) : srcOf(d).out*lampGain()*(d.source === 'disp' && d.pix && d.pix !== 'w' ? 1/3 : 1)); }
-function drawOf(d){ return modsOf(d)*(isLaser(d) ? .4 + .2*d.pump + (MEDIA[d.medium] && MEDIA[d.medium].research ? .3 : 0) : srcOf(d).draw); }
+function srcPower(d){ if (isLaser(d)) return modsOf(d)*(d.medium && d.pump ? powerAt(d.pump, d.R, d.loss ?? LOSS)*LASER_MW : 0); const o = lampOptics(d); return modsOf(d)*(o.core + o.halo); }
+function drawOf(d){ return modsOf(d)*(isLaser(d) ? .4 + .2*d.pump + (MEDIA[d.medium] && MEDIA[d.medium].research ? .3 : 0) : srcOf(d).draw*(lampR(d)/LS_REF)**2); }
 function beamColor(d){ if (isLaser(d)) return MEDIA[d.medium].color; if (d.source === 'disp' && d.pix && d.pix !== 'w') return PIX[d.pix].color; return srcOf(d).color; }
 function withPol(els, theta){ if (theta == null) return els; let done = false; return els.map(e => (!done && e.type === 'pol') ? (done = true, Object.assign({}, e, {theta})) : e); }
 const fmtF = f => f >= 1000 ? `${+(f/100).toFixed(2)} m` : `${+f.toFixed(1)} cm`;
 const fmtLen = cm => Math.abs(cm) >= 100 ? `${+(cm/100).toFixed(2)} m` : `${+cm.toFixed(1)} cm`;
 /* 광선 추적: 경통 0 cm = 광원(램프) 또는 출력 거울(레이저). 거리는 m로 받아 cm로 계산 */
 function traceD(d, distM, polTheta){
-  const s = srcOf(d), els = withPol(d.els, polTheta), dist = distM*100;
-  let ay, au, by, bu;
-  if (isLaser(d)){ ay = s.r0; au = 0; by = 0; bu = s.th; } else { ay = 0; au = s.div; by = s.s; bu = 0; }
-  let pos = 0, pol = s.pol, t = 1;
+  const s = srcOf(d), els = withPol(d.els, polTheta), dist = distM*100, lam = !isLaser(d), o = lam ? lampOptics(d) : null, a = apR(d), black = wallOf(d) === 'black';
+  let {ay, au, by, bu} = rayStart(d);
+  let pos = 0, pol = s.pol, t = 1, vig = 1, first = true, h1 = 0;
+  // 첫 렌즈 테두리가 빛 다발을 반지름 a로 자른다 → 그 뒤 다발 폭 ≈ h·a/h₁ (h = |A| + |B|, h₁ = 첫 렌즈에서의 h). 그게 a를 넘으면 흡수 벽이 자른다
+  const clip = () => { const h = Math.abs(ay) + Math.abs(by); if (lam && black && h > h1*1.0001) vig *= (h1/h)**2; };
   for (const e of els){
     if (e.x >= dist) break;
     const L = e.x - pos; ay += au*L; by += bu*L; pos = e.x;
+    if (e.type !== 'pol'){ if (!first) clip(); else h1 = Math.abs(ay) + Math.abs(by); first = false; }
     if (e.type === 'convex'){ au -= ay/e.f; bu -= by/e.f; }
     else if (e.type === 'concave'){ au += ay/e.f; bu += by/e.f; }
     else { t *= pol == null ? .5 : cos2(e.theta - pol); pol = e.theta; }
   }
+  const B = barrelOf(d); if (pos < B && dist > B){ const L = B - pos; ay += au*L; by += bu*L; pos = B; if (!first) clip(); }
   const L = dist - pos; ay += au*L; by += bu*L;
-  return {w:Math.abs(ay) + Math.abs(by), t, pol};
+  // 번진 빛: 경통 출구(반지름 a)에서 기울기 hu로 퍼진다
+  const hw = o && o.halo > 0 ? a + o.hu*Math.max(0, dist - B) : 0;
+  return {w:Math.abs(ay) + Math.abs(by), t, pol, vig, core:o ? o.core*vig : null, halo:o ? o.halo : 0, hw};
 }
 /* 여러 파장 광전관 + 저항 R (적의 몸 = 금속판, 적의 저항 R)
    전자가 R에 흐르면 R 양 끝에 u = I·R가 생기고, 이 u가 광전관에 역전압으로 걸린다.
@@ -154,21 +188,26 @@ function hitD(d, foe, dist, armor, polTheta, scaleOverride){
   if (!sp.some(([nm, w]) => w > 0 && 1240/nm > foe.W)) return Object.assign(zero('E < W'), {w:tr.w});
   let t = tr.t; if (armor != null) t *= tr.pol == null ? .5 : cos2(tr.pol - armor);
   if (t < .005) return Object.assign(zero('편광 차단'), {w:tr.w});
-  const rb = foe.rb || BODY_REF, frac = Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2), Ph = p*t*frac;
+  const rb = foe.rb || BODY_REF, fc = Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2);
+  // 램프: 모은 빛(경통에 걸린 만큼 빼고) × 몸에 든 몫 + 번진 빛 × 몸에 든 몫
+  const Ph = tr.core == null ? p*t*fc : modsOf(d)*t*(tr.core*fc + (tr.halo ? tr.halo*Math.min(1, (rb/tr.hw)**2) : 0)), frac = p > 0 ? Ph/(p*Math.max(t, 1e-9)) : 0;
   const c = solveCircuit(sp.map(([nm, w]) => { const E = 1240/nm; return {I:ETA*Ph*w/E, V:E - foe.W}; }), foe.R);
   const P = c.u*c.u/foe.R, scale = scaleOverride ?? kindScale(d);
   return {v:DMG_K*P*scale, why:'', w:tr.w, I:c.I, Itot:c.Itot, V0:c.V0, u:c.u, sat:c.sat, P, Ph, frac, t, scale, rb, abs};
 }
-const fracAt = (d, dist, rb = BODY_REF) => Math.min(1, (rb/Math.max(traceD(d, Math.max(.01, dist)).w, minWOf(d)))**2);
+const fracAt = (d, dist, rb = BODY_REF) => { const tr = traceD(d, Math.max(.01, dist)); const fc = Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2);
+  if (tr.core == null) return fc; const p = (tr.core/Math.max(tr.vig, 1e-9)) + tr.halo; return p > 0 ? (tr.core*fc + (tr.halo ? tr.halo*Math.min(1, (rb/tr.hw)**2) : 0))/p : 0; };
 /* 정예는 몸이 1.45배 */
 const ELITE_FOES = {};
 const foeOf = e => !e.elite ? FOES[e.type] : (ELITE_FOES[e.type] = ELITE_FOES[e.type] || Object.assign({}, FOES[e.type], {rb:FOES[e.type].rb*1.45}));
 function band(d){ let mx = 0; const f = []; for (let m = 1; m <= 100; m++){ f[m] = fracAt(d, m); mx = Math.max(mx, f[m]); } let lo = null, hi = null; for (let m = 1; m <= 100; m++) if (f[m] >= mx/2){ if (lo == null) lo = m; hi = m; } return lo == null ? null : [lo, hi]; }
-function costOf(d){ let c = (isLaser(d) ? MEDIA[d.medium].price + PUMPS[d.pump-1].price + PRICE.mirror : srcOf(d).price) + barrelPrice(barrelOf(d)); for (const e of d.els) c += PRICE[e.type]; return c; }
-function workOf(d){ return srcOf(d).work + .5*d.els.length + (barrelOf(d) >= 120 ? .5 : 0); }
+const inchPrice = d => ([...FORGE_INCH, ...SIEGE_INCH].find(q => q.in === inchOf(d)) || {price:0}).price;
+function costOf(d){ let c = (isLaser(d) ? MEDIA[d.medium].price + PUMPS[d.pump-1].price + PRICE.mirror : srcOf(d).price) + barrelPrice(barrelOf(d)) + inchPrice(d) + (wallOf(d) === 'mirror' ? WALLS.mirror.price : 0); for (const e of d.els) c += PRICE[e.type]; return c; }
+function workOf(d){ return srcOf(d).work + .5*d.els.length + (barrelOf(d) >= 120 ? .5 : 0) + (inchOf(d) >= 6 ? .5 : 0); }
 function formula(d){
   const parts = isLaser(d) ? [`${MEDIA[d.medium].name} ${MEDIA[d.medium].nm}nm`, PUMPS[d.pump-1].label, `R ${Math.round(d.R*100)}%`] : [srcOf(d).name + (d.source === 'disp' && d.pix && d.pix !== 'w' ? `(${PIX[d.pix].name})` : '')];
-  parts.push(`경통 ${barrelOf(d)}cm`);
+  parts.push(`경통 ${barrelOf(d)}cm · ${inchOf(d)}″${wallOf(d) === 'mirror' ? ' 거울' : ''}`);
+  if (!isLaser(d)) parts[0] += ` r${+lampR(d).toFixed(1)}cm`;
   for (const e of d.els) parts.push(e.type === 'pol' ? `편광 ${e.theta}°@${e.x}cm` : `${e.type === 'convex' ? '볼록' : '오목'} f${fmtF(e.f).replace(' ', '')}@${e.x}cm`);
   return parts.join(' ─ ');
 }
@@ -262,6 +301,23 @@ const AUTO_PRICE = 40;
 /* ═════════ 지도 터 (6.4): 대형 무기 공방 · 서쪽 호수 · 동쪽 바위산 ═════════ */
 const SIEGE_BUILD = 400, SIEGE_MODS = [2, 3, 4], SIEGE_FEE = 120, SCOUT_BUFF = 1.1;
 function siegeDesign(base, n){ const d = copy(base); delete d.id; d.kind = 'siege'; d.mods = n; d.base = base.id; d.name = `대형 ${base.name} ×${n}`; return d; }
+/* 7.0 큰 구경 포: 탑 설계를 k = 새 구경/원래 구경 배로 키운다 (경통 길이 · 렌즈 위치 · 램프 반지름 ×k, 렌즈는 원래 상 거리에 다시 초점).
+   다 키우면 받는 각(a/x₁)과 상 크기는 그대로, 빛은 k²배 → 램프 k²개를 묶은 것과 같다. 경통은 SIEGE_LMAX에서 멈춘다(그만큼 렌즈가 램프에 가까워져 더 모으지만 상이 커짐) */
+const SIEGE_LMAX = 600;
+const SIEGE_LAMP = {base:{t:'그대로', f:k => 1}, mid:{t:'중간', f:k => Math.sqrt(k)}, max:{t:'최대', f:k => k}};
+function siegeBig(base, inch, lamp = 'mid'){
+  const d = copy(base); delete d.id; d.kind = 'siege'; d.mods = 1; d.base = base.id; d.inch = inch;
+  const k = inch/inchOf(base), L0 = barrelOf(base), L = Math.min(SIEGE_LMAX, Math.round(L0*k)), sx = L/L0;
+  d.barrel = L; d.ls = Math.min(lampR(base)*(SIEGE_LAMP[lamp] || SIEGE_LAMP.mid).f(k), inch*INCH_CM/2); d.slamp = lamp;
+  let first = true;
+  d.els = base.els.map(e => { const x = clamp(Math.round(e.x*sx), 1, L - 1); if (e.type === 'pol') return Object.assign({}, e, {x});
+    const lead = first; first = false;
+    const b = lead && e.type === 'convex' && e.f < e.x ? 1/(1/e.f - 1/e.x) : Infinity;   // 첫 볼록렌즈가 맺던 상 거리(실상)
+    const f = isFinite(b) ? 1/(1/x + 1/b) : e.f*sx; return Object.assign({}, e, {x, f:r1(f)}); });
+  d.name = `${inch}″ ${base.name} 포`; return d;
+}
+const siegeBigCost = (base, inch, lamp) => costOf(siegeBig(base, inch, lamp)) + SIEGE_FEE;
+const siegeBigWork = (base, inch) => workOf(base)*(1 + inch/16);
 const siegeCost = (base, n) => costOf(base)*n + SIEGE_FEE*(n - 1);
 const siegeWork = (base, n) => workOf(base)*(1 + .5*(n - 1));
 const FLOOR_COST = {3:250, 2:450, 1:700};

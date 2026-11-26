@@ -279,6 +279,8 @@ document.addEventListener('click', ev => {
   const a = b.dataset.act, ds = b.dataset;
   if (ds.dept){ G.dept = ds.dept; if ((G.dept === 'design' || G.dept === 'test') && G.learn && !F.learn) loadProblem(); fSync(); renderAll(); return; }
   if (ds.fbar){ setBarrel(+ds.fbar); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
+  if (ds.finch){ setInch(+ds.finch); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
+  if (ds.fwall){ setWall(ds.fwall); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
   if (ds.fpix){ F.pix = ds.fpix; fChanged(true); return; }
   if (ds.fstep){ const e = fSelFree(); if (!e) return; e.f = clamp(r1(e.f + +ds.fstep), 1, 9999); fChanged(false); return; }
   if (ds.form){ applyForm(ds.form); renderAll(); return; }
@@ -354,6 +356,7 @@ document.addEventListener('input', ev => {
   const e = fSelFree();
   if (t.id === 'sR') F.R = +t.value/100;
   else if (t.id === 'sX' && e) e.x = clamp(+t.value, 1, F.barrel - 1);
+  else if (t.id === 'sLs') F.ls = clamp(+t.value, LS_MIN, apR(fDesign()));   // 7.0 램프 반지름
   else if (t.id === 'nF' && e){ if (t.value === '' || isNaN(+t.value) || +t.value <= 0) return; e.f = clamp(r1(+t.value), 1, 9999); }
   else if (t.id === 'sFl' && e) e.f = clamp(r1(Math.pow(10, +t.value/1000)), 1, 9999);
   else if (t.id === 'sT' && e) e.theta = +t.value;

@@ -18,11 +18,11 @@ function fSpan(){ return fView() === 'range' ? mToW(100) - RX0 + 5 : F.source ==
 function newDraft(kind, src){
   const d = src ? copy(src) : (kind === 'weapon' ? copy(PRESETS.find(p => p.id === 'lantern')) : {kind:'tower', source:'led', barrel:80, els:[]});
   const L = d.barrel || 20; let id = 1;
-  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L,
+  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L, inch:d.inch || 2, ls:d.ls ?? LS_REF, wall:d.wall || 'black',
     free:d.els.map(e => Object.assign({id:id++}, e, {x:clamp(Math.round(e.x), 1, L - 1)})),
     dummy:{x:kind === 'weapon' ? 10 : 20, foe:'cs', armor:null, W:null}, sel:null, nextId:id, learn:false};
 }
-const fDesign = () => ({kind:F.kind, source:F.source, pix:F.pix, medium:F.medium, pump:F.pump, R:F.R, loss:F.loss, barrel:F.barrel,
+const fDesign = () => ({kind:F.kind, source:F.source, pix:F.pix, medium:F.medium, pump:F.pump, R:F.R, loss:F.loss, barrel:F.barrel, inch:F.inch, ls:F.ls, wall:F.wall,
   els:F.free.slice().sort((a, b) => a.x - b.x).map(e => { const o = {type:e.type, x:e.x}; if (e.type === 'pol') o.theta = e.theta; else o.f = e.f; return o; })});
 const fIsLaser = () => F.source === 'laser';
 const fReady = () => !fIsLaser() || (F.medium && F.pump && F.mirror);
@@ -33,7 +33,7 @@ function fHit(){ if (!fReady()) return {v:0, why:!F.medium ? '매질 없음' : !
 /* 경통 안 추적 (cm) · 렌즈 정보 */
 function fTrace(toCm){
   const d = fDesign(), s = srcOf(d), els = F.free.slice().sort((a, b) => a.x - b.x);
-  let ay, au, by, bu; if (fIsLaser()){ ay = s.r0; au = 0; by = 0; bu = s.th; } else { ay = 0; au = s.div; by = s.s; bu = 0; }
+  let {ay, au, by, bu} = rayStart(d);
   let pos = 0, pol = s.pol, t = 1;
   const samples = [{x:0, w:Math.abs(ay) + Math.abs(by), t, pol}], info = {};
   const fine = toCm <= F.barrel + 1e-9;
@@ -95,31 +95,31 @@ function buildCavity(hide, p, col){
 }
 function tube(x0, x1, r, color, op){ const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, x1 - x0, 36, 1, true), new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, side:THREE.DoubleSide, depthWrite:false})); m.rotation.z = Math.PI/2; m.position.set((x0 + x1)/2, BEAM_Y, 0); return m; }
 function buildBenchStatic(L){
-  if (benchKey === String(L)) return;
-  benchKey = String(L); clearGroup(benchStatic); const add = o => benchStatic.add(o);
+  const key = `${L}|${F.inch}|${F.wall}`; if (benchKey === key) return;
+  benchKey = key; clearGroup(benchStatic); const add = o => benchStatic.add(o), mir = F.wall === 'mirror';
   { const g = new THREE.BufferGeometry().setFromPoints([V(-10.4,.02,-2.9), V(BX0 - .1,.02,-2.9), V(BX0 - .1,.02,2.9), V(-10.4,.02,2.9), V(-10.4,.02,-2.9)]); const l = new THREE.Line(g, new THREE.LineDashedMaterial({color:0xbfe0ff, dashSize:.35, gapSize:.25, transparent:true, opacity:.75})); l.computeLineDistances(); add(l); }
-  add(tube(BX0, BX1, BAR_R, 0xbfe0ff, .07));
+  add(tube(BX0, BX1, BAR_R, mir ? 0xe8f2ff : 0xbfe0ff, mir ? .2 : .07));
   for (const x of [BX0, BX1]){ const r = new THREE.Mesh(new THREE.TorusGeometry(BAR_R, .05, 8, 48), new THREE.MeshBasicMaterial({color:0xbfe0ff})); r.rotation.y = Math.PI/2; r.position.set(x, BEAM_Y, 0); add(r); }
   for (const s of [-1, 1]){ const g = new THREE.BufferGeometry().setFromPoints([V(BX0, BEAM_Y, s*BAR_R), V(BX1, BEAM_Y, s*BAR_R)]); add(new THREE.Line(g, new THREE.LineBasicMaterial({color:0xbfe0ff, transparent:true, opacity:.6}))); }
   const bar = new THREE.Mesh(new THREE.BoxGeometry(BX1 - BX0, .1, .4), std(0x5d6f86, {metalness:.6, roughness:.35})); bar.position.set((BX0 + BX1)/2, .05, 0); add(bar);
   const step = L <= 20 ? 2 : L <= 40 ? 5 : L <= 80 ? 10 : 20, cs = (BX1 - BX0)/L;
   for (let c = 0; c <= L; c += step){ const l = label(c === L ? `${c} cm` : String(c), {size:18, color:'#8fc0ea', h:.02}); l.position.set(BX0 + c*cs, .2, BAR_R + .7); add(l); }
-  const bl = label(['경통', `길이 ${L} cm`], {size:22, bold:true, h:.022, sub:'#9fc8ee'}); bl.position.set((BX0 + BX1)/2, .2, -BAR_R - 1.1); add(bl);
+  const bl = label([`경통 · ${F.inch}″ ${WALLS[F.wall].name}`, `길이 ${L} cm · 안지름 ${+(F.inch*INCH_CM).toFixed(1)} cm`], {size:22, bold:true, h:.022, sub:'#9fc8ee'}); bl.position.set((BX0 + BX1)/2, .2, -BAR_R - 1.1); add(bl);
 }
 function buildBench(){
-  const hide = F.learn && !F.fired, p = fPower(), d = fDesign(), col = fReady() ? beamColor(d) : '#ffffff', L = F.barrel, CS = fCS();
+  const hide = F.learn && !F.fired, p = fPower(), d = fDesign(), col = fReady() ? beamColor(d) : '#ffffff', L = F.barrel, CS = fCS(), RS = (BAR_R - .05)/apR(d);   // 7.0 지름 방향은 경통 안지름을 BAR_R로 그린다
   buildBenchStatic(L);
   const barPick = new THREE.Mesh(new THREE.BoxGeometry(.6, 3.4, 3.6), new THREE.MeshBasicMaterial({visible:false})); barPick.position.set(BX1 + .3, BEAM_Y, 0); fAddPick(barPick, {kind:'barrel'}); if (fIsSel('barrel')) fRing(BX1 + .3, 0);
   // 광원
   if (fIsLaser()) buildCavity(hide, p, col);
   else {
-    const g = new THREE.Group(); g.add(lampModel(F.source, .9)); g.add(post()); g.position.set(X_LAMP, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(X_LAMP, 0);
-    const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${SOURCES[F.source].s} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(X_LAMP + .6, .2, BAR_R + 2.0); fDyn.add(lab);
+    const g = new THREE.Group(), lm = lampModel(F.source, clamp(.25 + 1.5*lampR(d)/apR(d), .3, 1.75)); g.add(lm); g.add(post()); g.position.set(X_LAMP, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(X_LAMP, 0);
+    const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${+lampR(d).toFixed(1)} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(X_LAMP + .6, .2, BAR_R + 2.0); fDyn.add(lab);
     if (!hide){ const glow = new THREE.PointLight(new THREE.Color(col), 1.2, 6); glow.position.set(X_LAMP, BEAM_Y + .3, 0); fDyn.add(glow); }
   }
   for (const e of F.free){ const g = part(e.type, e.type === 'pol' ? {theta:e.theta} : {f:e.f*fCS()}); g.position.set(bToW(e.x), BEAM_Y, 0); fAddPick(g, {kind:'free', id:e.id}); if (fIsSel('free', e.id)) fRing(bToW(e.x), 0); }
   if (!hide && fReady() && p){
-    const tr = fTrace(L); fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*CS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:1})), col, true);
+    const tr = fTrace(L); fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:1})), col, true);
     const imgs = fImages(); let exitTxt = [];
     for (const im of imgs){
       if (im.at <= L){ const X = bToW(im.at); const dot = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), new THREE.MeshBasicMaterial({color:0xffffff})); dot.position.set(X, BEAM_Y, 0); fDyn.add(dot);
@@ -141,13 +141,13 @@ function emitterModel(){
 function buildRange(){
   const hide = F.learn && !F.fired, p = fPower(), d = fDesign(), col = fReady() ? beamColor(d) : '#ffffff';
   const em = emitterModel(); em.position.set(RX0, BEAM_Y, 0); fDyn.add(em);
-  const nm = label([F.kind === 'weapon' ? '주인공 무기' : '탑 설계', `경통 ${F.barrel} cm · 0 m = 광원`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); nm.position.set(RX0 - .6, .2, 2.2); fDyn.add(nm);
+  const nm = label([F.kind === 'weapon' ? '주인공 무기' : '탑 설계', `경통 ${F.barrel} cm · ${F.inch}″ · 0 m = 광원`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); nm.position.set(RX0 - .6, .2, 2.2); fDyn.add(nm);
   const dm = part('dummy', {foe:F.dummy.foe, armor:fArmor()}); dm.position.set(mToW(F.dummy.x), BEAM_Y, 0); fAddPick(dm, {kind:'dummy'}); fAnim.body = dm.userData.body; if (fIsSel('dummy')) fRing(mToW(F.dummy.x), 0);
   const hit = fHit();
   if (!hide && fReady() && p){
     const s = [], end = F.dummy.x, mw = minWOf(d); let fmax = 0;
-    for (let m = 0; m <= end + 1e-9; m += .5){ const tr = traceD(d, Math.max(.01, m)), fr = Math.min(1, ((fFoe().rb || BODY_REF)/Math.max(tr.w, mw))**2); fmax = Math.max(fmax, fr); s.push({X:mToW(m), w:tr.w, t:tr.t, pol:tr.pol, fr, x:m}); }
-    fDrawBeam(s.map(q => ({X:q.X, r:clamp(.035*q.w, .03, 2.4), t:q.t, pol:q.pol, b:Math.max(.12, Math.sqrt(q.fr/Math.max(fmax, 1e-9))), x:q.x})), col, false);
+    for (let m = 0; m <= end + 1e-9; m += .5){ const tr = traceD(d, Math.max(.01, m)), fr = fracAt(d, m, fFoe().rb || BODY_REF); fmax = Math.max(fmax, fr); s.push({X:mToW(m), w:tr.w, t:tr.t, pol:tr.pol, fr, x:m}); }
+    fDrawBeam(s.map(q => ({X:q.X, r:clamp(.035*q.w, .03, 3.2), t:q.t, pol:q.pol, b:Math.max(.12, Math.sqrt(q.fr/Math.max(fmax, 1e-9))), x:q.x})), col, false);
     for (const im of fImages()){ const m = im.at/100; if (m > .5 && m <= 100){ const X = mToW(m);
       const dot = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 8), new THREE.MeshBasicMaterial({color:0xffffff})); dot.position.set(X, BEAM_Y, 0); fDyn.add(dot);
       const l = label([fIsLaser() ? '초점' : '상', `${r1(m)} m`], {size:18, h:.016, sub:'#ffd9b8'}); l.position.set(X, BEAM_Y + .95, 0); fDyn.add(l); } }
@@ -287,6 +287,10 @@ function fChanged(rebuild){ if (F.learn){ F.fired = false; F.result = null; fSyn
 const fSelFree = () => F.sel && F.sel.kind === 'free' ? F.free.find(e => e.id === F.sel.id) : null;
 const fFreeName = e => e.type === 'convex' ? '볼록 렌즈' : e.type === 'concave' ? '오목 렌즈' : '편광판';
 function setBarrel(L){ if (F.kind === 'weapon' && L > 40) return; F.barrel = L; for (const e of F.free) e.x = clamp(e.x, 1, L - 1); }
+/* 7.0 구경(인치) · 경통 벽 · 램프 반지름 */
+const WEAPON_INCH = 4;
+function setInch(n){ const q = FORGE_INCH.find(x => x.in === n); if (!q || !inchOk(q) || (F.kind === 'weapon' && n > WEAPON_INCH)) return; const was = apR(fDesign()); F.inch = n; if (F.ls >= was - 1e-6) F.ls = apR(fDesign()); F.ls = Math.min(F.ls, apR(fDesign())); }
+function setWall(w){ if (WALLS[w]) F.wall = w; }
 
 /* ═════════ 대장간 창 (부서) ═════════ */
 const DEPTS = [['research','연구부'],['design','설계부'],['test','실험부'],['craft','제작부']];

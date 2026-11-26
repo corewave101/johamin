@@ -88,9 +88,9 @@ function towerMesh(d){
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, .45, 20), std(0x3a4152, {metalness:.4})); base.position.y = .22; g.add(base);
   const head = new THREE.Group(); head.position.y = .8; g.add(head);
-  const blen = .7 + barrelOf(d)/160*1.3;
+  const blen = .7 + Math.min(barrelOf(d), 160)/160*1.3 + Math.max(0, barrelOf(d) - 160)/440*1.2, br = .2*Math.sqrt(inchOf(d)/2);   // 7.0 구경만큼 굵게(√ 배로 눌러서)
   const hb = new THREE.Mesh(new THREE.BoxGeometry(.62, .5, 1.1), std(0x232a3a, {metalness:.5, roughness:.4})); head.add(hb);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, blen, 16), std(0x2b3346, {metalness:.6, roughness:.35})); bar.rotation.x = Math.PI/2; bar.position.set(0, .05, -.55 - blen/2); head.add(bar);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(br, br*1.1, blen, 16), std(wallOf(d) === 'mirror' ? 0x8e9ab0 : 0x2b3346, {metalness:.6, roughness:.35})); bar.rotation.x = Math.PI/2; bar.position.set(0, .05, -.55 - blen/2); head.add(bar);
   if (isLaser(d)){ const m = MEDIA[d.medium]; const rod = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 12), std(m.color, {emissive:m.color, emissiveIntensity:.8})); rod.rotation.x = Math.PI/2; rod.position.y = .3; head.add(rod); }
   else { const lm = lampModel(d.source, .5); lm.rotation.y = Math.PI/2; lm.position.set(0, .35, .1); head.add(lm); }
   let z = -.62 - blen*.25;
@@ -225,6 +225,13 @@ function floatText(text, pos, bad){
 const tA = V(), tB = V();
 const beamW = w => clamp(.04 + w*.004, .04, .5);
 const spreadW = w => Math.min(w/100, 2.5)*M2W;   // 빔 반지름(cm) → 월드 반지름
+/* 7.0 실제 빔 모양: 출구부터 표적까지 BEAM_RINGS곳의 빔 반지름(월드). 초점에서 가늘고 멀면 굵다 */
+function beamProf(design, distM){
+  const out = [];
+  const m0 = Math.min(distM, barrelOf(design)/100 + .05);   // 경통 출구부터
+  for (let k = 0; k < BEAM_RINGS; k++){ const m = Math.max(.3, m0 + (distM - m0)*k/(BEAM_RINGS - 1)); out.push(clamp(traceD(design, m).w/100*M2W, .02, 2.5*M2W)); }
+  return out;
+}
 function towerOrigin(so){ return tA.set(so.x, so.y + 1.05, so.floor === 4 ? -.95 : -1.45); }
 /* ═════════ 보스 ═════════ */
 function bossStep(e, dt){
@@ -309,9 +316,20 @@ function applyHit(design, e, dist, dt, polTheta, acc = 1, scale){
   return r;
 }
 /* 넓게 퍼진 빛은 빔 안에 있는 적을 여러 마리 맞혀요 (대신 한 마리당 세기는 약해요) */
-function splash(design, center, dist, dt, r, acc = 1, scale){
+function splash(design, center, dist, dt, r, acc = 1, scale, origin){
+  if (origin && !isLaser(design)) return beamSplash(design, center, origin, dt, acc, scale);
   const R = spreadW(r.w); if (R < .35) return;
   for (const o of G.enemies) if (o !== center && o.mesh.position.distanceTo(center.mesh.position) < R + .3) applyHit(design, o, dist, dt, null, acc, scale);
+}
+/* 7.0 램프 빔 안에 든 적은 전부 맞는다: 탑 → 표적 선분 위, 그 자리의 빔 반지름 + 몸 반지름 안. 각자 자기 거리로 계산 */
+function beamSplash(design, center, o, dt, acc, scale){
+  const dx0 = center.mesh.position.x - o.x, dz0 = center.mesh.position.z - o.z, L = Math.hypot(dx0, dz0) || 1, ux = dx0/L, uz = dz0/L;
+  for (const q of G.enemies){
+    if (q === center) continue;
+    const px = q.mesh.position.x - o.x, pz = q.mesh.position.z - o.z, t = px*ux + pz*uz; if (t <= 0 || t > L + .6) continue;
+    const dist = t/M2W, lat = Math.abs(px*uz - pz*ux), w = traceD(design, Math.max(.3, dist)).w;
+    if (lat < (foeOf(q).rb + w)/100*M2W) applyHit(design, q, dist, dt, null, acc, scale);
+  }
 }
 /* 대형 무기: 굵은 빔이 첫 적을 지나 같은 줄에 선 적들도 비춘다 (각자 자기 거리 · 자기 몸 크기로 계산) */
 function pierce(design, o, first, dt, acc = 1){
@@ -334,7 +352,7 @@ function fireAlong(design, origin, dirX, dirZ, dt, polTheta, zeroCtx){
   tB.set(origin.x + dirX*endT, best ? .9 : .3, origin.z + dirZ*endT);
   if (best){
     const dist = bt/M2W, r = applyHit(design, best, dist, dt, polTheta);
-    splash(design, best, dist, dt, r);
+    splash(design, best, dist, dt, r, 1, undefined, origin);
     if (!r.v && zeroCtx){ zeroCtx.t -= dt; if (zeroCtx.t <= 0){ zeroCtx.t = 1.1; floatText(r.why, V(best.mesh.position.x, 2.6, best.mesh.position.z), true); } }
     return {target:best, end:tB, w:r.w, zero:!r.v, hit:r};
   }
@@ -394,7 +412,7 @@ function updateWave(dt){
       G.energy -= draw*dt;
       const r = fireAlong(T.design, o, dx, dz, dt, hasPol(T.design) ? G.ride.theta : null, rideZero);
       G.ride.target = r.target;
-      setBeam(T.beam, o, r.end, beamW(r.w), r.zero ? .25 : .8);
+      setBeam(T.beam, o, r.end, beamW(r.w), r.zero ? .25 : .8, beamProf(T.design, o.distanceTo(r.end)/M2W));
       continue;
     }
     if (head.userData.polAxis) head.userData.polAxis.rotation.z = rad(firstPol(T.design));
@@ -408,11 +426,11 @@ function updateWave(dt){
     const e = nb.e, acc = op === 'soldier' ? soldierAcc() : 1;
     const jit = (1 - acc)*1.6, jx = (Math.random() - .5)*jit, jz = (Math.random() - .5)*jit;
     head.rotation.y = Math.atan2(-(e.mesh.position.x + jx - o.x), -(e.mesh.position.z + jz - o.z));
-    const r = applyHit(T.design, e, nb.dist, dt, null, op === 'soldier' ? .5 + .5*acc : 1); splash(T.design, e, nb.dist, dt, r, op === 'soldier' ? .5 + .5*acc : 1);
+    const r = applyHit(T.design, e, nb.dist, dt, null, op === 'soldier' ? .5 + .5*acc : 1); splash(T.design, e, nb.dist, dt, r, op === 'soldier' ? .5 + .5*acc : 1, undefined, o);
     if (T.design.kind === 'siege') pierce(T.design, o, e, dt, op === 'soldier' ? .5 + .5*acc : 1);
     T.zeroT = (T.zeroT || 0) - dt;
     if (!r.v && T.zeroT <= 0){ T.zeroT = 1.2; floatText(r.why, V(e.mesh.position.x, 2.6, e.mesh.position.z), true); }
-    setBeam(T.beam, o, tB.set(e.mesh.position.x + jx, e.mesh.position.y + .8, e.mesh.position.z + jz), beamW(r.w), r.v ? (r.sat ? .8 : .5) : .2);
+    setBeam(T.beam, o, tB.set(e.mesh.position.x + jx, e.mesh.position.y + .8, e.mesh.position.z + jz), beamW(r.w), r.v ? (r.sat ? .8 : .5) : .2, beamProf(T.design, nb.dist));
   } else for (const so of SOCKETS) if (so.tower) so.tower.beam.visible = false;
   // 주인공 무기
   if (S && !S.auto) sortieFire(dt);
@@ -426,9 +444,9 @@ function updateWave(dt){
         if (!target) end = V(G.aim.x, .2, G.aim.z);
       } else { const nb = pickNearest(o.x, o.z, G.enemies, 50, 70, G.weapon); if (nb) target = nb.e; }
       if (target){ dist = Math.hypot(target.mesh.position.x - o.x, target.mesh.position.z - o.z)/M2W; end = V(target.mesh.position.x, target.mesh.position.y + .8, target.mesh.position.z);
-        const r = applyHit(G.weapon, target, dist, dt, null); splash(G.weapon, target, dist, dt, r);
+        const r = applyHit(G.weapon, target, dist, dt, null); splash(G.weapon, target, dist, dt, r, 1, undefined, o);
         heroZero.t -= dt; if (!r.v && heroZero.t <= 0){ heroZero.t = 1.2; floatText(r.why, V(target.mesh.position.x, 2.6, target.mesh.position.z), true); } }
-      if (end){ setBeam(heroBeam, o, end, .06, target ? .75 : .3); H().yaw = Math.atan2(-(end.x - o.x), -(end.z - o.z)); }
+      if (end){ setBeam(heroBeam, o, end, .06, target ? .75 : .3, beamProf(G.weapon, o.distanceTo(end)/M2W)); H().yaw = Math.atan2(-(end.x - o.x), -(end.z - o.z)); }
       else heroBeam.visible = false;
     } else heroBeam.visible = false;
   }
@@ -543,9 +561,9 @@ function sortieFire(dt){
     if (nb){
       const best = nb.e, r = hitD(G.weapon, foeOf(best), nb.dist, best.armor, null);
       if (r.v){ best.hp -= r.v*1.4*dt; best.hitT = .1; bumpBest(r.v*1.4); }
-      splash(G.weapon, best, nb.dist, dt*1.4, r);
+      splash(G.weapon, best, nb.dist, dt*1.4, r, 1, undefined, o);
       S.zero.t -= dt; if (!r.v && S.zero.t <= 0){ S.zero.t = 1.2; floatText(r.why, V(best.mesh.position.x, 2.4, best.mesh.position.z), true); }
-      setBeam(sortieBeam, o, V(best.mesh.position.x, best.mesh.position.y + .6, best.mesh.position.z), beamW(r.w), r.v ? .8 : .25);
+      setBeam(sortieBeam, o, V(best.mesh.position.x, best.mesh.position.y + .6, best.mesh.position.z), beamW(r.w), r.v ? .8 : .25, beamProf(G.weapon, nb.dist));
     } else if (!(G.aimHeld && G.aim)) sortieBeam.visible = false;
   }
   // 쫄병: 조준이 서툴러서 빗나가요 · 각자 들고 있는 무기로 쏴요

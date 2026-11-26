@@ -112,7 +112,7 @@ function genProblem(type, hard){
       P.hint = `b = ${T} m − ${a} cm를 cm로 맞춘 다음 렌즈 방정식에 넣어요.`;
     }
   } else if (type === 'mag'){
-    const src = rnd(LAMPS), s = SOURCES[src].s; S.source = src; S.barrel = 80;
+    const src = rnd(LAMPS), s = SOURCES[src].s; S.source = src; S.barrel = 80; S.ls = s;   // 7.0 램프 반지름을 문제의 값으로
     let a, T, f, b;
     if (!hard){ a = rnd([20, 25, 40, 50]); T = rnd([10, 12, 15, 20, 25]); b = T*100 - a; f = r1(a*b/(a + b)); }
     else { let dl, tries = 0; do { a = rnd([20, 30, 40, 50, 60]); dl = rnd([1, 2, 2.5, 4, 5]); f = a - dl; b = a*f/dl; } while ((a + b > 9500 || a + b < 500) && ++tries < 200); T = r1((a + b)/100); }
@@ -274,7 +274,7 @@ function genProblem(type, hard){
 function loadProblem(ti){
   ti = ti ?? G.ptype; ti = clamp(ti, 0, PTYPES.length - 1);
   const P = genProblem(PTYPES[ti].type, G.settings.hard), s = copy(P.setup);
-  F = {kind:'tower', sourceId:null, source:s.source || 'laser', pix:s.pix || 'w', medium:s.medium, pump:s.pump, R:s.R, loss:s.loss, mirror:true, barrel:s.barrel || 40, free:s.free,
+  F = {kind:'tower', sourceId:null, source:s.source || 'laser', pix:s.pix || 'w', medium:s.medium, pump:s.pump, R:s.R, loss:s.loss, mirror:true, barrel:s.barrel || 40, inch:2, ls:s.ls ?? LS_REF, wall:'black', free:s.free,
     dummy:{x:s.dummy.x, foe:s.dummy.foe, armor:s.dummy.armor ?? null, W:s.dummy.W ?? null}, sel:null, nextId:10,
     learn:true, prob:P, fired:false, fails:0, result:null, solved:false, ans:''};
   G.ptype = ti;

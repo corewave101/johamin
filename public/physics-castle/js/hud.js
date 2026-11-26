@@ -51,6 +51,7 @@ const dockH = () => { const d = $('dock'); return d.hidden ? 0 : d.offsetHeight 
 /* 화면 위아래를 가리는 UI 높이(px): 3D 장면을 그 사이에 맞춘다 */
 function occ(){
   const s = stage.getBoundingClientRect(); let top = 52 + (G && G.mode === 'forge' && G.dept === 'design' && !F.learn && fView() === 'bench' ? 78 : 0);
+  if (typeof tnav !== 'undefined' && !tnav.hidden && stage.clientWidth <= 560) top = Math.max(top, tnav.getBoundingClientRect().bottom - s.top + 6);   // 7.0 폰: 부서 버튼 줄 아래부터
   for (const id of ['topc', 'note']){ const e = $(id); if (!e.hidden){ const r = e.getBoundingClientRect(); top = Math.max(top, Math.min(r.bottom - s.top + 8, s.height*.5)); } }
   return {top, bottom:dockH()};
 }
@@ -82,8 +83,12 @@ function placeCard(c){
       left = clamp(r.left - s.left + r.width/2 - pw/2, 10, W - pw - 10); top = dt - s.top - ph - 10;
       if (top < top0) top = Math.min(r.bottom - s.top + 10, Hh - ph - 10); }
   }
+  const eg = edgeGap(); if (eg && pw < W - 2*eg) left = clamp(left, eg, W - pw - eg);   // 7.0 대장간 양쪽 부서 버튼 자리는 비운다
+  p.style.maxHeight = `${Math.max(160, Math.round(Hh - top - 8))}px`;   // 7.0 화면 아래로 넘치지 않게(안은 스크롤)
   p.style.left = `${Math.round(left)}px`; p.style.top = `${Math.round(top)}px`; p.style.visibility = 'visible';
 }
+/* 7.0 대장간 3D 화면에서 양쪽 가장자리 부서 버튼이 차지하는 폭(px). 연구부 · 제작부 페이지는 머리에 탭이 있어서 버튼을 숨긴다 */
+function edgeGap(){ if (typeof tnav === 'undefined' || tnav.hidden || G.mode !== 'forge' || stage.clientWidth <= 560) return 0; const c = tnav.querySelector('.en-col'); return c ? c.offsetWidth + 16 : 0; }
 document.addEventListener('pointerdown', ev => { const t = ev.target; if (t.matches && t.matches('input[type=range]')) UI.rangeEl = t; }, true);
 const rangeEnd = () => { if (!UI.rangeEl) return; UI.rangeEl = null; if (UI.skipped){ UI.skipped = false; renderAll(); } };
 window.addEventListener('pointerup', rangeEnd); window.addEventListener('pointercancel', rangeEnd);
@@ -338,10 +343,10 @@ function designUI(){
   const list = G.designs.filter(d => d.kind === F.kind);
   paintDock(deptSeg() +
     dgrp('', dseg([['src', '광원'], ['opt', '렌즈'], ['laser', '레이저']].map(([c, t]) => [`data-pcat="${c}"`, t, partsCat === c]))) +
-    dgrp('', dk(`data-menu="bar" aria-pressed="${UI.menu === 'bar'}"`, `경통 ${F.barrel}cm ▴`) + dk(`data-menu="designs" aria-pressed="${UI.menu === 'designs'}"`, '설계도 ▴') + dk(`data-menu="save" aria-pressed="${UI.menu === 'save'}"`, '저장 ▴') + dk(`data-menu="mode" aria-pressed="${UI.menu === 'mode'}"`, F.kind === 'weapon' ? '무기 ▴' : '탑 ▴')));
+    dgrp('', dk(`data-menu="bar" aria-pressed="${UI.menu === 'bar'}"`, `경통 ${F.barrel}cm · ${F.inch}″ ▴`) + dk(`data-menu="designs" aria-pressed="${UI.menu === 'designs'}"`, '설계도 ▴') + dk(`data-menu="save" aria-pressed="${UI.menu === 'save'}"`, '저장 ▴') + dk(`data-menu="mode" aria-pressed="${UI.menu === 'mode'}"`, F.kind === 'weapon' ? '무기 ▴' : '탑 ▴')));
   const menu = {
-    bar:() => `<div class="ed-head"><h3>경통 길이</h3>${cGold()}</div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div><p class="muted">길수록 비싸요. 광원에서 멀리(a 크게) 둘수록 상이 작게 모여요.${F.kind === 'weapon' ? ' 무기는 40 cm까지.' : ''}</p>`,
-    designs:() => `<div class="ed-head"><h3>설계도 불러오기</h3></div><div class="chips">${list.map(d => `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${d.name}</button>`).join('')}<button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div>`,
+    bar:() => `<div class="ed-head"><h3>경통</h3>${cGold()}</div>${barHtml()}`,
+    designs:() => designsHtml(list),
     save:() => `<div id="fsaveBody">${saveHtml()}</div>`,
     mode:() => `<div class="ed-head"><h3>만들 것 · 모드</h3></div><div class="seg"><button type="button" data-fkind="tower" aria-pressed="${F.kind === 'tower'}">탑</button><button type="button" data-fkind="weapon" aria-pressed="${F.kind === 'weapon'}">주인공 무기</button></div><div class="seg"><button type="button" data-act="learnOn">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="true">자유 설계</button></div>`,
   }[UI.menu];
@@ -361,6 +366,7 @@ window.fRenderEditor = function(){
   if (k === 'source' && !fIsLaser()){
     const S = SOURCES[F.source];
     h = `<div class="ed-head"><h3>광원 · ${S.name}</h3><span>0 cm</span></div>
+      ${lampSizeHtml()}
       ${F.source === 'disp' ? `<h2>켜 둘 화소</h2><div class="seg">${Object.entries(PIX).map(([k2, p]) => `<button type="button" aria-pressed="${F.pix === k2}" data-fpix="${k2}">${p.color ? `<i style="background:${p.color}"></i>` : ''}${p.name}</button>`).join('')}</div>` : ''}
       ${calcBox()}<p class="muted">다른 광원은 선반에서 끌어다 놓아요.</p>`;
   } else if (k === 'medium' && fIsLaser()){
@@ -371,8 +377,7 @@ window.fRenderEditor = function(){
     h = `<div class="ed-head"><h3>출력 거울</h3><span>심화 · 시험 범위 밖</span></div><div class="range"><label for="sR">반사율 R <b id="vR"></b></label><span class="rng"><input id="sR" type="range" min="60" max="99" step="1" value="${Math.round(F.R*100)}"><span class="rng-e"><i>60%</i><i>99%</i></span></span></div>
       <canvas id="rplot" class="spec" aria-label="반사율과 출력 그래프"></canvas>${calcBox()}`;
   } else if (k === 'barrel'){
-    h = `<div class="ed-head"><h3>경통 · ${F.barrel} cm</h3></div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>
-      <p class="muted">${F.kind === 'weapon' ? '주인공 무기는 40 cm까지예요. ' : ''}렌즈는 경통 안(1 ~ ${F.barrel - 1} cm)에만 놓아요. 광원이 렌즈에서 멀수록(a가 클수록) 배율 b/a가 작아져서 빛이 작게 모여요.</p>`;
+    h = `<div class="ed-head"><h3>경통 · ${F.barrel} cm · ${F.inch}″</h3></div>${barHtml()}${calcBox()}`;
   } else if (k === 'free' && fSelFree()){
     const e = fSelFree();
     h = `<div class="ed-head"><h3>${fFreeName(e)}</h3><button class="rm" type="button" data-frm="free">빼기</button></div>` +
@@ -384,14 +389,59 @@ window.fRenderEditor = function(){
   if (h) paintPop('fsel', fSelPos, h, false, {cls:'narrow'}); else closePop('fsel');
   fRefresh();
 };
+/* 7.0 설계도 불러오기 · 이름 바꾸기 · 지우기 (기본 설계도는 못 지움 · 이미 만든 물건은 그대로) */
+const isPresetId = id => PRESETS.some(q => q.id === id);
+function designsHtml(list){
+  const row = d => {
+    const pre = isPresetId(d.id), load = `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${esc(d.name)}</button>`;
+    if (UI.fRen === d.id) return `<div class="dsrow"><input id="fRenIn" type="text" maxlength="16" value="${esc(d.name)}" aria-label="새 이름"><button class="chip on" type="button" data-frenok="${d.id}">확인</button><button class="chip" type="button" data-frenno="1">취소</button></div>`;
+    if (UI.fDel === d.id) return `<div class="dsrow">${load}<span class="dsq">지울까요?</span><button class="chip warn" type="button" data-fdelok="${d.id}">지우기</button><button class="chip" type="button" data-fdelno="1">취소</button></div>`;
+    return `<div class="dsrow">${load}${pre ? '<span class="dsq">기본</span>' : `<button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button>`}</div>`;
+  };
+  return `<div class="ed-head"><h3>설계도</h3><span>${list.length}개</span></div><div class="dslist">${list.map(row).join('')}</div><div class="chips"><button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div><p class="muted">지워도 이미 만든 탑 · 무기는 그대로예요.</p>`;
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-fren],[data-frenok],[data-frenno],[data-fdel],[data-fdelok],[data-fdelno]'); if (!b) return;
+  ev.stopPropagation(); const ds = b.dataset;
+  if (ds.fren){ UI.fRen = ds.fren; UI.fDel = null; renderAll(); const i = $('fRenIn'); if (i){ i.focus(); i.select(); } return; }
+  if (ds.frenno){ UI.fRen = null; return renderAll(); }
+  if (ds.frenok){ const d = G.designs.find(q => q.id === ds.frenok), i = $('fRenIn'), v = i && i.value.trim(); if (d && v){ d.name = v.slice(0, 16); hint(`이름을 「${d.name}」로 바꿨어요`); } UI.fRen = null; saveGame(); return renderAll(); }
+  if (ds.fdel){ UI.fDel = ds.fdel; UI.fRen = null; return renderAll(); }
+  if (ds.fdelno){ UI.fDel = null; return renderAll(); }
+  if (ds.fdelok){ const d = G.designs.find(q => q.id === ds.fdelok); if (d && !isPresetId(d.id)){ G.designs = G.designs.filter(q => q !== d); if (F.sourceId === d.id) F.sourceId = null; hint(`「${d.name}」 설계도를 지웠어요`); } UI.fDel = null; saveGame(); return renderAll(); }
+}, true);
+document.addEventListener('keydown', ev => { if (ev.target.id === 'fRenIn' && ev.key === 'Enter'){ ev.preventDefault(); const b = document.querySelector('[data-frenok]'); if (b) b.click(); } });
+
+/* 7.0 경통 · 램프 크기 */
+function barHtml(){
+  const wpn = F.kind === 'weapon', d = fDesign();
+  const lenSeg = `<div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${wpn && b.L > 40 ? 'disabled data-why="주인공 무기는 40 cm까지예요"' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>`;
+  const inSeg = `<div class="seg">${FORGE_INCH.map(q => { const lock = !inchOk(q), big = wpn && q.in > WEAPON_INCH; const r = RESEARCH.find(x => x.id === q.research);
+    return `<button type="button" data-finch="${q.in}" aria-pressed="${F.inch === q.in}" ${lock || big ? `disabled data-why="${big ? `주인공 무기는 ${WEAPON_INCH}″까지예요` : `먼저: 연구 「${r ? r.name : q.research}」`}"` : ''}>${lock ? '🔒 ' : ''}${q.in}″${q.price ? ` · ${q.price}G` : ''}</button>`; }).join('')}</div>`;
+  const wallSeg = `<div class="seg">${Object.entries(WALLS).map(([k, w]) => `<button type="button" data-fwall="${k}" aria-pressed="${F.wall === k}">${w.name}${w.price ? ` · ${w.price}G` : ''}</button>`).join('')}</div>`;
+  return `<h2>길이 · 길수록 비싸요</h2>${lenSeg}<h2>구경(안지름) · 10″ 넘는 건 대형 무기 공방</h2>${inSeg}<h2>벽</h2>${wallSeg}
+    <p class="muted">${fIsLaser() ? '레이저는 빔이 가늘어서 구경 · 벽 영향이 거의 없어요.' : F.wall === 'mirror' ? '거울: 벽에 닿은 빛이 튕겨 살지만 비스듬히 번져요(가까운 적 · 큰 적에만 쓸모).' : '흡수: 렌즈 테두리 밖 빛은 벽에서 사라져요. 멀리 맞히려면 구경을 키워요.'}</p>`;
+}
+function lampSizeHtml(){
+  const a = apR(fDesign());
+  return `<div class="range"><label for="sLs">램프 반지름 <b id="vLs">${F.ls.toFixed(1)} cm</b></label><span class="rng"><input id="sLs" type="range" min="${LS_MIN}" max="${a.toFixed(2)}" step="0.1" value="${F.ls}"><span class="rng-e"><i>${LS_MIN} cm</i><i>${a.toFixed(1)} cm · 경통</i></span></span></div><p class="muted" id="lsInfo">${lampSizeInfo(fDesign())}</p>`;
+}
+const lampSizeInfo = d => `빛 · 전기는 램프 넓이(r²)에 비례 → 광출력 <b>${srcPower(d).toFixed(0)} mW</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b>. 크게 하면 가까운 적에 세지만, 상도 커져서 먼 적에는 거의 그대로예요.`;
+function lampCalc(d){
+  const o = lampOptics(d), tr = traceD(d, 1e4/100);
+  return `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 ${o.a.toFixed(2)} cm) · 첫 렌즈 ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>${tr.vig < .999 ? ` · 뒤쪽 렌즈 · 출구에서 경통 벽에 걸려 ×${tr.vig.toFixed(2)}` : ''}` +
+    (o.halo ? `<br>거울 벽에서 튕긴 빛 +${o.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 출구에서 기울기 ${o.hu.toFixed(2)}로 번짐` : '') + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
+}
 const calcBox = () => `<button class="calc-t" type="button" data-calc="1">${UI.calc ? '계산 접기 ▴' : '계산 보기 ▾'}</button>${UI.calc ? '<div class="eq" id="fex"></div>' : ''}`;
 window.fRefresh = function(){
   if (G.mode !== 'forge' || G.dept !== 'design' || F.learn) return;
   const all = fTrace(1e6), d = fDesign(), set = (id, v) => { const n = $(id); if (n) n.innerHTML = v; }, k = F.sel && F.sel.kind;
   if (k === 'source' && !fIsLaser()){
-    const S = SOURCES[F.source];
-    set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>광원 반지름 ${S.s} cm · 광출력 ${srcPower(d)} mW · 전기 ${S.draw} ⚡/초` +
+    const S = SOURCES[F.source]; set('vLs', `${F.ls.toFixed(1)} cm`); set('lsInfo', lampSizeInfo(d));
+    set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>${lampCalc(d)}` +
       (F.source === 'disp' ? `<br>${F.pix === 'w' ? 'R 620 · G 535 · B 455 nm 세 화소를 다 켜요' : `${PIX[F.pix].name} 화소만 · ${PIX[F.pix].nm} nm · E = ${(1240/PIX[F.pix].nm).toFixed(2)} eV · 세기 ⅓`}` : ''));
+  } else if (k === 'barrel'){ set('fex', fIsLaser() ? `레이저 빔(반지름 ${SOURCES.laser.r0} cm)은 ${F.inch}″ 경통(반지름 ${+apR(d).toFixed(2)} cm)에 안 걸려요` : lampCalc(d));
   } else if (k === 'medium' && fIsLaser()){ const E = 1240/MEDIA[F.medium].nm; set('fex', `E = hc/λ = 1240 / ${MEDIA[F.medium].nm} = <b>${E.toFixed(2)} eV</b> · 단색광`); }
   else if (k === 'pump' && fIsLaser()){ set('fex', `왕복 이득 g₀ = ${Math.round(PUMPS[F.pump-1].g0*100)}% · 밀도 반전이 클수록 이득이 커요`); drawRPlot($('rplot')); }
   else if (k === 'mirror' && fIsLaser()){ const T = 1 - F.R, g0 = PUMPS[F.pump-1].g0, p = fPower(); set('vR', `${Math.round(F.R*100)}%`); set('fex', `T = ${(T*100).toFixed(0)}% · 손실 ${LOSS*100}% → ${g0 > T + LOSS ? '<span class="ok">발진</span>' : '<span class="warn">발진 안 함</span>'} · 출력 ${p.toFixed(1)} mW`); drawRPlot($('rplot')); }
@@ -470,7 +520,7 @@ function researchHtml(){
     }
     const ex = ek && myExam && !examPassed(ek) ? `<div class="exam">${exam.map((q, i) => `<p>${i+1}. ${q.q}</p>${q.opts.map((o, j) => `<button type="button" class="opt ${q.pick === j ? 'on' : ''}" data-exq="${i}:${j}">${o}</button>`).join('')}`).join('')}<button class="btn primary" type="button" data-act="examSubmit" ${exam.every(q => q.pick != null) ? '' : 'disabled'}>제출</button></div>` : '';
     return `<div class="bpcard ${done ? 'done' : ''}"><div class="bph"><b>${r.name}</b><span>${done ? '완료' : r.unit}</span></div>${BP_ART[r.art] || ''}<p>${r.desc}</p>${btn}${ex}</div>`; };
-  return `<p class="muted pnote">렌즈가 모으는 램프 빛 ×${lampGain().toFixed(2)} · 레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm · 레이저(23번 레이저)와 교전 범위(20번 렌즈)는 자격 시험 3문제를 통과해야 연구할 수 있어요.</p><div class="bpgrid">${RESEARCH.map(card).join('')}</div>`;
+  return `<p class="muted pnote">경통 구경 최대 ${maxForgeInch()}″ · 레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm · 레이저(23번 레이저)와 교전 범위(20번 렌즈)는 자격 시험 3문제를 통과해야 연구할 수 있어요.</p><div class="bpgrid">${RESEARCH.map(card).join('')}</div>`;
 }
 function craftHtml(){
   const inv = {}; for (const it of G.inventory){ const k = it.design.name + '|' + it.design.kind; (inv[k] = inv[k] || {d:it.design, items:[]}).items.push(it); }
@@ -585,7 +635,7 @@ window.camGoal = function(){
   let k = .09; const h = H(), fy = heroY();
   if (G.mode === 'forge'){
     const W = stage.clientWidth, Hh = Math.max(1, stage.clientHeight), o = occ(), Ha = Math.max(140, Hh - o.top - o.bottom), tan = Math.tan(rad(camera.fov/2));
-    const tc = CARDS.get('test'), res = fView() === 'range' && tc && W > 640 ? tc.el.offsetWidth + 28 : 0, Wa = Math.max(200, W - res);   // 실험부: 오른쪽 결과 카드 자리를 비우고 레일을 그 왼쪽에 맞춘다
+    const tc = CARDS.get('test'), eg = edgeGap(), res = fView() === 'range' && tc && W > 640 ? tc.el.offsetWidth + 28 : 0, Wa = Math.max(200, W - res - 2*eg);   // 실험부: 오른쪽 결과 카드 자리를 비우고 레일을 그 왼쪽에 맞춘다
     const d = Math.max(fDepth()*Hh/(Ha*2*tan), fSpan()/(2*tan*Wa/Hh))*1.04, c = fCenter(); UI.viewDY = (o.top - o.bottom)/2; UI.viewDX = res/2;
     goalPos.copy(c).add(V(0, Math.sin(rad(62)), Math.cos(rad(62))).multiplyScalar(d)); goalLook.copy(c); k = .15;
   } else if (G.mode === 'dress'){ const dx = stage.clientWidth > 640 ? -1.45 : 0; goalPos.set(dx, 3.5, -7.4); goalLook.set(dx, 2.3, 0); k = .12;
@@ -978,12 +1028,12 @@ function trayTabs(){
 function designUI5(){
   const list = G.designs.filter(d => d.kind === F.kind);
   sign('bench', () => V(benchCX(), BEAM_Y, -BAR_R - 2.4), `<div class="sg-in"><span class="sg-t">${F.kind === 'weapon' ? '무기' : '탑'}<br>설계</span>${sgRow([
-      ['data-menu="bar"', `경통 ${F.barrel} cm ▾`, UI.menu === 'bar'], ['data-menu="designs"', `설계도 ${list.length} ▾`, UI.menu === 'designs'], ['data-menu="save"', '저장 ▾', UI.menu === 'save'],
+      ['data-menu="bar"', `경통 ${F.barrel} cm · ${F.inch}″ ▾`, UI.menu === 'bar'], ['data-menu="designs"', `설계도 ${list.length} ▾`, UI.menu === 'designs'], ['data-menu="save"', '저장 ▾', UI.menu === 'save'],
       [`data-fkind="${F.kind === 'tower' ? 'weapon' : 'tower'}"`, F.kind === 'tower' ? '무기 만들기 ⇄' : '탑 만들기 ⇄'], ['data-act="learnOn"', '문제 풀기 ✎']])}</div>`, 'blue wide', 'above');
   trayTabs();
   const menu = {
-    bar:() => `<div class="ed-head"><h3>경통 길이</h3>${cGold()}</div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div><p class="muted">길수록 비싸요. 광원에서 멀리(a 크게) 둘수록 상이 작게 모여요.${F.kind === 'weapon' ? ' 무기는 40 cm까지.' : ''}</p>`,
-    designs:() => `<div class="ed-head"><h3>설계도 불러오기</h3></div><div class="chips">${list.map(d => `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${d.name}</button>`).join('')}<button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div>`,
+    bar:() => `<div class="ed-head"><h3>경통</h3>${cGold()}</div>${barHtml()}`,
+    designs:() => designsHtml(list),
     save:() => `<div id="fsaveBody">${saveHtml()}</div>`,
   }[UI.menu];
   if (menu) paintPop('menu', {el:`#cards [data-menu="${UI.menu}"]`, under:'#cards .pop[data-key="bench"]'}, menu(), false, {cls:'narrow'});
@@ -1496,7 +1546,7 @@ window.renderAll = function(){ if (G.mode !== lastMode8){ lastMode8 = G.mode; UI
 const DEPT_IC = {research:'📜', design:'📐', test:'🧪', craft:'🔨'};
 const tnav = document.createElement('div'); tnav.className = 'edgenav'; tnav.hidden = true; stage.appendChild(tnav);
 function thumbNav(){
-  const on = G.mode === 'forge'; tnav.hidden = !on; if (!on) return;
+  const on = G.mode === 'forge' && !(UI.page === 'research' || UI.page === 'craft' || G.dept === 'research' || G.dept === 'craft'); tnav.hidden = !on; if (!on) return;   // 7.0 페이지 부서는 머리 탭으로
   const btn = d => `<button type="button" data-dgo="${d}" aria-pressed="${G.dept === d}" aria-label="${DEPT_NAME[d]}로"><span class="en-i">${DEPT_IC[d] || ''}</span>${DEPT_NAME[d]}</button>`;
   const h = `<div class="en-col l">${DEPT_ORDER.slice(0, 2).map(btn).join('')}</div><div class="en-col r">${DEPT_ORDER.slice(2).map(btn).join('')}</div>`;
   if (tnav.dataset.h !== h){ tnav.innerHTML = h; tnav.dataset.h = h; }
@@ -1526,8 +1576,8 @@ window.placeCard = function(c){
   const p = c.el, at = c.at, W = stage.clientWidth, Hh = stage.clientHeight;
   const sheet = narrowUI() && SHEET_KEYS.has(c.key || p.dataset.key);
   p.classList.toggle('sheet', sheet);
-  if (sheet){ p.style.left = '8px'; p.style.top = `${Math.round(Hh - p.offsetHeight - 8)}px`; p.style.visibility = 'visible'; p.style.scale = ''; sheetH = Math.max(sheetH, p.offsetHeight + 8); return; }
-  if (at && at.fixed === 'left'){ const top0 = 60; p.style.left = '14px'; p.style.top = `${Math.round(clamp((Hh - p.offsetHeight)/2, top0, Math.max(top0, Hh - p.offsetHeight - 10)))}px`; p.style.visibility = 'visible'; }
+  if (sheet){ p.style.maxHeight = ''; p.style.left = '8px'; p.style.top = `${Math.round(Hh - p.offsetHeight - 8)}px`; p.style.visibility = 'visible'; p.style.scale = ''; sheetH = Math.max(sheetH, p.offsetHeight + 8); return; }
+  if (at && at.fixed === 'left'){ const top0 = 60; p.style.left = `${Math.max(14, edgeGap())}px`; p.style.top = `${Math.round(clamp((Hh - p.offsetHeight)/2, top0, Math.max(top0, Hh - p.offsetHeight - 10)))}px`; p.style.visibility = 'visible'; }
 };
 
 /* ═════════════════════════════════════════════════════════════════

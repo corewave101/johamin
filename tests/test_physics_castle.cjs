@@ -124,6 +124,28 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     try { run(ctx); } catch(e){ /* 브라우저 전용 코드가 섞여 있으면 건너뜀 */ }
     if (ctx.f){ for (let n = 1; n <= 40; n++){ const L = ctx.f.waveList(n), m = ctx.f.waveHpMul(L, n), tot = L.reduce((s, q) => s + (q.boss ? 0 : ctx.f.unitOf(q)*m), 0); check(Math.abs(tot - ctx.f.waveB(n)) < 1e-6, `밤 ${n}: 몬스터 몫 × 배율 ≠ 총 체력(보스 빼고)`); check(L.length >= 3, `밤 ${n}: 너무 적어요`); } }
   }
+  // 7.0 경통 구경 · 램프 크기 · 벽: 휘도 보존(멀리서 몸에 맞는 빛은 램프 크기와 상관없고 구경 넓이에 비례) · 전기 ∝ 램프 넓이 · 큰 구경 포 = 빛 k²배
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, srcPower, drawOf, lampOptics, siegeBig, lampR, apR, lensFor, LS_REF, fracAt};')(ctx); const f = ctx.f;
+    const mk = (inch, ls, wall = 'black') => ({kind:'tower', source:'led', barrel:80, inch, ls, wall, els:[{type:'convex', x:78, f:f.lensFor(78, 20)}]});
+    const onBody = (d, m, rb = 30) => { const t = f.traceD(d, m); return t.core*Math.min(1, (rb/t.w)**2) + (t.halo ? t.halo*Math.min(1, (rb/t.hw)**2) : 0); };
+    const a = onBody(mk(6, 3), 80), b = onBody(mk(6, 7.6), 80);
+    check(Math.abs(a/b - 1) < .2, `멀리서는 램프를 키워도 몸에 맞는 빛이 거의 같아야 해요 (${a.toFixed(1)} vs ${b.toFixed(1)})`);
+    const c = onBody(mk(2, 2.5), 80), e = onBody(mk(6, 2.5), 80);
+    check(e/c > 6 && e/c < 12, `멀리서 몸에 맞는 빛은 구경 넓이(×9)에 비례 (${(e/c).toFixed(2)})`);
+    check(onBody(mk(6, 7.6), 6, 90) > 4*onBody(mk(6, 3), 6, 90), '가까이 · 큰 적에는 큰 램프가 훨씬 세요');
+    check(Math.abs(f.drawOf(mk(2, 5.08 > 2.54 ? 2.54 : 1)) - f.drawOf(f.PRESETS.find(d => d.id === 'ledT'))) < 1e-9, '기준 램프(2.54 cm) 전기 = 예전 값');
+    check(Math.abs(f.drawOf(mk(6, 5.08))/f.drawOf(mk(6, 2.54)) - 4) < 1e-9, '전기는 램프 넓이(r²)에 비례');
+    check(f.lampR({source:'led', inch:2, ls:9, els:[], barrel:40}) === f.apR({inch:2}), '램프는 경통보다 클 수 없어요');
+    check(f.lampR({source:'led', els:[], barrel:40}) === f.LS_REF, '옛 설계도(ls 없음)는 기준 램프');
+    const bk = mk(4, 2), mr = mk(4, 2, 'mirror');
+    check(f.srcPower(mr) > f.srcPower(bk) && Math.abs(f.lampOptics(mr).core - f.lampOptics(bk).core) < 1e-9, '거울 벽은 튕긴 빛만큼 더 나와요');
+    check(onBody(mr, 40) < onBody(bk, 40)*1.15, '튕긴 빛은 넓게 번져서 멀리서는 거의 도움이 안 돼요');
+    const vig = {kind:'tower', source:'bulb', barrel:160, inch:2, ls:2.5, els:[{type:'convex', x:10, f:40}, {type:'convex', x:150, f:200}]}, tv = f.traceD(vig, 30);
+    check(tv.vig > 0 && tv.vig < 1, `흡수 벽: 퍼진 빛이 뒤쪽 렌즈에서 잘려야 해요 (×${tv.vig.toFixed(2)})`);
+    const fl = f.PRESETS.find(d => d.id === 'fluoT'), big = f.siegeBig(fl, 16, 'max');
+    check(Math.abs(f.srcPower(big)/f.srcPower(fl) - 64) < .64, `큰 구경 포(16″, 램프 최대) = 빛 k²배 (${(f.srcPower(big)/f.srcPower(fl)).toFixed(2)})`);
+    const same = f.siegeBig(fl, 16, 'base'); check(Math.abs(f.srcPower(same)/f.srcPower(fl) - 1) < .01 && f.traceD(same, 7.64).w < f.traceD(fl, 7.64).w/4, '램프 그대로 키운 포: 빛은 같고 상(초점 자리)은 작아져요');
+  }
   // 6.4 몸 전체 판정: 빛이 몸 반지름 안에 다 들어가면 100%, 상이 커도 몸에 걸친 만큼 맞는다
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt};')(ctx); const f = ctx.f;
     const led = f.PRESETS.find(d => d.id === 'ledT');

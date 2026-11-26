@@ -8,7 +8,13 @@
 const SITE_KEYS = ['siege', 'lake', 'mount'];
 SHEET_KEYS.add('site');
 UI.site = null;
-UI.sg = {base:'ledT', mods:2, foe:'cs'};
+UI.sg = {base:'ledT', mods:2, v:'m2', foe:'cs', lamp:'mid'};
+/* 7.0 대형 포 방식: 광원 묶기(m2 · m3 · m4) 또는 큰 구경(i16 · i24 · i40) */
+const SG_VARS = [...SIEGE_MODS.map(n => ({k:`m${n}`, t:`묶기 ×${n}`, n})), ...SIEGE_INCH.map(q => ({k:`i${q.in}`, t:`${q.in}″ 포`, inch:q.in}))];
+const sgVar = k => SG_VARS.find(q => q.k === k) || SG_VARS[0];
+const sgMake = (base, q) => q.inch ? siegeBig(base, q.inch, UI.sg.lamp) : siegeDesign(base, q.n);
+const sgCost = (base, q) => q.inch ? siegeBigCost(base, q.inch, UI.sg.lamp) : siegeCost(base, q.n);
+const sgWork = (base, q) => q.inch ? siegeBigWork(base, q.inch) : siegeWork(base, q.n);
 UI.lake = {th:20, found:null};
 UI.mt = {fo:100, fe:5, L:60, done:false};
 const MOUNT_BUILD = 150, LAKE_P = .8, SCOUT_M = 50;
@@ -61,21 +67,23 @@ const _mapPanel10 = window.mapPanel;
 window.mapPanel = function(){
   if (!painted) return renderAll();
   _mapPanel10();
-  if (UI.site && mapStage() >= 1) paintPop('site', UI.site === 'lair' || UI.site === 'hall' || /^plot\d$/.test(UI.site) ? {fixed:'right'} : {el:`#map [data-go="${UI.site}"]`}, siteHtml(UI.site), false, {cls:`site site-${UI.site}`});
+  if (UI.site && mapStage() >= 1) paintPop('site', {fixed:'right'},   /* 7.0 공방 카드가 커져서 모든 터 카드를 오른쪽에 붙인다 */ siteHtml(UI.site), false, {cls:`site site-${UI.site}`});
 };
 function siteHtml(k){ return k === 'siege' ? siegeHtml() : k === 'lake' ? lakeHtml() : mountHtml(); }
 
 /* ── 대형 무기 공방 ── */
+const fmtX = x => x >= 10 ? String(Math.round(x)) : x.toFixed(1);
 function siegeCurve(base, foe){
-  const pts = []; for (let n = 1; n <= 6; n++){ const h = hitD(Object.assign(copy(base), {kind:'siege', mods:n}), foe, 40, foe === FOES.kn ? 90 : null); pts.push({n, v:h.v, sat:h.sat}); }
+  const arm = foe === FOES.kn ? 90 : null, one = hitD(base, foe, 40, arm), pts = [{k:'one', t:'원래', v:one.v, sat:one.sat}];
+  for (const q of SG_VARS){ const h = hitD(sgMake(base, q), foe, 40, arm); pts.push({k:q.k, t:q.t, v:h.v, sat:h.sat}); }
   return pts;
 }
 function siegeChart(pts, sel){
-  const W = 280, H = 118, mx = Math.max(1e-6, ...pts.map(p => p.v)), bw = 30, gap = (W - 30 - bw*6)/5;
-  const bars = pts.map((p, i) => { const h = Math.max(1.5, p.v/mx*(H - 34)), x = 26 + i*(bw + gap), y = H - 18 - h;
-    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${p.sat ? 'var(--ember)' : 'var(--good)'}" opacity="${p.n === sel ? 1 : .55}"/>
-      <text x="${x + bw/2}" y="${H - 5}" text-anchor="middle">${p.n}개</text><text x="${x + bw/2}" y="${y - 3}" text-anchor="middle">${p.v >= 10 ? Math.round(p.v) : p.v.toFixed(1)}</text>`; }).join('');
-  return `<svg class="sg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="광원 수에 따른 초당 데미지"><text x="2" y="12">초당 데미지 · 40 m</text>${bars}</svg>`;
+  const W = 300, H = 118, n = pts.length, mx = Math.max(1e-6, ...pts.map(p => p.v)), bw = 30, gap = (W - 30 - bw*n)/(n - 1);
+  const bars = pts.map((p, i) => { const h = Math.max(1.5, p.v/mx*(H - 34)), x = 22 + i*(bw + gap), y = H - 18 - h;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${p.sat ? 'var(--ember)' : 'var(--good)'}" opacity="${p.k === sel ? 1 : .5}"/>
+      <text x="${x + bw/2}" y="${H - 5}" text-anchor="middle">${p.t.replace('묶기 ', '').replace(' 포', '')}</text><text x="${x + bw/2}" y="${y - 3}" text-anchor="middle">${p.v >= 10 ? Math.round(p.v) : p.v.toFixed(1)}</text>`; }).join('');
+  return `<svg class="sg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="방식별 초당 데미지"><text x="2" y="12">초당 데미지 · 40 m</text>${bars}</svg>`;
 }
 function siegeHtml(){
   const S = G.sites, head = `<div class="ed-head"><h3>대형 무기 공방</h3>${cGold()}</div>`;
@@ -85,19 +93,24 @@ function siegeHtml(){
   const towers = G.designs.filter(d => d.kind === 'tower');
   if (!towers.find(d => d.id === UI.sg.base)) UI.sg.base = (towers[0] || {}).id;
   const base = towers.find(d => d.id === UI.sg.base); if (!base) return `${head}<p class="muted">탑 설계가 없어요. 대장간 설계부에서 먼저 만들어요.</p>`;
-  const n = UI.sg.mods, foe = FOES[UI.sg.foe], pts = siegeCurve(base, foe), one = pts[0], cur = pts[n - 1];
-  const sd = siegeDesign(base, n), c = siegeCost(base, n), w = siegeWork(base, n), full = G.craft.length >= craftSlots(), poor = G.gold < c;
-  const ratio = one.v > 0 ? cur.v/one.v : 0;
-  const verdict = !one.v ? `<span class="warn">${hitD(base, foe, 40, UI.sg.foe === 'kn' ? 90 : null).why || '0'}</span> · 광원을 늘려도 0이에요` : cur.sat ? `<span class="gold">전압 포화</span> · ${n}개로 늘려도 ×${ratio.toFixed(1)}뿐이에요. u가 정지 전압 V₀ 아래에서 막혀요 → 진동수를 올려야 해요` : `<span class="ok">전류 제한</span> · ${n}개면 ×${ratio.toFixed(1)}. u ≪ V₀라면 P = I²R라서 N² = ${n*n}배지만, u가 커질수록 되돌아가는 전자가 늘어서 그보다 덜 늘어요`;
+  const q = sgVar(UI.sg.v), foe = FOES[UI.sg.foe], pts = siegeCurve(base, foe), one = pts[0], cur = pts.find(p => p.k === q.k);
+  const sd = sgMake(base, q), c = sgCost(base, q), w = sgWork(base, q), full = G.craft.length >= craftSlots(), poor = G.gold < c;
+  const ratio = one.v > 0 ? cur.v/one.v : 0, k2 = srcPower(sd)/Math.max(1e-9, srcPower(base));   // 빛이 몇 배가 됐는지
+  const verdict = !one.v ? `<span class="warn">${hitD(base, foe, 40, UI.sg.foe === 'kn' ? 90 : null).why || '0'}</span> · 키워도 0이에요`
+    : isLaser(base) && q.inch ? `<span class="warn">레이저</span> · 빔이 가늘어서 구경을 키워도 빛이 그대로예요(×${ratio.toFixed(1)}). 레이저는 묶기로 키워요`
+    : cur.sat ? `<span class="gold">전압 포화</span> · 빛 ${fmtX(k2)}배 → 데미지 ×${fmtX(ratio)}. 여기서 더 키워도 거의 안 늘어요: u가 정지 전압 V₀에 막혀요 → 진동수를 올려야 해요`
+    : `<span class="ok">전류 제한</span> · 빛 ${fmtX(k2)}배 → 데미지 ×${fmtX(ratio)}. u ≪ V₀라면 P = I²R라서 빛의 제곱까지 늘 수 있어요(몸에 다 들어갈 때)`;
+  const geo = q.inch ? `<div class="row"><span>포</span><b>${q.inch}″ · 경통 ${barrelOf(sd)} cm · 램프 r ${lampR(sd).toFixed(1)} cm</b></div>` : '';
   const chip = (a, v, on, t, col) => `<button type="button" data-sx="${a}" data-v="${v}" aria-pressed="${on}">${col ? `<i style="background:${col}"></i>` : ''}${t}</button>`;
   return `${head}<div class="st-grid"><div>
     <div class="sg-lab">설계</div><div class="chips">${towers.map(d => chip('sgBase', d.id, d.id === base.id, d.name, beamColor(d))).join('')}</div>
-    <div class="sg-lab">묶을 광원 수</div><div class="chips">${SIEGE_MODS.map(m => chip('sgMods', m, m === n, `${m}개`)).join('')}</div>
+    <div class="sg-lab">방식 · 광원 묶기 또는 큰 구경</div><div class="chips">${SG_VARS.map(v => chip('sgVar', v.k, v.k === q.k, v.t)).join('')}</div>
+    ${q.inch && !isLaser(base) ? `<div class="sg-lab">포 안의 램프 · 크면 가까이 세고 전기를 많이 먹어요</div><div class="chips">${Object.entries(SIEGE_LAMP).map(([k, L]) => chip('sgLamp', k, k === UI.sg.lamp, `${L.t} · r ${lampR(siegeBig(base, q.inch, k)).toFixed(1)} cm`)).join('')}</div>` : ''}
     <div class="sg-lab">표적 (40 m)</div><div class="chips">${foeEntries().map(([id, f]) => chip('sgFoe', id, id === UI.sg.foe, f.short, f.color)).join('')}</div>
-    <div class="rows"><div class="row"><span>재료비 · 작업량</span><b>${c}G · ${w.toFixed(1)}</b></div><div class="row"><span>쏠 때 전기</span><b>${drawOf(sd).toFixed(2)} ⚡/초</b></div></div>
+    <div class="rows">${geo}<div class="row"><span>재료비 · 작업량</span><b>${c}G · ${w.toFixed(1)}</b></div><div class="row"><span>쏠 때 전기</span><b>${drawOf(sd).toFixed(2)} ⚡/초</b></div></div>
     <button class="btn primary" type="button" data-sx="siegeMake" ${full || poor ? `disabled data-why="${full ? '제작 칸이 꽉 찼어요 · 밤이 지나면 비어요' : `골드 부족 · ${c}G`}"` : ''}>${full ? '제작 칸 꽉 참' : poor ? `골드 부족 · ${c}G` : `${sd.name} 만들기 · ${c}G`}</button>
   </div><div>
-    ${siegeChart(pts, n)}
+    ${siegeChart(pts, q.k)}
     <p class="sg-v">${verdict}</p>
     <p class="muted">초록 = 전류 제한(I₀R &lt; V₀) · 주황 = 전압 포화. 저항이 큰 거인은 금방 포화돼요. 제작 칸은 대장간과 같이 쓰고, 다 되면 성벽 옥상 자리에서 설치해요.</p>
   </div></div>`;
@@ -214,11 +227,13 @@ $('cards').addEventListener('click', ev => {
   if (a === 'siegeBuild'){ if (S.siege || G.gold < SIEGE_BUILD) return; G.gold -= SIEGE_BUILD; S.siege = true; hint('대형 무기 공방을 지었어요 · 탑 설계를 골라 광원을 묶어 봐요'); }
   else if (a === 'sgBase') UI.sg.base = v;
   else if (a === 'sgMods') UI.sg.mods = +v;
+  else if (a === 'sgVar') UI.sg.v = v;
+  else if (a === 'sgLamp') UI.sg.lamp = v;
   else if (a === 'sgFoe') UI.sg.foe = v;
   else if (a === 'siegeMake'){
     const base = G.designs.find(d => d.id === UI.sg.base); if (!base || G.craft.length >= craftSlots()) return;
-    const n = UI.sg.mods, c = siegeCost(base, n); if (G.gold < c) return;
-    const d = siegeDesign(base, n); G.gold -= c; G.craft.push({uid:nextUid++, design:d, need:siegeWork(base, n), done:0});
+    const q = sgVar(UI.sg.v), c = sgCost(base, q); if (G.gold < c) return;
+    const d = sgMake(base, q); G.gold -= c; G.craft.push({uid:nextUid++, design:d, need:sgWork(base, q), done:0});
     hint(`${d.name} 제작 시작 · 밤이 지나면 창고에 들어가요`);
   }
   else if (a === 'lakeCatch'){ if (S.lakeDay === G.wave || lakeVis(UI.lake.th) < LAKE_FIND) return; S.lakeDay = G.wave; UI.lake.found = lakeLoot(); hint('호수에서 건졌어요!'); }

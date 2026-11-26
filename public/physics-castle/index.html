@@ -496,8 +496,15 @@ input[type=range]#sFl{height:22px}
 .edgenav button[aria-pressed="true"]{background:rgba(255,138,61,.62);border-color:rgba(255,138,61,.9);color:#1a0d04;opacity:.95}
 .edgenav button:hover,.edgenav button:focus-visible{opacity:1}
 .edgenav button:active{background:var(--ember);color:#1a0d04;opacity:1}
-@media (max-width:560px){ .edgenav{top:56px} .edgenav button{width:62px;min-height:58px;font-size:12px;border-radius:14px;padding:6px 4px} .edgenav .en-i{font-size:19px} .edgenav .en-col{gap:8px} }
+@media (max-width:560px){ .edgenav{top:50px;bottom:auto;justify-content:center;gap:8px} .edgenav .en-col{display:flex;gap:8px} .edgenav button{flex-direction:row;width:auto;min-width:72px;min-height:40px;font-size:13px;border-radius:12px;padding:6px 10px;gap:4px} .edgenav .en-i{font-size:16px} }
 .sg-pair{display:grid;gap:2px}
+.dslist{display:grid;gap:6px;max-height:min(46vh,340px);overflow:auto;margin:4px 0 8px}
+.dsrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dsrow > .chip:first-child{flex:1 1 auto;text-align:left;min-width:0}
+.dsrow .chip.ic{min-width:40px;justify-content:center}
+.dsrow .chip.warn{background:rgba(220,70,80,.85);border-color:rgba(255,120,120,.9);color:#fff}
+.dsrow .dsq{font-size:13px;color:var(--muted,#9fb3c8);padding:0 4px}
+.dsrow input[type=text]{flex:1 1 140px;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid rgba(160,200,255,.4);background:rgba(8,18,34,.8);color:var(--ink);font:inherit;font-size:15px}
 .stage[data-mode="forge"] .page-b{padding-bottom:76px}
 
 /* v8 · 좁은 세로 화면: 고정 카드는 아래 시트 */

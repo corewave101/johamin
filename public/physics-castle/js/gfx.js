@@ -24,15 +24,29 @@ function label(lines, {size = 24, color = '#e8ecf4', sub = '#8e98b0', bg = null,
 }
 function dispose(o){ o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
 function clearGroup(g){ dispose(g); while (g.children.length) g.remove(g.children[0]); }
+/* 7.0 빔: 경통 출구 → 표적까지 실제 빔 반지름을 따라 굵어졌다 가늘어지는 로우폴리 관(고리 BEAM_RINGS개) */
+const BEAM_RINGS = 7;
 function beamMesh(color){
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.7, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  const g = new THREE.CylinderGeometry(1, 1, 1, 10, BEAM_RINGS - 1, true);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color, transparent:true, opacity:.7, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  m.userData.base = Float32Array.from(g.attributes.position.array); m.userData.prof = null;
   m.visible = false; return m;
 }
-function setBeam(m, a, b, w, op){
+/* prof: 출구(0)부터 표적(1)까지 고르게 BEAM_RINGS개의 월드 반지름. 없으면 굵기 w 하나 */
+function setBeam(m, a, b, w, op, prof){
   const len = a.distanceTo(b); if (len < .01){ m.visible = false; return; }
   m.visible = true; m.position.copy(a).add(b).multiplyScalar(.5);
   m.quaternion.setFromUnitVectors(UPV, b.clone().sub(a).normalize());
-  m.scale.set(w, len, w); m.material.opacity = op;
+  m.material.opacity = op;
+  const P = m.geometry.attributes.position, base = m.userData.base;
+  if (prof && base){
+    m.scale.set(1, len, 1);
+    for (let i = 0; i < P.count; i++){ const y = base[i*3 + 1], k = Math.round((y + .5)*(BEAM_RINGS - 1)), r = prof[clamp(k, 0, BEAM_RINGS - 1)]; P.array[i*3] = base[i*3]*r; P.array[i*3 + 2] = base[i*3 + 2]*r; }
+    P.needsUpdate = true; m.userData.prof = true;
+  } else {
+    if (m.userData.prof && base){ P.array.set(base); P.needsUpdate = true; m.userData.prof = null; }
+    m.scale.set(w, len, w);
+  }
 }
 let hintT;
 function hint(t){ const h = $('hint'); h.textContent = t; h.classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add('off'), 3800); }
