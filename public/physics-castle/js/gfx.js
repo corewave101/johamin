@@ -103,14 +103,17 @@ function part(type, o = {}){
     if (o.post !== false) g.add(post());
   } else if (type === 'convex' || type === 'concave'){
     const lens = new THREE.Mesh(lensGeo(type, o.f || 40), std(0xa8e6ff, {transparent:true, opacity:.55, roughness:.05, emissive:0x2a90c8, emissiveIntensity:.3, side:THREE.DoubleSide}));
-    lens.rotation.z = Math.PI/2; g.add(lens);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.92, .05, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; g.add(rim);
+    // o.R: 렌즈 반지름(그림). 대장간 작업대에서는 경통 안지름만큼 (렌즈 = 경통 구경)
+    const inner = new THREE.Group(), k = (o.R || .92)/.92; inner.scale.set(1, k, k); g.add(inner);
+    lens.rotation.z = Math.PI/2; inner.add(lens);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.92, .05/k, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; inner.add(rim);
     if (o.post !== false) g.add(post());
   } else if (type === 'pol'){
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .06, 40), std(0x27324a, {transparent:true, opacity:.65})); disc.rotation.z = Math.PI/2; g.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.82, .05, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; g.add(rim);
+    const inner = new THREE.Group(), k = (o.R || .82)/.82; inner.scale.set(1, k, k); g.add(inner);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .06, 40), std(0x27324a, {transparent:true, opacity:.65})); disc.rotation.z = Math.PI/2; inner.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.82, .05/k, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; inner.add(rim);
     const axis = new THREE.Group(); axis.rotation.x = rad(o.theta ?? 45);
-    axis.add(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.5}))); g.add(axis);
+    axis.add(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.5}))); inner.add(axis);
     if (o.post !== false) g.add(post());
   } else if (type === 'source'){
     g.add(lampModel(o.value, .9)); if (o.post !== false) g.add(post());
