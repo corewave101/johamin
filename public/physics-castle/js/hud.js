@@ -358,7 +358,7 @@ function saveHtml(){
   const ok = fReady() && fPower(), src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null, isPreset = src && PRESETS.some(q => q.id === src.id);
   if (!ok) return `<div class="ed-head"><h3>설계도 저장</h3></div><p class="muted">빛이 나와야 저장할 수 있어요.</p>`;
   const d = fDesign();
-  return `<div class="ed-head"><h3>설계도 저장</h3><span>무료</span></div><p class="muted">광출력 ${fPower().toFixed(1)} mW · 전기 ${drawOf(d).toFixed(2)} ⚡/초 · 재료비 ${costOf(d)}G · 작업량 ${workOf(d)}<br>실제 물건은 제작부에서 만들어요.</p><div class="btns">${src && !isPreset ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
+  return `<div class="ed-head"><h3>설계도 저장</h3><span>무료</span></div><p class="muted">${fIsLaser() ? `광출력 ${fPower().toFixed(1)} mW` : lampLightTxt(d)} · 전기 ${drawOf(d).toFixed(2)} ⚡/초 · 재료비 ${costOf(d)}G · 작업량 ${workOf(d)}<br>실제 물건은 제작부에서 만들어요.</p><div class="btns">${src ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
 }
 window.fRenderEditor = function(){
   if (G.mode !== 'forge' || G.dept !== 'design' || F.learn) return;
@@ -389,27 +389,28 @@ window.fRenderEditor = function(){
   if (h) paintPop('fsel', fSelPos, h, false, {cls:'narrow'}); else closePop('fsel');
   fRefresh();
 };
-/* 7.0 설계도 불러오기 · 이름 바꾸기 · 지우기 (기본 설계도는 못 지움 · 이미 만든 물건은 그대로) */
+/* 7.0 설계도 불러오기 · 이름 바꾸기 · 지우기 (기본 설계도도 지울 수 있음 · 이미 만든 물건은 그대로) · 제작부 카드에서도 같은 버튼 */
 const isPresetId = id => PRESETS.some(q => q.id === id);
 function designsHtml(list){
   const row = d => {
     const pre = isPresetId(d.id), load = `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${esc(d.name)}</button>`;
     if (UI.fRen === d.id) return `<div class="dsrow"><input id="fRenIn" type="text" maxlength="16" value="${esc(d.name)}" aria-label="새 이름"><button class="chip on" type="button" data-frenok="${d.id}">확인</button><button class="chip" type="button" data-frenno="1">취소</button></div>`;
     if (UI.fDel === d.id) return `<div class="dsrow">${load}<span class="dsq">지울까요?</span><button class="chip warn" type="button" data-fdelok="${d.id}">지우기</button><button class="chip" type="button" data-fdelno="1">취소</button></div>`;
-    return `<div class="dsrow">${load}${pre ? '<span class="dsq">기본</span>' : `<button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button>`}</div>`;
+    return `<div class="dsrow">${load}${pre ? '<span class="dsq">기본</span>' : ''}<button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button></div>`;
   };
   return `<div class="ed-head"><h3>설계도</h3><span>${list.length}개</span></div><div class="dslist">${list.map(row).join('')}</div><div class="chips"><button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div><p class="muted">지워도 이미 만든 탑 · 무기는 그대로예요.</p>`;
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-fren],[data-frenok],[data-frenno],[data-fdel],[data-fdelok],[data-fdelno]'); if (!b) return;
+  const b = ev.target.closest('[data-fren],[data-frenok],[data-frenno],[data-fdel],[data-fdelok],[data-fdelno],[data-fedit]'); if (!b) return;
   ev.stopPropagation(); const ds = b.dataset;
+  if (ds.fedit){ const d = G.designs.find(q => q.id === ds.fedit); if (!d) return; G.learn = false; F = newDraft(d.kind === 'weapon' ? 'weapon' : 'tower', d); G.dept = 'design'; UI.fRen = UI.fDel = null; fSync(); renderAll(); hint(`「${d.name}」을 설계부 작업대에 올렸어요 · 고친 뒤 저장 ▾에서 덮어쓰기`); return; }
   if (ds.fren){ UI.fRen = ds.fren; UI.fDel = null; renderAll(); const i = $('fRenIn'); if (i){ i.focus(); i.select(); } return; }
   if (ds.frenno){ UI.fRen = null; return renderAll(); }
   if (ds.frenok){ const d = G.designs.find(q => q.id === ds.frenok), i = $('fRenIn'), v = i && i.value.trim(); if (d && v){ d.name = v.slice(0, 16); hint(`이름을 「${d.name}」로 바꿨어요`); } UI.fRen = null; saveGame(); return renderAll(); }
   if (ds.fdel){ UI.fDel = ds.fdel; UI.fRen = null; return renderAll(); }
   if (ds.fdelno){ UI.fDel = null; return renderAll(); }
-  if (ds.fdelok){ const d = G.designs.find(q => q.id === ds.fdelok); if (d && !isPresetId(d.id)){ G.designs = G.designs.filter(q => q !== d); if (F.sourceId === d.id) F.sourceId = null; hint(`「${d.name}」 설계도를 지웠어요`); } UI.fDel = null; saveGame(); return renderAll(); }
+  if (ds.fdelok){ const d = G.designs.find(q => q.id === ds.fdelok); if (d){ G.designs = G.designs.filter(q => q !== d); if (F.sourceId === d.id) F.sourceId = null; hint(`「${d.name}」 설계도를 지웠어요`); } UI.fDel = null; saveGame(); return renderAll(); }
 }, true);
 document.addEventListener('keydown', ev => { if (ev.target.id === 'fRenIn' && ev.key === 'Enter'){ ev.preventDefault(); const b = document.querySelector('[data-frenok]'); if (b) b.click(); } });
 
@@ -427,11 +428,16 @@ function lampSizeHtml(){
   const a = apR(fDesign());
   return `<div class="range"><label for="sLs">램프 반지름 <b id="vLs">${F.ls.toFixed(1)} cm</b></label><span class="rng"><input id="sLs" type="range" min="${LS_MIN}" max="${a.toFixed(2)}" step="0.1" value="${F.ls}"><span class="rng-e"><i>${LS_MIN} cm</i><i>${a.toFixed(1)} cm · 경통</i></span></span></div><p class="muted" id="lsInfo">${lampSizeInfo(fDesign())}</p>`;
 }
-const lampSizeInfo = d => `빛 · 전기는 램프 넓이(r²)에 비례 → 광출력 <b>${srcPower(d).toFixed(0)} mW</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b>. 크게 하면 가까운 적에 세지만, 상도 커져서 먼 적에는 거의 그대로예요.`;
+/* 램프 빛: 렌즈로 모여 끝까지 나가는 빛 + (거울 벽) 튕겨서 넓게 번지는 빛 */
+const lampLightTxt = d => { const tr = traceD(d, 100); return `모은 빛 <b>${(modsOf(d)*tr.core).toFixed(0)} mW</b>${tr.halo ? ` + 튕겨 번진 빛 ${(modsOf(d)*tr.halo).toFixed(0)} mW(넓게 퍼짐)` : ''}`; };
+const lampSizeInfo = d => `빛 · 전기는 램프 넓이(r²)에 비례 → ${lampLightTxt(d)} · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b>. 크게 하면 가까운 적에 세지만, 상도 커져서 먼 적에는 거의 그대로예요.`;
 function lampCalc(d){
-  const o = lampOptics(d), tr = traceD(d, 1e4/100);
-  return `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 ${o.a.toFixed(2)} cm) · 첫 렌즈 ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>${tr.vig < .999 ? ` · 뒤쪽 렌즈 · 출구에서 경통 벽에 걸려 ×${tr.vig.toFixed(2)}` : ''}` +
-    (o.halo ? `<br>거울 벽에서 튕긴 빛 +${o.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 출구에서 기울기 ${o.hu.toFixed(2)}로 번짐` : '') + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
+  const o = lampOptics(d), b = lampBundle(d), tr = traceD(d, 100), wz = lampWaist(d), B = b.B, at = m => fmtLen(lampW(d, m*100));
+  const waist = wz.z - B < 1 ? '출구에서 바로 퍼져요' : wz.z > 5e5 ? '거의 평행하게 나가요' : `광원에서 ${fmtLen(wz.z)} · 반지름 <b>${fmtLen(wz.w)}</b>`;
+  return `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · 첫 렌즈 x₁ = ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>` +
+    `<br>광선마다 렌즈 · 출구에서 높이 |y| ≤ a인지 재요 (근축 전달 행렬) → 끝까지 사는 몫 ×${b.vig.toFixed(b.vig < .01 ? 4 : 2)} = <b>${(o.core*b.vig).toFixed(o.core*b.vig < 10 ? 1 : 0)} mW</b>${b.vig < .995 ? (wallOf(d) === 'mirror' ? ' (나머지는 벽에서 튕겨 번짐)' : ' (나머지는 경통 벽에 먹힘)') : ''}` +
+    `<br>출구 빔 반지름 <b>${fmtLen(lampW(d, B))}</b> · 가장 가는 곳 ${waist}<br>반지름 · 10 m ${at(10)} · 30 m ${at(30)} · 60 m ${at(60)}` +
+    (tr.halo ? `<br>거울 벽에서 튕긴 빛 +${tr.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 비스듬히 번져요` : '') + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
 }
 const calcBox = () => `<button class="calc-t" type="button" data-calc="1">${UI.calc ? '계산 접기 ▴' : '계산 보기 ▾'}</button>${UI.calc ? '<div class="eq" id="fex"></div>' : ''}`;
 window.fRefresh = function(){
@@ -461,7 +467,7 @@ window.fRefresh = function(){
     }
   }
   const p = fPower(), imgs = fImages();
-  set('fquick', fReady() && p ? `광출력 <b>${p.toFixed(1)} mW</b> · 경통 출구 빔 <b>${fmtLen(fTrace(F.barrel).w)}</b> · ${fIsLaser() ? '초점' : '광원의 상'} <b>${imgs.length ? imgs.map(i => fmtLen(i.at)).join(', ') : '없음 (퍼지거나 평행)'}</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b> · 재료비 ${costOf(d)}G` : '<span class="warn">빛이 안 나와요</span> · 광원을 확인해요');
+  set('fquick', fReady() && p ? `${fIsLaser() ? `광출력 <b>${p.toFixed(1)} mW</b>` : lampLightTxt(d)} · 경통 출구 빔 <b>${fmtLen(fTrace(F.barrel).w)}</b> · ${fIsLaser() ? '초점' : '광원의 상'} <b>${imgs.length ? imgs.map(i => fmtLen(i.at)).join(', ') : '없음 (퍼지거나 평행)'}</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b> · 재료비 ${costOf(d)}G` : '<span class="warn">빛이 안 나와요</span> · 광원을 확인해요');
   if (UI.menu === 'save') set('fsaveBody', saveHtml());
 };
 
@@ -522,6 +528,12 @@ function researchHtml(){
     return `<div class="bpcard ${done ? 'done' : ''}"><div class="bph"><b>${r.name}</b><span>${done ? '완료' : r.unit}</span></div>${BP_ART[r.art] || ''}<p>${r.desc}</p>${btn}${ex}</div>`; };
   return `<p class="muted pnote">경통 구경 최대 ${maxForgeInch()}″ · 레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm · 레이저(23번 레이저)와 교전 범위(20번 렌즈)는 자격 시험 3문제를 통과해야 연구할 수 있어요.</p><div class="bpgrid">${RESEARCH.map(card).join('')}</div>`;
 }
+/* 7.0 제작부 설계도 카드: 설계부에서 고치기 · 이름 바꾸기 · 지우기 */
+function bpTools(d){
+  if (UI.fRen === d.id) return `<div class="dsrow bpt"><input id="fRenIn" type="text" maxlength="16" value="${esc(d.name)}" aria-label="새 이름"><button class="chip on" type="button" data-frenok="${d.id}">확인</button><button class="chip" type="button" data-frenno="1">취소</button></div>`;
+  if (UI.fDel === d.id) return `<div class="dsrow bpt"><span class="dsq">「${esc(d.name)}」 지울까요? 만든 물건은 그대로예요</span><button class="chip warn" type="button" data-fdelok="${d.id}">지우기</button><button class="chip" type="button" data-fdelno="1">취소</button></div>`;
+  return `<div class="dsrow bpt"><button class="chip" type="button" data-fedit="${d.id}">설계부에서 고치기</button><button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button></div>`;
+}
 function craftHtml(){
   const inv = {}; for (const it of G.inventory){ const k = it.design.name + '|' + it.design.kind; (inv[k] = inv[k] || {d:it.design, items:[]}).items.push(it); }
   const slotsFree = craftSlots() - G.craft.length, designs = G.designs.filter(d => d.kind === 'tower' || d.kind === 'weapon');
@@ -538,7 +550,7 @@ function craftHtml(){
       return `<div class="bp" style="cursor:default"><div class="bp-h"><i style="background:${beamColor(d)}"></i><b>${d.name}</b><span class="cost">${c}G</span></div>
         <div class="bp-f">${d.kind === 'weapon' ? '무기 · ' : ''}${formula(d)}</div>
         <div class="band">작업량 ${workOf(d)} → <b>${nights}밤</b> · 전기 ${drawOf(d).toFixed(2)} ⚡/초</div>
-        <button class="btn primary" type="button" data-craft="${d.id}" ${!lock && slotsFree > 0 && G.gold >= c ? '' : 'disabled'}>${lock ? '🔒 연구 필요' : slotsFree <= 0 ? '제작 칸이 꽉 찼어요' : G.gold < c ? '골드 부족' : '제작 시작'}</button></div>`; }).join('')}</div></div></div>
+        <button class="btn primary" type="button" data-craft="${d.id}" ${!lock && slotsFree > 0 && G.gold >= c ? '' : 'disabled'}>${lock ? '🔒 연구 필요' : slotsFree <= 0 ? '제작 칸이 꽉 찼어요' : G.gold < c ? '골드 부족' : '제작 시작'}</button>${bpTools(d)}</div>`; }).join('')}</div></div></div>
   </div>`;
 }
 

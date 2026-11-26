@@ -46,6 +46,8 @@ function fTrace(toCm){
     rec.uOut = au; info[e.id] = rec; samples.push({x:pos, w:Math.abs(ay) + Math.abs(by), t, pol});
   }
   go(toCm);
+  // 램프: 빔 반지름은 지나가는 광선 다각형으로 (벽에 먹힌 광선 빼고) · 레이저: 광선 두 개
+  if (!fIsLaser()){ for (const q of samples) q.w = lampW(d, q.x); return {samples, w:lampW(d, toCm), t, pol, info}; }
   return {samples, w:Math.abs(ay) + Math.abs(by), t, pol, info};
 }
 /* 광선 A(가운데에서 출발)가 축을 지나는 곳 = 상(초점) 위치 */
@@ -119,14 +121,17 @@ function buildBench(){
   }
   for (const e of F.free){ const g = part(e.type, e.type === 'pol' ? {theta:e.theta} : {f:e.f*fCS()}); g.position.set(bToW(e.x), BEAM_Y, 0); fAddPick(g, {kind:'free', id:e.id}); if (fIsSel('free', e.id)) fRing(bToW(e.x), 0); }
   if (!hide && fReady() && p){
-    const tr = fTrace(L); fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:1})), col, true);
+    const tr = fTrace(L), rays = !F.learn && !fIsLaser();
+    fDrawBeam(tr.samples.map(q => ({X:bToW(q.x), r:clamp(q.w*RS, .015, BAR_R - .05), t:q.t, pol:q.pol, b:1})), col, true, rays);
+    if (rays) fDrawRays(d, col, RS);
     const imgs = fImages(); let exitTxt = [];
     for (const im of imgs){
       if (im.at <= L){ const X = bToW(im.at); const dot = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), new THREE.MeshBasicMaterial({color:0xffffff})); dot.position.set(X, BEAM_Y, 0); fDyn.add(dot);
         const l = label(fIsLaser() ? '초점' : '상', {size:18, h:.016}); l.position.set(X, BEAM_Y + .75, 0); fDyn.add(l); }
       else exitTxt.push(`${fIsLaser() ? '초점' : '상'} ${r1(im.at/100)} m`);
     }
-    const ex = label(['경통 밖으로 →', exitTxt.length ? exitTxt.join(' · ') : `출구 빔 반지름 ${r1(tr.w)} cm`], {size:20, color:'#ffffff', sub:'#ffd9b8', bg:'rgba(10,36,64,.9)', h:.018}); ex.position.set(BX1 - 2.4, BEAM_Y + 2.9, 0); fDyn.add(ex);
+    const vg = fIsLaser() ? 1 : lampBundle(d).vig, pct = vg < .005 ? '거의 다' : `${Math.round((1 - vg)*100)}%`, lost = vg < .995 ? (F.wall === 'mirror' ? ` · ${pct} 벽에서 튕겨 번짐` : ` · 렌즈 뒤 벽에 ${pct} 먹힘`) : '';
+    const ex = label(['경통 밖으로 →', (exitTxt.length ? exitTxt.join(' · ') : `출구 빔 반지름 ${r1(tr.w)} cm`) + lost], {size:20, color:'#ffffff', sub:'#ffd9b8', bg:'rgba(10,36,64,.9)', h:.018}); ex.position.set(BX1 - 2.4, BEAM_Y + 2.9, 0); fDyn.add(ex);
   }
   if (hide){ const l = label('시험 발사 전', {size:22, color:'#ffffff', bg:'rgba(10,36,64,.9)', h:.018, bold:true}); l.position.set(BX1 - 2.4, BEAM_Y + 2.9, 0); fDyn.add(l); }
 }
@@ -157,7 +162,24 @@ function buildRange(){
   fAnim.hit = hide ? 0 : hit.v; if (hit.v && !hide) bumpBest(hit.v);
 }
 /* s: [{X, r, t, pol, b}] 월드 좌표 · 반지름 · 세기 */
-function fDrawBeam(s, colorHex, inBarrel){
+/* 7.0 자유 설계: 빛 다발 대신 광선 3개 (램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 끝 → 첫 렌즈 가운데)
+   흡수 벽은 닿은 곳에 빨간 점 · 거울 벽은 튕긴다. 경통 밖으로 조금 더 그린다. 위에서 내려다보니 수평면(z)에 그린다 */
+function fDrawRays(d, colorHex, RS){
+  const cs = fCS(), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
+  const stick = (p, q, color, r, op) => { const a = V(bToW(p[0]), BEAM_Y, -p[1]*RS), b = V(bToW(q[0]), BEAM_Y, -q[1]*RS), len = a.distanceTo(b); if (len < 1e-4) return;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6, 1), new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, depthWrite:false}));
+    m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); fDyn.add(m); };
+  for (const ray of lampRays(d, zEnd)){
+    const color = ray.kind === 'chief' ? 0xffd28a : new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), .35), pts = ray.pts;
+    for (let i = 1; i < pts.length; i++){
+      let p = pts[i - 1], q = pts[i];
+      if (Math.abs(q[1])*RS > yMax){ const k = (Math.sign(q[1])*yMax/RS - p[1])/(q[1] - p[1]); q = [p[0] + k*(q[0] - p[0]), p[1] + k*(q[1] - p[1])]; stick(p, q, color, .05, .95); break; }
+      stick(p, q, color, .05, .95);
+    }
+    if (!ray.alive){ const e = pts[pts.length - 1]; const x = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color:0xff5a5a})); x.position.set(bToW(e[0]), BEAM_Y, -e[1]*RS); fDyn.add(x); }
+  }
+}
+function fDrawBeam(s, colorHex, inBarrel, polOnly){
   const base = new THREE.Color(colorHex), seg = 18, pos = [], cols = [], idx = [];
   s.forEach((q, i) => {
     const b = q.t > .002 ? Math.max(.06, q.t*q.b) : 0;
@@ -165,12 +187,12 @@ function fDrawBeam(s, colorHex, inBarrel){
     if (i) for (let j = 0; j < seg; j++){ const a0 = (i-1)*seg + j, a1 = (i-1)*seg + (j+1)%seg, b0 = i*seg + j, b1 = i*seg + (j+1)%seg; idx.push(a0, b0, a1, a1, b0, b1); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
-  fDyn.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.65, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})));
+  if (!polOnly) fDyn.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.65, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})));
   const X0 = s[0].X, X1 = s[s.length - 1].X, n = inBarrel ? 6 : Math.max(2, Math.round((X1 - X0)/1.8));
   for (let k = 1; k < n; k++){
     const X = X0 + (X1 - X0)*k/n; let q = s[0]; for (const z of s){ if (z.X <= X) q = z; else break; }
     if (q.t < .01) continue;
-    if (q.pol == null){ for (const a of [0, 60, 120]){ const grp = new THREE.Group(); grp.rotation.x = rad(a); grp.add(new THREE.Mesh(new THREE.BoxGeometry(.03, .5, .03), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.25}))); grp.position.set(X, BEAM_Y, 0); fDyn.add(grp); } }
+    if (q.pol == null){ if (polOnly) continue; for (const a of [0, 60, 120]){ const grp = new THREE.Group(); grp.rotation.x = rad(a); grp.add(new THREE.Mesh(new THREE.BoxGeometry(.03, .5, .03), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.25}))); grp.position.set(X, BEAM_Y, 0); fDyn.add(grp); } }
     else { const grp = new THREE.Group(); grp.rotation.x = rad(q.pol); grp.add(new THREE.Mesh(new THREE.BoxGeometry(.04, .62, .04), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.25 + .6*q.t}))); grp.position.set(X, BEAM_Y, 0); fDyn.add(grp); }
   }
 }
@@ -404,7 +426,7 @@ function lensInfoHtml(e, inf){
   const aTxt = !isFinite(a) ? '∞ (평행광)' : a > 0 ? `${r1(a)} cm (${fIsLaser() ? '퍼지며 들어옴' : '광원까지 거리'})` : `${r1(a)} cm (허물체)`;
   const bTxt = !isFinite(b) ? '∞ → 평행광으로 나가요' : b > 0 ? `${fmtLen(b)} → 광원에서 ${fmtLen(e.x + b)} 지점에 ${fIsLaser() ? '초점' : '실상'}` : `${fmtLen(b)} → 허상 (모이지 않고 퍼짐)`;
   let extra = '';
-  if (isFinite(a) && a > 0 && isFinite(b) && b > 0 && !fIsLaser()){ const m = b/a, s = SOURCES[F.source].s; extra = `<br>배율 b/a = ${r1(m)}배 → 상의 반지름 ≈ ${s} × ${r1(m)} = <b>${fmtLen(s*m)}</b>`; }
+  if (isFinite(a) && a > 0 && isFinite(b) && b > 0 && !fIsLaser()){ const m = b/a, s = +lampR(fDesign()).toFixed(2); extra = `<br>배율 b/a = ${r1(m)}배 → 상의 반지름 ≈ ${s} × ${r1(m)} = <b>${fmtLen(s*m)}</b>`; }
   return `1/a + 1/b = 1/f (f = ${fs > 0 ? '+' : '−'}${fmtF(e.f)})<br>a = ${aTxt}<br>b = ${bTxt}${extra}`;
 }
 function fRefresh(){

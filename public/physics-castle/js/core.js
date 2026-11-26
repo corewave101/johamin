@@ -103,8 +103,8 @@ function minWOf(d){ return isLaser(d) ? LASER_WMIN/Math.sqrt(capMult()/4) : 0; }
    램프는 사방(람베르트)으로 빛을 낸다 → 첫 렌즈(없으면 경통 출구, 거리 x₁)가 받는 몫 = sin²θ, tanθ = a/x₁
      → 렌즈를 램프에 붙일수록 많이 모으지만, 상이 커진다(배율 = 상 거리/x₁). 멀리서 몸에 맞는 빛은 결국 구경 넓이에 비례(휘도 보존)
    기준(LS_REF = 2.54 cm 램프, 2″, 렌즈 80 cm)에서 예전 광출력 out · 전기 draw와 같다
-   흡수 벽: 뒤쪽 렌즈 · 출구에서 빔이 a보다 크면 (a/h)²만 지나간다
-   거울 벽: 벽에 닿은 빛이 튕겨 살아남는다(한 번에 R_WALL). 튕긴 빛은 비스듬해서 넓게 퍼지는 '번진 빛'(halo)이 된다
+   흡수 벽: 뒤쪽 렌즈 · 출구에서 벽(반지름 a)을 넘는 광선은 사라진다 (lampBundle 다각형)
+   거울 벽: 벽에 닿은 빛이 튕겨 살아남는다(한 번에 R_WALL). 튕긴 빛은 비스듬해서 넓게 퍼지는 '번진 빛'(halo)이 된다 (렌즈 뒤에서 벽에 닿은 몫도)
      k번 튕기는 기울기 구간: (2k − 1)a/x₁ ~ (2k + 1)a/x₁ */
 const INCH_CM = 2.54, LS_REF = 2.54, U_REF = 2.54/80, LS_MIN = .2, R_WALL = .9;
 const FORGE_INCH = [{in:2, price:0}, {in:4, price:20}, {in:6, price:45, research:'doublet'}, {in:8, price:80, research:'ap1'}, {in:10, price:120, research:'ap2'}];
@@ -126,8 +126,79 @@ function lampOptics(d){
   if (wallOf(d) === 'mirror') for (let k = 1; k < 80; k++){ const r = R_WALL**k; if (r < 1e-3) break; const u0 = (2*k - 1)*u, u1 = (2*k + 1)*u, dp = base*r*(gAcc(u1) - gAcc(u0)); halo += dp; hu2 += dp*(k*2*u)**2; }
   return {core:base*gAcc(u), halo, hu:halo > 0 ? Math.sqrt(hu2/halo) : 0, u, a, ls, x1};
 }
-/* 시작 광선 두 개 (cm · 기울기): A = 가운데에서 출발, B = 광원 가장자리에서 평행. 빔 반지름 ≈ |A| + |B| */
-function rayStart(d){ const s = srcOf(d); if (isLaser(d)) return {ay:s.r0, au:0, by:0, bu:s.th}; const o = lampOptics(d); return {ay:0, au:o.u, by:o.ls, bu:0}; }
+/* 레이저 시작 광선 두 개 (cm · 기울기): A = 허리 반지름 r0에서 평행, B = 가운데에서 발산각 th. 빔 반지름 ≈ |A| + |B| */
+function rayStart(d){ const s = srcOf(d); if (isLaser(d)) return {ay:s.r0, au:0, by:0, bu:s.th}; const o = lampOptics(d); return {ay:0, au:o.u, by:o.ls, bu:-o.ls/o.x1}; }
+/* ═════════ 7.0 램프 빛 다발 = 지나가는 광선 전부 (근축 · 식으로만)
+   광선 하나 = 램프 면에서 (높이 y₀, 기울기 u₀). |y₀| ≤ 램프 반지름. 렌즈 · 출구 면마다 높이 y = m₀y₀ + m₁u₀ (전달 행렬)
+   경통 벽(반지름 a)을 넘는 광선은 흡수 → 렌즈 면 · 출구 면에서 |y| ≤ a인 광선만 산다 (면 사이는 직선이라 면에서만 재면 된다)
+   → (y₀, u₀) 평면에서 지나가는 광선 = 볼록 다각형. 어느 거리든 빔 반지름 = 다각형 꼭짓점 광선 높이의 최댓값 (정확)
+   첫 렌즈(없으면 출구)까지만 따진 다각형 P₁ 대비 넓이 비 = 한 단면의 통과율 → 원통이라 제곱 = 뒤쪽에서 벽에 먹힌 뒤 남는 몫(vig) */
+function lampMats(d){
+  const B = barrelOf(d), els = d.els.filter(e => e.type !== 'pol' && e.x <= B).slice().sort((p, q) => p.x - q.x), planes = [];
+  let M = [1, 0, 0, 1], pos = 0;
+  const go = L => { M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; };
+  for (const e of els){ go(e.x - pos); pos = e.x; planes.push({x:e.x, m:M.slice()}); const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
+  go(B - pos); planes.push({x:B, m:M.slice(), exit:true});
+  return {planes, exit:M, B};
+}
+function clipHalf(poly, ky, ku, c){
+  const out = [];
+  for (let i = 0; i < poly.length; i++){ const P = poly[i], Q = poly[(i + 1)%poly.length], fp = ky*P[0] + ku*P[1] - c, fq = ky*Q[0] + ku*Q[1] - c;
+    if (fp <= 0) out.push(P); if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)){ const t = fp/(fp - fq); out.push([P[0] + t*(Q[0] - P[0]), P[1] + t*(Q[1] - P[1])]); } }
+  return out;
+}
+const clipPlane = (poly, m, a) => clipHalf(clipHalf(poly, m[0], m[1], a), -m[0], -m[1], a);
+const polyArea = p => Math.abs(p.reduce((s, P, i) => { const Q = p[(i + 1)%p.length]; return s + P[0]*Q[1] - Q[0]*P[1]; }, 0))/2;
+const bundleCache = new Map();
+function lampBundle(d){
+  const a = apR(d), ls = lampR(d), key = `${ls}|${a}|${barrelOf(d)}|${wallOf(d)}|${d.els.map(e => `${e.type}${e.x}:${e.f}`).join(',')}`;
+  const hit = bundleCache.get(key); if (hit) return hit;
+  const {planes, exit, B} = lampMats(d), x1 = Math.max(1, planes[0].x), U = (a + ls)/x1*1.001;
+  const P1 = clipPlane([[-ls, -U], [ls, -U], [ls, U], [-ls, U]], planes[0].m, a);
+  let P = P1; for (const pl of planes.slice(1)) if (P.length) P = clipPlane(P, pl.m, a);
+  const A1 = polyArea(P1), vig = A1 > 0 ? (polyArea(P)/A1)**2 : 0;
+  const ex = v => ({y:exit[0]*v[0] + exit[1]*v[1], u:exit[2]*v[0] + exit[3]*v[1]});
+  const out = {P, P1, vig, exitV:P.map(ex), spillU:Math.max(0, ...P1.map(v => Math.abs(ex(v).u))), planes, exit, B, a, ls, x1};
+  if (bundleCache.size > 300) bundleCache.clear(); bundleCache.set(key, out);
+  return out;
+}
+/* 램프 면에서 z(cm)까지 전달 행렬 (경통 밖은 출구 행렬 + 직진) */
+function lampMatAt(d, z){
+  const b = lampBundle(d); if (z >= b.B){ const L = z - b.B, M = b.exit; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; }
+  let M = [1, 0, 0, 1], pos = 0;
+  for (const e of d.els.filter(e => e.type !== 'pol' && e.x < z).sort((p, q) => p.x - q.x)){ const L = e.x - pos; M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; pos = e.x; const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
+  const L = z - pos; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]];
+}
+/* z에서 빔 반지름 = 지나가는 광선(다각형 꼭짓점) 높이의 최댓값 */
+function lampW(d, z){ const b = lampBundle(d), M = lampMatAt(d, z); return b.P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0); }
+/* 경통 밖에서 빔이 가장 가는 곳(허리 · 초점): 반지름은 꼭짓점 광선들의 |y + uL| 최댓값 = L에 대해 아래로 볼록 → 삼분 탐색 */
+function lampWaist(d){
+  const b = lampBundle(d), V = b.exitV; if (!V.length) return {z:b.B, w:0};
+  const f = L => V.reduce((w, v) => Math.max(w, Math.abs(v.y + v.u*L)), 0);
+  let lo = 0, hi = 1e6; for (let k = 0; k < 120; k++){ const m1 = lo + (hi - lo)/3, m2 = hi - (hi - lo)/3; if (f(m1) <= f(m2)) hi = m2; else lo = m1; }
+  return {z:b.B + lo, w:f(lo)};
+}
+/* 그림용 광선 3개: 램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 가장자리 → 첫 렌즈 가운데(주광선)
+   흡수 벽이면 벽에 닿는 곳에서 끝, 거울 벽이면 튕긴다. 반환: [[z, y], …] (cm) */
+function lampRays(d, zEnd){
+  const b = lampBundle(d), a = b.a, mir = wallOf(d) === 'mirror', B = b.B, els = d.els.filter(e => e.type !== 'pol' && e.x <= B).sort((p, q) => p.x - q.x);
+  const starts = [[0, a/b.x1, 'edge'], [0, -a/b.x1, 'edge'], [b.ls, -b.ls/b.x1, 'chief']];
+  return starts.map(([y0, u0, kind]) => {
+    let y = y0, u = u0, z = 0, alive = true, bounce = 0; const pts = [[0, y]];
+    const run = zTo => {   // 경통 안 직진: 벽에 닿으면 흡수 또는 반사
+      while (alive && z < zTo - 1e-9){
+        const yE = y + u*(zTo - z);
+        if (Math.abs(yE) <= a*(1 + 1e-6)){ y = yE; z = zTo; pts.push([z, y]); break; }
+        const zw = z + (Math.sign(u)*a - y)/u; pts.push([zw, Math.sign(u)*a]);
+        if (!mir || ++bounce > 40){ alive = false; break; }
+        y = Math.sign(u)*a; z = zw; u = -u;
+      }
+    };
+    for (const e of els){ run(e.x); if (!alive) break; const p = e.type === 'convex' ? -1/e.f : 1/e.f; u += p*y; }
+    if (alive){ run(B); if (alive && zEnd > B){ pts.push([zEnd, y + u*(zEnd - B)]); } }
+    return {kind, pts, alive};
+  });
+}
 /* 대형 무기(6.4): 같은 광원 N개를 한 경통에 묶는다(mods) → 광출력 N배 · 전기 N배 */
 const modsOf = d => d.mods || 1;
 function srcPower(d){ if (isLaser(d)) return modsOf(d)*(d.medium && d.pump ? powerAt(d.pump, d.R, d.loss ?? LOSS)*LASER_MW : 0); const o = lampOptics(d); return modsOf(d)*(o.core + o.halo); }
@@ -138,24 +209,28 @@ const fmtF = f => f >= 1000 ? `${+(f/100).toFixed(2)} m` : `${+f.toFixed(1)} cm`
 const fmtLen = cm => Math.abs(cm) >= 100 ? `${+(cm/100).toFixed(2)} m` : `${+cm.toFixed(1)} cm`;
 /* 광선 추적: 경통 0 cm = 광원(램프) 또는 출력 거울(레이저). 거리는 m로 받아 cm로 계산 */
 function traceD(d, distM, polTheta){
-  const s = srcOf(d), els = withPol(d.els, polTheta), dist = distM*100, lam = !isLaser(d), o = lam ? lampOptics(d) : null, a = apR(d), black = wallOf(d) === 'black';
+  const s = srcOf(d), els = withPol(d.els, polTheta), dist = distM*100, lam = !isLaser(d);
+  let pos = 0, pol = s.pol, t = 1;
+  for (const e of els){ if (e.x >= dist) break; if (e.type === 'pol'){ t *= pol == null ? .5 : cos2(e.theta - pol); pol = e.theta; } }
+  if (lam){
+    // 램프: 지나가는 광선 다각형으로 빔 반지름 · 벽에 먹힌 몫을 정확히 (근축)
+    const o = lampOptics(d), b = lampBundle(d), B = b.B, a = b.a, mir = wallOf(d) === 'mirror';
+    const w = lampW(d, dist), vig = b.vig;
+    // 거울 벽: 다각형 밖으로 밀려난 빛(1 − vig)도 한 번 튕겨(R_WALL) 번진 빛에 더한다
+    const spill = mir ? o.core*(1 - vig)*R_WALL : 0, halo = o.halo + spill;
+    const hu = halo > 0 ? Math.sqrt((o.halo*o.hu**2 + spill*b.spillU**2)/halo) : 0;
+    const hw = halo > 0 ? a + hu*Math.max(0, dist - B) : 0;
+    return {w, t, pol, vig, core:o.core*vig, halo, hw};
+  }
   let {ay, au, by, bu} = rayStart(d);
-  let pos = 0, pol = s.pol, t = 1, vig = 1, first = true, h1 = 0;
-  // 첫 렌즈 테두리가 빛 다발을 반지름 a로 자른다 → 그 뒤 다발 폭 ≈ h·a/h₁ (h = |A| + |B|, h₁ = 첫 렌즈에서의 h). 그게 a를 넘으면 흡수 벽이 자른다
-  const clip = () => { const h = Math.abs(ay) + Math.abs(by); if (lam && black && h > h1*1.0001) vig *= (h1/h)**2; };
   for (const e of els){
     if (e.x >= dist) break;
     const L = e.x - pos; ay += au*L; by += bu*L; pos = e.x;
-    if (e.type !== 'pol'){ if (!first) clip(); else h1 = Math.abs(ay) + Math.abs(by); first = false; }
     if (e.type === 'convex'){ au -= ay/e.f; bu -= by/e.f; }
     else if (e.type === 'concave'){ au += ay/e.f; bu += by/e.f; }
-    else { t *= pol == null ? .5 : cos2(e.theta - pol); pol = e.theta; }
   }
-  const B = barrelOf(d); if (pos < B && dist > B){ const L = B - pos; ay += au*L; by += bu*L; pos = B; if (!first) clip(); }
   const L = dist - pos; ay += au*L; by += bu*L;
-  // 번진 빛: 경통 출구(반지름 a)에서 기울기 hu로 퍼진다
-  const hw = o && o.halo > 0 ? a + o.hu*Math.max(0, dist - B) : 0;
-  return {w:Math.abs(ay) + Math.abs(by), t, pol, vig, core:o ? o.core*vig : null, halo:o ? o.halo : 0, hw};
+  return {w:Math.abs(ay) + Math.abs(by), t, pol, vig:1, core:null, halo:0, hw:0};
 }
 /* 여러 파장 광전관 + 저항 R (적의 몸 = 금속판, 적의 저항 R)
    전자가 R에 흐르면 R 양 끝에 u = I·R가 생기고, 이 u가 광전관에 역전압으로 걸린다.

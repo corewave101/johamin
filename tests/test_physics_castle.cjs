@@ -146,10 +146,36 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(Math.abs(f.srcPower(big)/f.srcPower(fl) - 64) < .64, `큰 구경 포(16″, 램프 최대) = 빛 k²배 (${(f.srcPower(big)/f.srcPower(fl)).toFixed(2)})`);
     const same = f.siegeBig(fl, 16, 'base'); check(Math.abs(f.srcPower(same)/f.srcPower(fl) - 1) < .01 && f.traceD(same, 7.64).w < f.traceD(fl, 7.64).w/4, '램프 그대로 키운 포: 빛은 같고 상(초점 자리)은 작아져요');
   }
+  // 7.0 램프 빛 다발 = 지나가는 광선 다각형 (경통 벽보다 큰 출구 빔은 없다)
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampRays, lampWaist, traceD, apR, lampR};')(ctx); const f = ctx.f;
+    const bad = {kind:'tower', source:'led', barrel:80, inch:2, ls:.8, wall:'black', els:[{type:'convex', x:10, f:1}, {type:'convex', x:78, f:30}]};
+    check(f.lampW(bad, 80) <= f.apR(bad) + 1e-9 && f.lampBundle(bad).vig < .01, `초점 1 cm 렌즈: 출구 빔은 경통 반지름 안, 빛은 거의 벽에 먹힘 (출구 ${f.lampW(bad, 80).toFixed(2)} cm · ×${f.lampBundle(bad).vig.toFixed(4)})`);
+    check(f.lampRays(bad, 200).every(r => !r.alive), '초점 1 cm 렌즈: 그림 광선 3개 모두 벽에서 끝나요');
+    // 무작위 광선으로 직접 쏴 본 것과 같아야 한다 (빔 반지름 · 통과 몫)
+    let rnd = 7; const R = () => (rnd = (rnd*16807) % 2147483647)/2147483647;
+    for (const d of [bad, {kind:'tower', source:'bulb', barrel:160, inch:4, ls:2, wall:'black', els:[{type:'convex', x:30, f:25}, {type:'concave', x:90, f:60}, {type:'convex', x:150, f:80}]},
+                     {kind:'tower', source:'led', barrel:80, inch:2, ls:2.54, wall:'black', els:[{type:'convex', x:78, f:76}]}]){
+      const b = f.lampBundle(d), a = f.apR(d), ls = f.lampR(d), x1 = b.x1, U = (a + ls)/x1, els = d.els.slice().sort((p, q) => p.x - q.x), B = d.barrel;
+      let n1 = 0, n = 0, wMax = 0; const zT = B + 2000;
+      for (let i = 0; i < 60000; i++){
+        let y = (2*R() - 1)*ls, u = (2*R() - 1)*U, z = 0, ok = true, first = true;
+        for (const e of [...els, {x:B, exit:true}]){ y += u*(e.x - z); z = e.x; if (Math.abs(y) > a){ ok = false; break; } if (first){ n1++; first = false; } if (!e.exit) u += (e.type === 'convex' ? -1 : 1)*y/e.f; }
+        if (ok){ n++; wMax = Math.max(wMax, Math.abs(y + u*(zT - B))); }
+      }
+      const vigMC = (n/n1)**2, w = f.lampW(d, zT);
+      check(Math.abs(vigMC - b.vig) < .02 + .03*b.vig && wMax <= w*1.0001 && wMax > w*.9, `다각형 = 직접 쏜 광선 (통과 ${b.vig.toFixed(3)} vs ${vigMC.toFixed(3)} · 20 m 반지름 ${w.toFixed(1)} vs ${wMax.toFixed(1)} cm)`);
+    }
+    // 렌즈 하나로 램프 상을 맺으면: 가장 가는 곳 = 상 자리, 반지름 = 램프 × 배율
+    const img = {kind:'tower', source:'led', barrel:80, inch:4, ls:.5, wall:'black', els:[{type:'convex', x:70, f:60}]}, bI = 70*60/(70 - 60), wz = f.lampWaist(img);
+    check(Math.abs(wz.z - (70 + bI)) < 1 && Math.abs(wz.w - .5*bI/70) < .02, `상 자리 ${(70 + bI).toFixed(0)} cm · 반지름 ${(.5*bI/70).toFixed(2)} cm (계산 ${wz.z.toFixed(1)} · ${wz.w.toFixed(3)})`);
+    const big = {kind:'tower', source:'led', barrel:80, inch:2, ls:1, wall:'black', els:[{type:'convex', x:40, f:30}]};
+    check(Math.abs(f.lampWaist(big).z - 80) < 1, '상이 경통보다 크면 출구가 가장 가는 곳이에요');
+    for (const d of [bad, img]) check(f.lampW(d, 0) <= f.lampR(d) + 1e-9, '램프 면 빔 = 램프 반지름 이하');
+  }
   // 6.4 몸 전체 판정: 빛이 몸 반지름 안에 다 들어가면 100%, 상이 커도 몸에 걸친 만큼 맞는다
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt};')(ctx); const f = ctx.f;
     const led = f.PRESETS.find(d => d.id === 'ledT');
-    for (const m of [10, 30, 60]){ const h = f.hitD(led, f.FOES.gt, m, null), w = f.traceD(led, m).w; check(Math.abs(h.frac - Math.min(1, (90/w)**2)) < 1e-12, `거인 몸 판정 (${m} m)`); }
+    for (const m of [10, 30, 60]){ const h = f.hitD(led, f.FOES.gt, m, null), tr = f.traceD(led, m), w = tr.w; check(Math.abs(h.frac - Math.min(1, (90/w)**2)*tr.vig) < 1e-12, `거인 몸 판정 (${m} m)`); }
     const bulb = f.PRESETS.find(d => d.id === 'bulbT'), wide = f.traceD(bulb, 60).w;
     check(wide > 30 && f.hitD(bulb, f.FOES.ag, 60, null).v > 0, '상이 몸보다 커도 몸에 걸친 빛만큼은 데미지가 나야 해요');
     check(f.hitD(led, f.FOES.bt, 80, null).frac < f.hitD(led, f.FOES.cs, 80, null).frac, '작은 박쥐는 같은 빛이 덜 들어가야 해요');
