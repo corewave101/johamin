@@ -134,7 +134,7 @@ window.renderAll = function(){
   renderTabs(); renderMap();
   beginUI();
   if (UI.page && UI.pageMode !== G.mode) UI.page = null;
-  ({keep:keepPanel, town:() => window.townPanel && window.townPanel(), map:mapPanel, forge:forgePanel, place:placePanel, wave:wavePanel, cleared:clearedPanel, sortie:sortiePanel, over:overPanel, build:() => {}, train:trainPanel, solar:solarPanel, dress:dressPanel})[G.mode]();
+  ({keep:keepPanel, town:() => window.townPanel && window.townPanel(), siege:() => window.siegePanel && window.siegePanel(), map:mapPanel, forge:forgePanel, place:placePanel, wave:wavePanel, cleared:clearedPanel, sortie:sortiePanel, over:overPanel, build:() => {}, train:trainPanel, solar:solarPanel, dress:dressPanel})[G.mode]();
   if (G.showSettings && G.mode !== 'over' && G.mode !== 'build') paintPop('settings', {el:'[data-act="settings"]', below:true}, settingsHtml(), false, {cls:'drop'});
   endUI();
   renderHud(); renderParts();
@@ -156,7 +156,7 @@ window.renderTabs = function(){
   const m = G.mode; let h = '';
   if (m === 'map') h = IN_JOHAMIN ? `<button class="tbtn" type="button" data-act="goHome">← 조하민</button>` : '';
   else if (m === 'keep' && UI.keepFrom === 'town') h = `<button class="tbtn" type="button" data-act="toTown">← 마을</button><button class="tbtn" type="button" data-act="toMap">지도</button>`;
-  else if (m === 'forge' || m === 'train' || m === 'solar' || m === 'dress' || m === 'keep' || m === 'town') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button>`;
+  else if (m === 'forge' || m === 'train' || m === 'solar' || m === 'dress' || m === 'keep' || m === 'town' || m === 'siege') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button>`;
   else if (m === 'place') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button><button class="tbtn" type="button" data-act="placeView">${G.placeView === 'follow' ? '전체 보기' : '주인공 시점'}</button>`;
   if (m !== 'over' && m !== 'build') h += `<button class="tbtn" type="button" data-act="settings" aria-pressed="${G.showSettings}">설정 ${G.showSettings ? '▴' : '▾'}</button>`;
   $('tabs').innerHTML = h;

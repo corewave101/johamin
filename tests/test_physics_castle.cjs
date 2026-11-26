@@ -263,6 +263,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
 }
 // 6.5: 마을 3D · 성주관 걷기 파일은 town.js 다음에 · 업그레이드 상한이 표 길이를 넘지 않는다 · 성벽 수리는 낮에만
 check(scripts.includes('js/town3d.js') && scripts.indexOf('js/town3d.js') > scripts.indexOf('js/town.js'), 'town3d.js는 town.js 다음에 불러야 해요');
+check(scripts.includes('js/siege3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/town3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/sites.js'), 'siege3d.js는 sites.js · town3d.js 다음에 불러야 해요');
 { const csrc65 = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8'), sp = csrc65.match(/speed:\s*\{[^\n]*max:(\d+)/), cs = csrc65.match(/const CRAFT_SPD = \[([^\]]*)\]/);
   check(sp && cs && +sp[1] < cs[1].split(',').length, '제작 속도 상한이 CRAFT_SPD 칸 수를 넘으면 안 돼요');
   const ac = csrc65.match(/sAcc:\s*\{[^\n]*max:(\d+)/); check(ac && .4 + .1*(+ac[1]) <= 1.0001, '쫄병 조준은 100%를 넘으면 안 돼요');

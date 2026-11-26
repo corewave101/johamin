@@ -451,9 +451,9 @@ function frame(){
     if (lastMode !== key){ const snap = G.mode === 'forge' || key.endsWith('r') || lastMode === 'map' || lastMode === null; lastMode = key; if (snap){ camPos.copy(goalPos); camLook.copy(goalLook); } }
     camPos.lerp(goalPos, k); camLook.lerp(goalLook, k);
     camera.position.copy(camPos); camera.lookAt(camLook);
-    const sc = G.mode === 'forge' ? fScene : G.mode === 'train' ? tScene : G.mode === 'solar' ? sScene : G.mode === 'dress' ? dScene : G.mode === 'keep' ? kScene : G.mode === 'town' ? nScene : wScene;
+    const sc = G.mode === 'forge' ? fScene : G.mode === 'train' ? tScene : G.mode === 'solar' ? sScene : G.mode === 'dress' ? dScene : G.mode === 'keep' ? kScene : G.mode === 'town' ? nScene : G.mode === 'siege' ? gScene : wScene;
     if (sc === wScene){ applySky(['wave', 'sortie', 'over'].includes(G.mode)); wAnimate(time); gfxSample(rawDt); }
-    renderer.setClearColor(G.mode === 'forge' ? 0x0f355e : G.mode === 'train' ? 0x9fc7e8 : G.mode === 'solar' ? 0xa8d8f0 : 0x0b1220);
+    renderer.setClearColor(G.mode === 'siege' ? 0x2b2118 : G.mode === 'forge' ? 0x0f355e : G.mode === 'train' ? 0x9fc7e8 : G.mode === 'solar' ? 0xa8d8f0 : 0x0b1220);
     renderer.render(sc, camera);
   } else lastMode = 'map';
   if (bestDirty && G.mode !== 'wave' && G.mode !== 'sortie'){ bestDirty = false; saveBest(); }
