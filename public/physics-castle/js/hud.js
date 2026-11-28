@@ -1564,7 +1564,7 @@ document.addEventListener('click', ev => {
   canvas.addEventListener('pointerdown', ev => { st = {x:ev.clientX, y:ev.clientY}; });
   canvas.addEventListener('pointerup', ev => { if (!st) return; const tap = Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 8; st = null; if (tap && UI.upg){ UI.upg = null; renderAll(); } });
 })();
-let lastMode8 = G.mode;
+let lastMode8 = null;
 const _renderAll8 = window.renderAll;
 window.renderAll = function(){ if (G.mode !== lastMode8){ lastMode8 = G.mode; UI.upg = null; } _renderAll8.apply(this, arguments); thumbNav(); };
 

@@ -313,3 +313,12 @@ function spReset(){
     if (F.pl) F.pl.intensity = 0; T.glow.visible = false; }
 }
 for (const fn of ['startWave', 'waveCleared', 'gameOver', 'restart']){ const old = window[fn]; if (typeof old === 'function') window[fn] = function(...a){ spReset(); return old.apply(this, a); }; }
+/* 저장을 불러올 때 특수 무기 설계를 지금 수치로 맞춘다 (예전 저장의 통나무 12관 · 등대 24″ 같은 옛 값) */
+const _applySave7 = window.applySave;
+window.applySave = function(o){
+  _applySave7(o);
+  const fresh = d => { if (d && d.special && SPECIALS[d.special]) Object.assign(d, specialDesign(d.special)); };
+  for (const it of G.inventory || []) fresh(it.design);
+  for (const j of G.craft || []) fresh(j.design);
+  for (const so of SOCKETS) if (so.tower) fresh(so.tower.design);
+};

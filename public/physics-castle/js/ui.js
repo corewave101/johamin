@@ -487,5 +487,8 @@ function boot(){
   requestAnimationFrame(frame);
 }
 window.__pc = {get G(){ return G; }, get F(){ return F; }, PTYPES, genProblem, loadProblem, setInput, startWave, startSortie, endSortie, selectSocket, enterForge, buildFloor, goTo, hitD, FOES, PRESETS, saveGame, readSave, tSync, applyForm, proj(x, y, z){ const v = V(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return {x:r.left + (v.x + 1)/2*r.width, y:r.top + (1 - v.y)/2*r.height}; }};
+/* 7.0: 시작은 모든 스크립트(hud · sites · … · special3d)가 다 읽힌 뒤에. 전에는 글꼴 준비가 끝나 있으면 ui.js 바로 뒤에 시작해서
+   저장 불러오기가 뒤 파일들이 덮어쓴 함수보다 먼저 돌았다(예: 특수 무기가 예전 모형으로 놓임) */
 let booted = false; const go = () => { if (!booted){ booted = true; boot(); } };
-if (document.fonts && document.fonts.ready){ document.fonts.ready.then(go); setTimeout(go, 1500); } else go();
+const ready = () => { if (document.fonts && document.fonts.ready){ document.fonts.ready.then(go); setTimeout(go, 1500); } else go(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else setTimeout(ready, 0);
