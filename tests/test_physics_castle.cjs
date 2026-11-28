@@ -188,10 +188,25 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
       check(Math.abs((n/N)**2 - b.vig) < .02 + .03*b.vig && w <= f.lampW(d, 1080)*1.0001 && w > f.lampW(d, 1080)*.9, `${C.name}: 다각형 = 직접 쏜 광선 (×${b.vig.toFixed(3)} vs ${((n/N)**2).toFixed(3)})`);
     }
   }
+  // 7.0 휘도 보존(밝기 정리): 어떤 램프 설계도 몸에 닿는 빛이 "출구 넓이 × 몸이 보이는 입체각 × 램프 휘도"를 못 넘는다
+  //   한계 = 램프 빛 × (a · rb / (램프 r · 거리))². 2D 다각형을 제곱해 3D를 어림하는 오차(정사각 ↔ 원, 최대 (4/π)²)까지만 봐준다
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, FOES, lampOptics, apR, lampR, lensFor};')(ctx); const f = ctx.f;
+    let rnd = 5; const R = () => (rnd = (rnd*16807) % 2147483647)/2147483647; let worst = 0;
+    for (let i = 0; i < 300; i++){
+      const inch = [2, 4, 6, 8, 10][Math.floor(R()*5)], a = inch*1.27, L = [20, 40, 80, 120, 160][Math.floor(R()*5)], ls = .2 + R()*(a - .2);
+      const cond = [undefined, 'refl', 'asph'][Math.floor(R()*3)], wall = R() < .5 ? 'black' : 'mirror', x = Math.max(1, Math.round(R()*(L - 1)));
+      const d = {kind:'tower', source:'bulb', barrel:L, inch, ls, wall, cond, cr:cond ? ls + R()*(a - ls) : undefined, els:R() < .2 ? [] : [{type:'convex', x, f:f.lensFor(x, 5 + R()*40)}]};
+      const o = f.lampOptics(d);
+      for (const m of [10, 20, 40]){ const h = f.hitD(d, f.FOES.cs, m, null), lim = o.base*Math.min(1, (a*30/(f.lampR(d)*m*100))**2); if (lim > 0) worst = Math.max(worst, h.Ph/lim); }
+    }
+    check(worst <= (4/Math.PI)**2 + .05, `램프 300개 설계 중 휘도 한계를 넘는 게 없어야 해요 (가장 큰 것 ×${worst.toFixed(2)})`);
+  }
   // 6.4 몸 전체 판정: 빛이 몸 반지름 안에 다 들어가면 100%, 상이 커도 몸에 걸친 만큼 맞는다
-  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt};')(ctx); const f = ctx.f;
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt, lampOnBody};')(ctx); const f = ctx.f;
     const led = f.PRESETS.find(d => d.id === 'ledT');
-    for (const m of [10, 30, 60]){ const h = f.hitD(led, f.FOES.gt, m, null), tr = f.traceD(led, m), w = tr.w; check(Math.abs(h.frac - Math.min(1, (90/w)**2)*tr.vig) < 1e-12, `거인 몸 판정 (${m} m)`); }
+    // 7.0: 램프는 몸에 닿는 몫을 광선 다각형으로 잰다(lampOnBody). 빛이 고르게 퍼졌다고 친 (rb/w)²와 거의 같고, 몸이 빔보다 크면 1
+    for (const m of [10, 30, 60]){ const h = f.hitD(led, f.FOES.gt, m, null), tr = f.traceD(led, m), w = tr.w, on = f.lampOnBody(led, m*100, 90);
+      check(Math.abs(h.frac - on*tr.vig) < 1e-12 && on <= 1 && (w <= 90 ? on === 1 : Math.abs(on - (90/w)**2) < .35), `거인 몸 판정 (${m} m)`); }
     const bulb = f.PRESETS.find(d => d.id === 'bulbT'), wide = f.traceD(bulb, 60).w;
     check(wide > 30 && f.hitD(bulb, f.FOES.ag, 60, null).v > 0, '상이 몸보다 커도 몸에 걸친 빛만큼은 데미지가 나야 해요');
     check(f.hitD(led, f.FOES.bt, 80, null).frac < f.hitD(led, f.FOES.cs, 80, null).frac, '작은 박쥐는 같은 빛이 덜 들어가야 해요');

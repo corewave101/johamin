@@ -446,7 +446,12 @@ function lampCalc(d){
     : `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · 첫 렌즈 x₁ = ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>`) +
     `<br>광선마다 렌즈 · 출구에서 높이 |y| ≤ a인지 재요 (근축 전달 행렬) → 끝까지 사는 몫 ×${b.vig.toFixed(b.vig < .01 ? 4 : 2)} = <b>${(o.core*b.vig).toFixed(o.core*b.vig < 10 ? 1 : 0)} mW</b>${b.vig < .995 ? (wallOf(d) === 'mirror' ? ' (나머지는 벽에서 튕겨 번짐)' : ' (나머지는 경통 벽에 먹힘)') : ''}` +
     `<br>출구 빔 반지름 <b>${fmtLen(lampW(d, B))}</b> · 가장 가는 곳 ${waist}<br>반지름 · 10 m ${at(10)} · 30 m ${at(30)} · 60 m ${at(60)}` +
-    (tr.halo ? `<br>거울 벽에서 튕긴 빛 +${tr.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 비스듬히 번져요` : '') + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
+    (tr.halo ? `<br>거울 벽에서 튕긴 빛 +${tr.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 비스듬히 번져서 멀리 있는 적에게는 거의 안 닿아요` : '') + lampLimitTxt(d) + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
+}
+/* 휘도 보존(밝기 정리) 한계: 몸에 닿는 빛 ≤ 램프 빛 × (구경 a × 몸 반지름 ÷ (램프 r × 거리))². 지금 설계가 그 몇 %인지 */
+function lampLimitTxt(d){
+  const o = lampOptics(d), rb = FOES.cs.rb, at = m => { const h = hitD(d, FOES.cs, m, null), lim = o.base*Math.min(1, (o.a*rb/(o.ls*m*100))**2); return lim > 0 ? Math.round(h.Ph/modsOf(d)/lim*100) : 0; };
+  return `<br>휘도 한계(빛은 램프보다 밝아질 수 없음) · 슬라임 몸에 닿는 빛이 한계의 10 m <b>${at(10)}%</b> · 30 m <b>${at(30)}%</b>. 100% 근처면 렌즈로는 더 못 모아요 → 구경을 키우거나 더 밝은 광원`;
 }
 const calcBox = () => `<button class="calc-t" type="button" data-calc="1">${UI.calc ? '계산 접기 ▴' : '계산 보기 ▾'}</button>${UI.calc ? '<div class="eq" id="fex"></div>' : ''}`;
 window.fRefresh = function(){

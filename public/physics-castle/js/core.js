@@ -208,6 +208,11 @@ function lampSlice(d, z){
   const M = lampMatAt(d, z);
   return {w:P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0), f:A1 > 0 ? (polyArea(P)/A1)**2 : 0};
 }
+/* 몸(반지름 rb)에 닿는 몫: 지나가는 광선 다각형 중 z에서 |y| ≤ rb인 광선의 넓이 비 → 원통이라 제곱 (빔이 고르게 퍼졌다고 치는 (rb/w)²보다 정확, 휘도 보존을 지킨다) */
+function lampOnBody(d, z, rb){
+  const b = lampBundle(d), A = polyArea(b.P); if (!(A > 0)) return 0;
+  const Q = clipPlane(b.P, lampMatAt(d, z), rb); return Q.length ? Math.min(1, (polyArea(Q)/A)**2) : 0;
+}
 /* z에서 빔 반지름 = 지나가는 광선(다각형 꼭짓점) 높이의 최댓값 */
 function lampW(d, z){ const b = lampBundle(d), M = lampMatAt(d, z); return b.P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0); }
 /* 경통 밖에서 빔이 가장 가는 곳(허리 · 초점): 반지름은 꼭짓점 광선들의 |y + uL| 최댓값 = L에 대해 아래로 볼록 → 삼분 탐색 */
@@ -241,7 +246,7 @@ function lampRays(d, zEnd){
   const b = lampBundle(d), a = b.a;
   return [[0, a/b.x1, 'edge'], [0, -a/b.x1, 'edge'], [b.ls, -b.ls/b.x1, 'chief']].map(([y0, u0, kind]) => Object.assign({kind}, traceRay(d, 0, y0, u0, zEnd)));
 }
-/* 대형 무기(6.4): 같은 광원 N개를 한 경통에 묶는다(mods) → 광출력 N배 · 전기 N배 */
+/* 대형 무기(6.4): 같은 경통 N개를 한 포가에 묶는다(mods, 경통마다 광원 하나 — 한 경통에 N개면 휘도 보존을 어긴다) → 광출력 N배 · 전기 N배 */
 const modsOf = d => d.mods || 1;
 function srcPower(d){ if (isLaser(d)) return modsOf(d)*(d.medium && d.pump ? powerAt(d.pump, d.R, d.loss ?? LOSS)*LASER_MW : 0); const o = lampOptics(d); return modsOf(d)*(o.core + o.halo); }
 function drawOf(d){ return modsOf(d)*(isLaser(d) ? .4 + .2*d.pump + (MEDIA[d.medium] && MEDIA[d.medium].research ? .3 : 0) : srcOf(d).draw*(lampR(d)/LS_REF)**2); }
@@ -262,7 +267,10 @@ function traceD(d, distM, polTheta){
     const spill = mir ? o.core*(1 - vig)*R_WALL : 0, halo = o.halo + spill;
     const hu = halo > 0 ? Math.sqrt((o.halo*o.hu**2 + spill*b.spillU**2)/halo) : 0;
     const hw = halo > 0 ? a + hu*Math.max(0, dist - B) : 0;
-    return {w, t, pol, vig, core:o.core*vig, halo, hw};
+    // 벽에 튕긴 빛이 적에게 닿으려면, 적이 경통 안을 들여다볼 때 벽에 비친 램프 상이 출구 안에 보여야 한다.
+    // k번째 거울상은 램프에서 2ak 옆 → 보이는 조건 2ak/z < a/(z − B) → k < z/(2(z − B)). 적이 경통 길이보다 멀면 거의 안 보인다(휘도 보존)
+    const De = dist - B, hv = De <= 0 ? 1 : clamp(dist/(2*De) - .5, 0, 1);
+    return {w, t, pol, vig, core:o.core*vig, halo, hw, hv};
   }
   let {ay, au, by, bu} = rayStart(d);
   for (const e of els){
@@ -305,15 +313,15 @@ function hitD(d, foe, dist, armor, polTheta, scaleOverride){
   if (!sp.some(([nm, w]) => w > 0 && 1240/nm > foe.W)) return Object.assign(zero('E < W'), {w:tr.w});
   let t = tr.t; if (armor != null) t *= tr.pol == null ? .5 : cos2(tr.pol - armor);
   if (t < .005) return Object.assign(zero('편광 차단'), {w:tr.w});
-  const rb = foe.rb || BODY_REF, fc = Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2);
+  const rb = foe.rb || BODY_REF, fc = tr.core == null ? Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2) : lampOnBody(d, Math.max(.01, dist)*100, rb);
   // 램프: 모은 빛(경통에 걸린 만큼 빼고) × 몸에 든 몫 + 번진 빛 × 몸에 든 몫
-  const Ph = tr.core == null ? p*t*fc : modsOf(d)*t*(tr.core*fc + (tr.halo ? tr.halo*Math.min(1, (rb/tr.hw)**2) : 0)), frac = p > 0 ? Ph/(p*Math.max(t, 1e-9)) : 0;
+  const Ph = tr.core == null ? p*t*fc : modsOf(d)*t*(tr.core*fc + (tr.halo ? tr.halo*tr.hv*Math.min(1, (rb/tr.hw)**2) : 0)), frac = p > 0 ? Ph/(p*Math.max(t, 1e-9)) : 0;
   const c = solveCircuit(sp.map(([nm, w]) => { const E = 1240/nm; return {I:ETA*Ph*w/E, V:E - foe.W}; }), foe.R);
   const P = c.u*c.u/foe.R, scale = scaleOverride ?? kindScale(d);
   return {v:DMG_K*P*scale, why:'', w:tr.w, I:c.I, Itot:c.Itot, V0:c.V0, u:c.u, sat:c.sat, P, Ph, frac, t, scale, rb, abs};
 }
-const fracAt = (d, dist, rb = BODY_REF) => { const tr = traceD(d, Math.max(.01, dist)); const fc = Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2);
-  if (tr.core == null) return fc; const p = (tr.core/Math.max(tr.vig, 1e-9)) + tr.halo; return p > 0 ? (tr.core*fc + (tr.halo ? tr.halo*Math.min(1, (rb/tr.hw)**2) : 0))/p : 0; };
+const fracAt = (d, dist, rb = BODY_REF) => { const tr = traceD(d, Math.max(.01, dist)); const fc = tr.core == null ? Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2) : lampOnBody(d, Math.max(.01, dist)*100, rb);
+  if (tr.core == null) return fc; const p = (tr.core/Math.max(tr.vig, 1e-9)) + tr.halo; return p > 0 ? (tr.core*fc + (tr.halo ? tr.halo*tr.hv*Math.min(1, (rb/tr.hw)**2) : 0))/p : 0; };
 /* 정예는 몸이 1.45배 */
 const ELITE_FOES = {};
 const foeOf = e => !e.elite ? FOES[e.type] : (ELITE_FOES[e.type] = ELITE_FOES[e.type] || Object.assign({}, FOES[e.type], {rb:FOES[e.type].rb*1.45}));

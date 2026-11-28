@@ -1,7 +1,7 @@
 'use strict';
 /* ═════════ 지도 터 (6.4): 대형 무기 공방 · 서쪽 호수 · 동쪽 바위산 ═════════
    지도가 펼쳐진 뒤(mapStage ≥ 1) 남쪽 공방 터 · 서쪽 호수 · 동쪽 바위산을 누르면 그 자리에 카드가 뜬다.
-   · 대형 무기 공방(20 · 22번): 탑 설계 하나의 광원을 N개 묶는다 → 세기 N배. 전류 제한이면 전력이 N²배 가까이, 전압 포화면 그대로
+   · 대형 무기 공방(20 · 22번): 탑 설계 하나의 경통을 N개 묶는다(경통마다 광원 하나, 7.0~) → 세기 N배. 전류 제한이면 전력이 N²배 가까이, 전압 포화면 그대로
    · 서쪽 호수(21번): 수면 반사광은 대부분 수평 편광 → 편광 필터 투과축을 세우면 반사광이 줄어 물속 보물이 보인다 (하루 한 번)
    · 동쪽 바위산(20번): 케플러식 망원경. 렌즈 사이 = f대물 + f접안이면 또렷, 배율 = f대물/f접안 → 적의 소굴을 정찰 (하루 한 번)
    이 파일은 hud.js 다음에 불러온다(hud의 같은 이름 함수를 감싼다). */
@@ -87,7 +87,7 @@ function siegeChart(pts, sel){
 }
 function siegeHtml(){
   const S = G.sites, head = `<div class="ed-head"><h3>대형 무기 공방</h3>${cGold()}</div>`;
-  if (!S.siege) return `${head}<p>탑 설계 하나를 골라 <b>같은 광원을 여러 개</b> 한 경통에 묶는 곳이에요. 옥상에 한 대만 올리고, 굵은 빔이 줄 선 적을 꿰뚫어요.</p>
+  if (!S.siege) return `${head}<p>탑 설계 하나를 골라 <b>같은 경통 여러 개</b>를 한 포가에 묶거나, 통째로 <b>큰 구경</b>으로 키우는 곳이에요. 옥상에 한 대만 올리고, 굵은 빔이 줄 선 적을 꿰뚫어요.</p>
     <p class="muted">광원 N개 = 세기 N배 → 광전류 N배. 그런데 데미지도 N배일까요? 지어 보면 알 수 있어요.</p>
     <button class="btn primary" type="button" data-sx="siegeBuild" ${G.gold >= SIEGE_BUILD ? '' : `disabled data-why="골드 부족 · ${SIEGE_BUILD}G가 필요해요"`}>${G.gold >= SIEGE_BUILD ? `공방 짓기 · ${SIEGE_BUILD}G` : `골드 부족 · ${SIEGE_BUILD}G`}</button>`;
   const towers = G.designs.filter(d => d.kind === 'tower');

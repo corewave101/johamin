@@ -43,7 +43,7 @@ function gPick(){
   const q = sgVar(UI.sg.v); return {base, q, sd:sgMake(base, q)};
 }
 /* 포 한 대 (실제 크기, 원점 = 경통 뒤끝 · 축 높이): 반투명 경통 · 테 · 램프(또는 레이저 매질) · 렌즈 · 편광판 */
-function gCannon(d, n = 1){
+function gCannon(d){
   const g = new THREE.Group(), L = barrelOf(d)/100, r = inchOf(d)*INCH_CM/200, mir = wallOf(d) === 'mirror', col = new THREE.Color(beamColor(d));
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 40, 1, true), std(mir ? 0xdfe7f0 : 0x262b36, {metalness:mir ? .9 : .35, roughness:mir ? .12 : .6, transparent:true, opacity:mir ? .5 : .42, side:THREE.DoubleSide, depthWrite:false}));
   tube.rotation.z = Math.PI/2; tube.position.x = L/2; g.add(tube);
@@ -55,9 +55,7 @@ function gCannon(d, n = 1){
     rod.rotation.z = Math.PI/2; rod.position.x = L*.3; g.add(rod);
   } else {
     const ls = lampR(d)/100, mat = std(0xfff6e6, {emissive:col.clone().lerp(new THREE.Color(0xffffff), .4).getHex(), emissiveIntensity:1.1});
-    // 묶기 ×n: 같은 램프 n개를 경통 뒤에 둥글게
-    const ring = n > 1 ? Math.min(r - ls, ls*1.25/Math.sin(Math.PI/n)) : 0, R = n > 1 ? Math.max(.004, Math.min(ls, r*.48)) : Math.max(.004, ls);
-    for (let i = 0; i < n; i++){ const a = i/n*Math.PI*2, b = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), mat); b.position.set(R, Math.sin(a)*ring, Math.cos(a)*ring); g.add(b); }
+    const R = Math.max(.004, ls), b = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), mat); b.position.set(R, 0, 0); g.add(b);
     const glow = new THREE.PointLight(col.getHex(), .9, Math.max(1.5, L*1.4)); glow.position.set(Math.max(.05, ls*2), 0, 0); g.add(glow);
   }
   for (const e of d.els){
@@ -67,6 +65,14 @@ function gCannon(d, n = 1){
     lens.rotation.z = Math.PI/2; lens.position.x = x; g.add(lens);
   }
   return {g, L, r};
+}
+/* 묶기 ×n: 같은 경통 n개를 한 포가에 묶는다 (경통마다 램프 하나 → 출구 넓이도 n배라 휘도 보존을 어기지 않는다) */
+function gBundle(d, n){
+  if (n <= 1) return gCannon(d);
+  const g = new THREE.Group(), one = gCannon(d), r = one.r, ring = n === 2 ? r*1.08 : r*1.08/Math.sin(Math.PI/n);
+  for (let i = 0; i < n; i++){ const a = (i/n + (n === 4 ? .125 : n === 3 ? .25 : 0))*Math.PI*2, c = i ? gCannon(d) : one; c.g.position.set(0, Math.sin(a)*ring, Math.cos(a)*ring); g.add(c.g); }
+  for (const f of [.15, .85]){ const band = new THREE.Mesh(new THREE.TorusGeometry(ring + r*1.02, Math.max(.006, r*.08), 8, 40), std(0x6b5a44, {metalness:.6, roughness:.4})); band.rotation.y = Math.PI/2; band.position.x = one.L*f; g.add(band); }
+  return {g, L:one.L, r:ring + r};
 }
 /* 받침대 두 개 (경통을 축 높이 h에 올린다) */
 function gCradle(x, r, h, floorY){
@@ -88,7 +94,7 @@ function gSync(force){
     GS.len = 4; GS.axis = 1.2; GS.top = 1.6; gHero.position.set(7.5, 0, .2); gHero.rotation.y = -1.1; return;
   }
   if (!P){ GS.len = 4; GS.axis = 1.2; GS.top = 1.6; gHero.position.set(7.5, 0, .2); return; }
-  const n = P.q.n || 1, big = gCannon(P.sd, n), L = big.L, r = big.r, axis = G_BENCH + r + .16, x0 = 3 - L/2, lk = Math.max(1, (Math.max(L, 2.4)*1.2 + 3.6)/6);   // 카메라가 멀어지면 이름표도 키운다
+  const n = P.q.n || 1, big = gBundle(P.sd, n), L = big.L, r = big.r, axis = G_BENCH + r + .16, x0 = 3 - L/2, lk = Math.max(1, (Math.max(L, 2.4)*1.2 + 3.6)/6);   // 카메라가 멀어지면 이름표도 키운다
   big.g.position.set(x0, axis, 0); gDyn.add(big.g); GS.picks.push(big.g);
   for (const f of [.18, .82]) gDyn.add(gCradle(x0 + L*f, r, axis, G_BENCH));
   // 원래 탑 (받침 위) · 주인공 (앞)
@@ -96,7 +102,7 @@ function gSync(force){
   for (const f of [.2, .8]){ const c = gCradle(1 - one.L/2 + one.L*f, one.r, oy, G_BENCH); c.position.z = 1.9; gDyn.add(c); }
   const ol = label([`원래 탑 · ${inchOf(P.base)}″`, `경통 ${barrelOf(P.base)} cm`], {size:18, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.8)', h:.0055*lk}); ol.position.set(1, oy + one.r + .35, 1.9); gDyn.add(ol);
   gHero.position.set(7.5, 0, .2); gHero.rotation.y = -1.1;   // 작업대 오른쪽 끝 옆 (포를 안 가리게)
-  const sub = isLaser(P.sd) ? `경통 ${fmtLen(barrelOf(P.sd))} · ${inchOf(P.sd)}″` : `지름 ${fmtLen(r*200)} · 경통 ${fmtLen(barrelOf(P.sd))} · 램프 r ${lampR(P.sd).toFixed(1)} cm${n > 1 ? ` ×${n}` : ''}`;
+  const sub = isLaser(P.sd) ? `경통 ${fmtLen(barrelOf(P.sd))} · ${inchOf(P.sd)}″` : `지름 ${fmtLen(r*200)} · 경통 ${fmtLen(barrelOf(P.sd))} · 램프 r ${lampR(P.sd).toFixed(1)} cm${n > 1 ? ` · 경통 ${n}개` : ''}`;
   const tl = label([P.sd.name, sub], {size:22, bold:true, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.85)', h:.0075*lk}); tl.position.set(3, axis + r + .55, 0); gDyn.add(tl);
   GS.len = Math.max(L, 2.4); GS.axis = axis; GS.top = axis + r;
 }
