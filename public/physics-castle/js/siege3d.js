@@ -74,6 +74,30 @@ function gBundle(d, n){
   for (const f of [.15, .85]){ const band = new THREE.Mesh(new THREE.TorusGeometry(ring + r*1.02, Math.max(.006, r*.08), 8, 40), std(0x6b5a44, {metalness:.6, roughness:.4})); band.rotation.y = Math.PI/2; band.position.x = one.L*f; g.add(band); }
   return {g, L:one.L, r:ring + r};
 }
+/* 7.0 특수 무기 모형 (실제 크기): 형광등 통나무 · 회전 등대 · 빛의 레일건 */
+function gSpecial(k){
+  const g = new THREE.Group(), X = SPECIALS[k];
+  if (k === 'log'){   // 형광등 12개를 통나무처럼: 길이 1.2 m · 관 지름 2.6 cm
+    const L = 1.2, tr = .013, n = X.tubes, glow = std(0xeef8ff, {emissive:0xcfe9ff, emissiveIntensity:1.2});
+    for (let i = 0; i < n; i++){ const ring = i < 4 ? .03 : .065, j = i < 4 ? i/4 : (i - 4)/(n - 4), a = j*Math.PI*2 + (i < 4 ? .4 : 0), t = new THREE.Mesh(new THREE.CylinderGeometry(tr, tr, L, 12), glow); t.rotation.z = Math.PI/2; t.position.set(L/2, Math.sin(a)*ring, Math.cos(a)*ring); g.add(t); }
+    for (const x of [.08, L/2, L - .08]){ const b = new THREE.Mesh(new THREE.TorusGeometry(.082, .008, 8, 30), std(0x8a5a32, {roughness:.8})); b.rotation.y = Math.PI/2; b.position.x = x; g.add(b); }
+    const pl = new THREE.PointLight(0xdff1ff, 1.2, 6); pl.position.set(L/2, 0, 0); g.add(pl);
+    return {g, L, r:.09};
+  }
+  if (k === 'house'){   // 회전 등대: 24″ 프레넬 렌즈(동심원 띠) + 짧은 몸통
+    const one = gCannon(specialDesign('house')), R = one.r;
+    for (let i = 1; i <= 6; i++){ const ring = new THREE.Mesh(new THREE.TorusGeometry(R*i/6.3, R*.025, 6, 48), std(0xbfe9ff, {transparent:true, opacity:.7, emissive:0x4aa8d8, emissiveIntensity:.4})); ring.rotation.y = Math.PI/2; ring.position.x = one.L - .01; one.g.add(ring); }
+    return one;
+  }
+  // 빛의 레일건: 레일 두 줄(간격 0.2 m · 길이 4 m) · 탄 · 콘덴서 상자 · 자석
+  const L = X.len, metal = std(0xb9c3cf, {metalness:.85, roughness:.25});
+  for (const s of [-1, 1]){ const rail = new THREE.Mesh(new THREE.BoxGeometry(L, .06, .04), metal); rail.position.set(L/2, 0, s*X.gap/2); g.add(rail); }
+  const slug = new THREE.Mesh(new THREE.BoxGeometry(.18, .07, X.gap - .04), std(0xe0a040, {metalness:.7, roughness:.3})); slug.position.set(.15, 0, 0); g.add(slug);
+  for (let i = 0; i < 5; i++){ const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .1, .5), std(0x3a2f6a, {metalness:.4})); m.position.set(.4 + i*.8, -.09, 0); g.add(m); }   // 자석 (자기장 B)
+  for (let i = 0; i < 3; i++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .4, 16), std(0x2b6cb0, {metalness:.5})); c.position.set(-.35, 0, (i - 1)*.32); g.add(c); }   // 콘덴서
+  const arc = new THREE.Mesh(new THREE.BoxGeometry(L*.95, .012, .012), new THREE.MeshBasicMaterial({color:0x9fe0ff})); arc.position.set(L*.5, .05, 0); g.add(arc);
+  return {g, L, r:.3};
+}
 /* 받침대 두 개 (경통을 축 높이 h에 올린다) */
 function gCradle(x, r, h, floorY){
   const g = new THREE.Group(), w = Math.max(.12, r*1.3), wood = std(0x4e3420, {roughness:.85, flatShading:true});
@@ -94,15 +118,15 @@ function gSync(force){
     GS.len = 4; GS.axis = 1.2; GS.top = 1.6; gHero.position.set(7.5, 0, .2); gHero.rotation.y = -1.1; return;
   }
   if (!P){ GS.len = 4; GS.axis = 1.2; GS.top = 1.6; gHero.position.set(7.5, 0, .2); return; }
-  const n = P.q.n || 1, big = gBundle(P.sd, n), L = big.L, r = big.r, axis = G_BENCH + r + .16, x0 = 3 - L/2, lk = Math.max(1, (Math.max(L, 2.4)*1.2 + 3.6)/6);   // 카메라가 멀어지면 이름표도 키운다
+  const n = P.q.n || 1, big = P.q.sp ? gSpecial(P.q.sp) : gBundle(P.sd, n), L = big.L, r = big.r, axis = G_BENCH + r + .16, x0 = 3 - L/2, lk = Math.max(1, (Math.max(L, 2.4)*1.2 + 3.6)/6);   // 카메라가 멀어지면 이름표도 키운다
   big.g.position.set(x0, axis, 0); gDyn.add(big.g); GS.picks.push(big.g);
   for (const f of [.18, .82]) gDyn.add(gCradle(x0 + L*f, r, axis, G_BENCH));
   // 원래 탑 (받침 위) · 주인공 (앞)
-  const one = gCannon(P.base), oy = G_BENCH + one.r + .12; one.g.position.set(1 - one.L/2, oy, 1.9); gDyn.add(one.g);
+  const one = gCannon(P.base), oy = G_BENCH + one.r + .12;   // (특수 무기도 비교용으로 고른 탑을 그대로 둔다) one.g.position.set(1 - one.L/2, oy, 1.9); gDyn.add(one.g);
   for (const f of [.2, .8]){ const c = gCradle(1 - one.L/2 + one.L*f, one.r, oy, G_BENCH); c.position.z = 1.9; gDyn.add(c); }
   const ol = label([`원래 탑 · ${inchOf(P.base)}″`, `경통 ${barrelOf(P.base)} cm`], {size:18, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.8)', h:.0055*lk}); ol.position.set(1, oy + one.r + .35, 1.9); gDyn.add(ol);
   gHero.position.set(7.5, 0, .2); gHero.rotation.y = -1.1;   // 작업대 오른쪽 끝 옆 (포를 안 가리게)
-  const sub = isLaser(P.sd) ? `경통 ${fmtLen(barrelOf(P.sd))} · ${inchOf(P.sd)}″` : `지름 ${fmtLen(r*200)} · 경통 ${fmtLen(barrelOf(P.sd))} · 램프 r ${lampR(P.sd).toFixed(1)} cm${n > 1 ? ` · 경통 ${n}개` : ''}`;
+  const sub = P.q.sp ? SPECIALS[P.q.sp].sub : isLaser(P.sd) ? `경통 ${fmtLen(barrelOf(P.sd))} · ${inchOf(P.sd)}″` : `지름 ${fmtLen(r*200)} · 경통 ${fmtLen(barrelOf(P.sd))} · 램프 r ${lampR(P.sd).toFixed(1)} cm${n > 1 ? ` · 경통 ${n}개` : ''}`;
   const tl = label([P.sd.name, sub], {size:22, bold:true, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.85)', h:.0075*lk}); tl.position.set(3, axis + r + .55, 0); gDyn.add(tl);
   GS.len = Math.max(L, 2.4); GS.axis = axis; GS.top = axis + r;
 }

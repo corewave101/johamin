@@ -11,10 +11,27 @@ UI.site = null;
 UI.sg = {base:'ledT', mods:2, v:'m2', foe:'cs', lamp:'mid'};
 /* 7.0 대형 포 방식: 광원 묶기(m2 · m3 · m4) 또는 큰 구경(i16 · i24 · i40) */
 const SG_VARS = [...SIEGE_MODS.map(n => ({k:`m${n}`, t:`묶기 ×${n}`, n})), ...SIEGE_INCH.map(q => ({k:`i${q.in}`, t:`${q.in}″ 포`, inch:q.in}))];
-const sgVar = k => SG_VARS.find(q => q.k === k) || SG_VARS[0];
-const sgMake = (base, q) => q.inch ? siegeBig(base, q.inch, UI.sg.lamp) : siegeDesign(base, q.n);
-const sgCost = (base, q) => q.inch ? siegeBigCost(base, q.inch, UI.sg.lamp) : siegeCost(base, q.n);
-const sgWork = (base, q) => q.inch ? siegeBigWork(base, q.inch) : siegeWork(base, q.n);
+/* 7.0 특수 무기: 설계와 상관없는 완성품 (형광등 통나무 · 회전 등대 · 빛의 레일건) */
+const SG_SPECIAL = Object.entries(SPECIALS).map(([k, X]) => ({k:`sp:${k}`, t:X.name, sp:k}));
+const sgVar = k => [...SG_VARS, ...SG_SPECIAL].find(q => q.k === k) || SG_VARS[0];
+const sgMake = (base, q) => q.sp ? specialDesign(q.sp) : q.inch ? siegeBig(base, q.inch, UI.sg.lamp) : siegeDesign(base, q.n);
+const sgCost = (base, q) => q.sp ? SPECIALS[q.sp].price : q.inch ? siegeBigCost(base, q.inch, UI.sg.lamp) : siegeCost(base, q.n);
+const sgWork = (base, q) => q.sp ? SPECIALS[q.sp].work : q.inch ? siegeBigWork(base, q.inch) : siegeWork(base, q.n);
+/* 특수 무기 설명 · 물리 계산 (공방 카드 오른쪽) */
+function specialHtml(k){
+  const X = SPECIALS[k], d = specialDesign(k), f = FOES[UI.sg.foe], row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+  if (k === 'log') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 형광등 ${X.tubes}개를 통나무처럼 묶어 렌즈 없이 사방으로 빛을 내요.</p>
+    <p class="muted">몸에 닿는 빛 = 전체 빛 × (몸 넓이 πr²) ÷ (구 겉넓이 4πD²) → 거리가 2배면 ¼ (역제곱 법칙). 대신 ${X.range} m 안의 적이 <b>전부 한꺼번에</b> 맞아요.</p>
+    <div class="rows">${[3, 6, 10, 15].map(m => row(`${f.short} · ${m} m`, `${hitIso(d, f, m).v.toFixed(1)}/초 · 몸에 ${(100*Math.min(1, (f.rb/(m*100))**2/4)).toFixed(3)}%`)).join('')}${row('전기', `${drawOf(d).toFixed(1)} ⚡/초`)}</div>`;
+  if (k === 'house') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 24″ 프레넬 렌즈로 모은 백열 빔이 ${X.arc}° 부채꼴을 ${X.period}초마다 쓸어요.</p>
+    <p class="muted">빔이 지나가는 순간만 맞아요 → 평균 = 최대 × (빔 폭 ÷ 쓰는 호 길이). 대신 부채꼴 안의 적을 <b>돌아가며 다</b> 맞혀요.</p>
+    <div class="rows">${[10, 20, 40].map(m => { const h = hitD(d, f, m, null), du = houseDuty(d, m, f.rb); return row(`${f.short} · ${m} m`, `최대 ${h.v.toFixed(1)} × ${(du*100).toFixed(1)}% = ${(h.v*du).toFixed(2)}/초`); }).join('')}${row('전기', `${drawOf(d).toFixed(2)} ⚡/초`)}</div>`;
+  const r = railShot();
+  return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 낮에 광전지로 모은 배터리 전기를 콘덴서에 ${X.shot} ⚡ 모았다가 레일에 한 번에 흘려요.</p>
+    <p class="muted">레일 전류 I가 자기장 B 안에서 받는 힘 F = BIL → 탄이 레일 길이 s를 지나며 얻는 운동 에너지 ½mv² = F·s. 빛이 아니라 탄이라 <b>일함수 · 편광과 상관없이</b> 줄 선 적을 다 꿰뚫어요.</p>
+    <div class="rows">${row('한 발 전기', `${X.shot} ⚡ (${X.shot} kJ)`)}${row('효율', `${X.eff*100}% → ${(r.KE/1000).toFixed(0)} kJ`)}${row('탄 속도', `√(2E/m) = ${Math.round(r.v)} m/s`)}${row('힘 F = E/s', `${(r.F/1000).toFixed(0)} kN`)}${row('전류 I = F/BL', `${(r.I/1000).toFixed(0)} kA`)}${row('한 발 데미지', `${r.dmg.toFixed(0)} · ${(X.shot/X.rate).toFixed(0)}초마다`)}</div>
+    <p class="muted">탄 ${X.mass} kg · 레일 ${X.len} m · 간격 L ${X.gap} m · 자기장 B ${X.B} T</p>`;
+}
 UI.lake = {th:20, found:null};
 UI.mt = {fo:100, fe:5, L:60, done:false};
 const MOUNT_BUILD = 150, LAKE_P = .8, SCOUT_M = 50;
@@ -93,7 +110,7 @@ function siegeHtml(){
   const towers = G.designs.filter(d => d.kind === 'tower');
   if (!towers.find(d => d.id === UI.sg.base)) UI.sg.base = (towers[0] || {}).id;
   const base = towers.find(d => d.id === UI.sg.base); if (!base) return `${head}<p class="muted">탑 설계가 없어요. 대장간 설계부에서 먼저 만들어요.</p>`;
-  const q = sgVar(UI.sg.v), foe = FOES[UI.sg.foe], pts = siegeCurve(base, foe), one = pts[0], cur = pts.find(p => p.k === q.k);
+  const q = sgVar(UI.sg.v), foe = FOES[UI.sg.foe], pts = siegeCurve(base, foe), one = pts[0], cur = pts.find(p => p.k === q.k) || one;
   const sd = sgMake(base, q), c = sgCost(base, q), w = sgWork(base, q), full = G.craft.length >= craftSlots(), poor = G.gold < c;
   const ratio = one.v > 0 ? cur.v/one.v : 0, k2 = srcPower(sd)/Math.max(1e-9, srcPower(base));   // 빛이 몇 배가 됐는지
   const verdict = !one.v ? `<span class="warn">${hitD(base, foe, 40, UI.sg.foe === 'kn' ? 90 : null).why || '0'}</span> · 키워도 0이에요`
@@ -105,13 +122,14 @@ function siegeHtml(){
   return `${head}<div class="st-grid"><div>
     <div class="sg-lab">설계</div><div class="chips">${towers.map(d => chip('sgBase', d.id, d.id === base.id, d.name, beamColor(d))).join('')}</div>
     <div class="sg-lab">방식 · 광원 묶기 또는 큰 구경</div><div class="chips">${SG_VARS.map(v => chip('sgVar', v.k, v.k === q.k, v.t)).join('')}</div>
+    <div class="sg-lab">특수 무기 · 설계 없이 완성품</div><div class="chips">${SG_SPECIAL.map(v => chip('sgVar', v.k, v.k === q.k, `${SPECIALS[v.sp].icon} ${v.t} · ${SPECIALS[v.sp].price.toLocaleString()}G`)).join('')}</div>
     ${q.inch && !isLaser(base) ? `<div class="sg-lab">포 안의 램프 · 크면 가까이 세고 전기를 많이 먹어요</div><div class="chips">${Object.entries(SIEGE_LAMP).map(([k, L]) => chip('sgLamp', k, k === UI.sg.lamp, `${L.t} · r ${lampR(siegeBig(base, q.inch, k)).toFixed(1)} cm`)).join('')}</div>` : ''}
     <div class="sg-lab">표적 (40 m)</div><div class="chips">${foeEntries().map(([id, f]) => chip('sgFoe', id, id === UI.sg.foe, f.short, f.color)).join('')}</div>
-    <div class="rows">${geo}<div class="row"><span>재료비 · 작업량</span><b>${c}G · ${w.toFixed(1)}</b></div><div class="row"><span>쏠 때 전기</span><b>${drawOf(sd).toFixed(2)} ⚡/초</b></div></div>
+    <div class="rows">${geo}<div class="row"><span>재료비 · 작업량</span><b>${c}G · ${w.toFixed(1)}</b></div><div class="row"><span>쏠 때 전기</span><b>${q.sp === 'rail' ? `한 발 ${SPECIALS.rail.shot} ⚡` : `${drawOf(sd).toFixed(2)} ⚡/초`}</b></div></div>
     <button class="btn primary" type="button" data-sx="siegeMake" ${full || poor ? `disabled data-why="${full ? '제작 칸이 꽉 찼어요 · 밤이 지나면 비어요' : `골드 부족 · ${c}G`}"` : ''}>${full ? '제작 칸 꽉 참' : poor ? `골드 부족 · ${c}G` : `${sd.name} 만들기 · ${c}G`}</button>
   </div><div>
-    ${siegeChart(pts, q.k)}
-    <p class="sg-v">${verdict}</p>
+    ${q.sp ? specialHtml(q.sp) : `${siegeChart(pts, q.k)}
+    <p class="sg-v">${verdict}</p>`}
     <p class="muted">초록 = 전류 제한(I₀R &lt; V₀) · 주황 = 전압 포화. 저항이 큰 거인은 금방 포화돼요. 제작 칸은 대장간과 같이 쓰고, 다 되면 성벽 옥상 자리에서 설치해요.</p>
   </div></div>`;
 }

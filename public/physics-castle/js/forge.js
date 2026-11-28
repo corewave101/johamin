@@ -23,7 +23,7 @@ function newDraft(kind, src){
     dummy:{x:kind === 'weapon' ? 10 : 20, foe:'cs', armor:null, W:null}, sel:null, nextId:id, learn:false};
 }
 /* 렌즈 · 편광판을 놓을 수 있는 가장 앞 자리: 집광 부품이 있으면 그 뒤부터 */
-const fMinX = () => Math.ceil(condZ(fDesign())) + 1;
+const fMinX = () => { const d = fDesign(); return Math.ceil(Math.max(condZ(d), lampFront(d))) + 1; };   // 램프 앞면 · 집광 부품 뒤부터
 /* 집광 부품이 커지면 그 안에 들어간 렌즈 · 편광판을 바로 뒤로 민다 */
 function fPushOut(){ const m = fMinX(); for (const e of F.free) if (e.x < m) e.x = Math.min(m, F.barrel - 1); }
 const fDesign = () => ({kind:F.kind, source:F.source, pix:F.pix, medium:F.medium, pump:F.pump, R:F.R, loss:F.loss, barrel:F.barrel, inch:F.inch, ls:F.ls, wall:F.wall, ...(F.cond && F.source !== 'laser' ? {cond:F.cond, cr:F.cr ?? undefined} : {}),
@@ -122,13 +122,15 @@ function buildCavity(hide, p, col){
 }
 function tube(x0, x1, r, color, op){ const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, x1 - x0, 36, 1, true), new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, side:THREE.DoubleSide, depthWrite:false})); m.rotation.z = Math.PI/2; m.position.set((x0 + x1)/2, BEAM_Y, 0); return m; }
 function buildBenchStatic(L){
-  const key = `${L}|${F.inch}|${F.wall}`; if (benchKey === key) return;
+  const bk = F.source === 'laser' ? 0 : lampBack(fDesign()) + .3, XB = BX0 - bk*(BX1 - BX0)/L;   // 7.0 램프가 경통 안: 경통 뒤끝은 램프 뒷면 뒤
+  const key = `${L}|${F.inch}|${F.wall}|${XB.toFixed(3)}`; if (benchKey === key) return;
   benchKey = key; clearGroup(benchStatic); const add = o => benchStatic.add(o), mir = F.wall === 'mirror';
   { const g = new THREE.BufferGeometry().setFromPoints([V(-10.4,.02,-2.9), V(BX0 - .1,.02,-2.9), V(BX0 - .1,.02,2.9), V(-10.4,.02,2.9), V(-10.4,.02,-2.9)]); const l = new THREE.Line(g, new THREE.LineDashedMaterial({color:0xbfe0ff, dashSize:.35, gapSize:.25, transparent:true, opacity:.75})); l.computeLineDistances(); add(l); }
-  add(tube(BX0, BX1, BAR_R, mir ? 0xe8f2ff : 0xbfe0ff, mir ? .2 : .07));
-  for (const x of [BX0, BX1]){ const r = new THREE.Mesh(new THREE.TorusGeometry(BAR_R, .05, 8, 48), new THREE.MeshBasicMaterial({color:0xbfe0ff})); r.rotation.y = Math.PI/2; r.position.set(x, BEAM_Y, 0); add(r); }
-  for (const s of [-1, 1]){ const g = new THREE.BufferGeometry().setFromPoints([V(BX0, BEAM_Y, s*BAR_R), V(BX1, BEAM_Y, s*BAR_R)]); add(new THREE.Line(g, new THREE.LineBasicMaterial({color:0xbfe0ff, transparent:true, opacity:.6}))); }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(BX1 - BX0, .1, .4), std(0x5d6f86, {metalness:.6, roughness:.35})); bar.position.set((BX0 + BX1)/2, .05, 0); add(bar);
+  add(tube(XB, BX1, BAR_R, mir ? 0xe8f2ff : 0xbfe0ff, mir ? .2 : .07));
+  if (XB < BX0){ const cap = new THREE.Mesh(new THREE.CircleGeometry(BAR_R, 40), new THREE.MeshBasicMaterial({color:0x1b2a40, side:THREE.DoubleSide})); cap.rotation.y = Math.PI/2; cap.position.set(XB, BEAM_Y, 0); add(cap); }   // 뒤 마개
+  for (const x of [XB, BX1]){ const r = new THREE.Mesh(new THREE.TorusGeometry(BAR_R, .05, 8, 48), new THREE.MeshBasicMaterial({color:0xbfe0ff})); r.rotation.y = Math.PI/2; r.position.set(x, BEAM_Y, 0); add(r); }
+  for (const s of [-1, 1]){ const g = new THREE.BufferGeometry().setFromPoints([V(XB, BEAM_Y, s*BAR_R), V(BX1, BEAM_Y, s*BAR_R)]); add(new THREE.Line(g, new THREE.LineBasicMaterial({color:0xbfe0ff, transparent:true, opacity:.6}))); }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(BX1 - XB, .1, .4), std(0x5d6f86, {metalness:.6, roughness:.35})); bar.position.set((XB + BX1)/2, .05, 0); add(bar);
   const step = L <= 20 ? 2 : L <= 40 ? 5 : L <= 80 ? 10 : 20, cs = (BX1 - BX0)/L;
   for (let c = 0; c <= L; c += step){ const l = label(c === L ? `${c} cm` : String(c), {size:18, color:'#8fc0ea', h:.02}); l.position.set(BX0 + c*cs, .2, BAR_R + .7); add(l); }
   const bl = label([`경통 · ${F.inch}″ ${WALLS[F.wall].name}`, `길이 ${L} cm · 안지름 ${+(F.inch*INCH_CM).toFixed(1)} cm`], {size:22, bold:true, h:.022, sub:'#9fc8ee'}); bl.position.set((BX0 + BX1)/2, .2, -BAR_R - 1.1); add(bl);
@@ -140,11 +142,10 @@ function buildBench(){
   // 광원
   if (fIsLaser()) buildCavity(hide, p, col);
   else {
-    const lg = lampGeo(F.source, lampR(d)*RS), g = new THREE.Group(), lm = benchLamp(F.source, lg); if (lg.rot) lm.rotation.x = Math.PI/2;
-    g.add(lm); g.add(post()); g.position.set(lg.X, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(lg.X, 0);
+    const g = benchLamp(F.source, lampR(d), CS, RS); g.position.set(BX0, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(BX0, 0);   // 램프 가운데 = 0 cm, 경통 안
     if (condOf(d)){ const cm = benchCond(d, RS); fDyn.add(cm); fAddPick(cm, {kind:'source'}); }
-    const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${+lampR(d).toFixed(1)} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(X_LAMP + .6, .2, BAR_R + 2.0); fDyn.add(lab);
-    if (!hide){ const glow = new THREE.PointLight(new THREE.Color(col), 1.2, 6); glow.position.set(X_LAMP, BEAM_Y + .3, 0); fDyn.add(glow); }
+    const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${+lampR(d).toFixed(1)} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(BX0 - .6, .2, BAR_R + 2.0); fDyn.add(lab);
+    if (!hide){ const glow = new THREE.PointLight(new THREE.Color(col), 1.2, 6); glow.position.set(BX0, BEAM_Y + .3, 0); fDyn.add(glow); }
   }
   for (const e of F.free){ const g = part(e.type, e.type === 'pol' ? {theta:e.theta, R:BAR_R - .05} : {f:e.f*fCS(), R:BAR_R - .05}); g.position.set(bToW(e.x), BEAM_Y, 0); fAddPick(g, {kind:'free', id:e.id}); if (fIsSel('free', e.id)) fRing(bToW(e.x), 0); }
   if (!hide && fReady() && p){
@@ -189,32 +190,23 @@ function buildRange(){
   fAnim.hit = hide ? 0 : hit.v; if (hit.v && !hide) bumpBest(hit.v);
 }
 /* s: [{X, r, t, pol, b}] 월드 좌표 · 반지름 · 세기 */
-/* 7.0 램프 모형: 지름 방향 반지름 = 램프 반지름(그림 비율 RS) · 앞쪽 표면이 광학 0 cm(경통 입구 BX0)
-   백열전구 · LED는 공(돔) 표면, 형광등은 관을 가로로 눕힌다 */
-function lampGeo(src, Rw){
-  Rw = Math.max(.1, Rw);
-  if (src === 'bulb'){ const s = Rw/.55; return {s, X:BX0 - Rw, surf:'ball', Rw}; }
-  if (src === 'fluo'){ const s = Rw/.8; return {s, X:BX0 - .18*s, surf:'flat', Rw, rot:true}; }
-  const s = Rw/.3; return {s, X:BX0 - Rw, surf:'ball', Rw};   // LED · UV · 디스플레이: 빛나는 돔(반지름 .3)
-}
-/* 7.0 자유 설계 보조선: 램프 표면 여러 점(위 · 가운데 · 아래)에서 여러 방향으로 나가는 광선
-   표면은 공이면 그 점의 바깥쪽(법선 쪽 반구)으로만 빛이 나간다. 방향은 고정(축과 나란히 · 조금 · 많이 비스듬히), 렌즈를 만날 때마다 꺾인다
-   (빛나는 공을 앞에서 보면 같은 반지름의 빛나는 원판과 같아서, 계산은 원판 램프로 해도 같다)
-   흡수 벽은 닿은 곳에 빨간 점 · 거울 벽은 튕긴다. 화살표가 빛이 가는 방향으로 흘러간다 */
 const fmtShare = f => { const p = f*100; return p >= 10 ? `${Math.round(p)}%` : p >= 1 ? `${p.toFixed(1)}%` : p >= .01 ? `${p.toFixed(2)}%` : '0.01% 미만'; };
-function benchLamp(src, lg){
-  if (src === 'bulb' || src === 'fluo') return lampModel(src, lg.s);
-  const g = new THREE.Group(), R = lg.Rw, S = SOURCES[src];
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 12, 0, Math.PI*2, 0, Math.PI/2), std(0xf2f5ff, {emissive:new THREE.Color(S.color).lerp(new THREE.Color(0xffffff), .5), emissiveIntensity:1.1, transparent:true, opacity:.95}));
-  dome.rotation.z = -Math.PI/2; g.add(dome);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.5*R, 1.5*R), std(0x2b3346, {metalness:.5})); board.position.x = -.08; g.add(board);
+/* 7.0 램프 모형 (경통 안): 실제 크기(cm)를 축 방향은 cs, 지름 방향은 RS로 늘려 그린다 (빛 다발 · 보조선과 같은 비율)
+   원점 = 램프 가운데(0 cm). 백열전구 = 공, 형광등 = 가로로 눕힌 관, LED · UV · 디스플레이 = 기판 위 돔 */
+function benchLamp(src, ls, cs, RS){
+  const g = new THREE.Group();
+  if (src === 'bulb'){ const m = lampModel('bulb', 1); m.scale.set(ls*cs/.55, ls*RS/.55, ls*RS/.55); g.add(m); return g; }
+  if (src === 'fluo'){ const m = lampModel('fluo', 1), tr = .225*ls; m.rotation.x = Math.PI/2; const w = new THREE.Group(); w.add(m); w.scale.set(tr*cs/.18, tr*RS/.18, ls*RS/.8); g.add(w); return g; }
+  const S = SOURCES[src], dome = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI*2, 0, Math.PI/2), std(0xf2f5ff, {emissive:new THREE.Color(S.color).lerp(new THREE.Color(0xffffff), .5), emissiveIntensity:1.1, transparent:true, opacity:.95}));
+  dome.rotation.z = -Math.PI/2; dome.scale.set(ls*RS, ls*cs, ls*RS); g.add(dome);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(.4*cs, 1.5*ls*RS, 1.5*ls*RS), std(0x2b3346, {metalness:.5})); board.position.x = -.2*cs; g.add(board);
   return g;
 }
 /* 7.0 집광 부품 모형: 반사갓 = 램프를 감싸는 포물면 거울 그릇, 집광 렌즈 = 램프 바로 앞 두꺼운 볼록 렌즈 (램프 앞면 0 cm ~ 입구 z₀) */
 function benchCond(d, RS){
-  const g = new THREE.Group(), cs = fCS(), o = lampOptics(d), r0 = Math.max(.08, o.ls*RS*.9), r1 = o.rc*RS, x0 = bToW(0), dz = o.z0*cs;
-  if (d.cond === 'refl'){
-    const pts = []; for (let i = 0; i <= 16; i++){ const t = i/16, r = r0 + (r1 - r0)*t; pts.push(new THREE.Vector2(r, -dz*.35 + dz*1.35*t*t)); }
+  const g = new THREE.Group(), cs = fCS(), o = lampOptics(d), r0 = Math.max(.08, o.ls*RS*.7), r1 = o.rc*RS, x0 = bToW(0), dz = o.z0*cs, zb = -lampBack(d)*cs;
+  if (d.cond === 'refl'){   // 반사갓: 램프 뒷면에서 시작해 입구(z₀)까지 벌어지는 포물면
+    const pts = []; for (let i = 0; i <= 16; i++){ const t = i/16, r = r0 + (r1 - r0)*Math.sqrt(t); pts.push(new THREE.Vector2(r, zb + (dz - zb)*t)); }
     const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), std(0xe8eef6, {metalness:.95, roughness:.1, transparent:true, opacity:.55, side:THREE.DoubleSide, depthWrite:false}));
     bowl.rotation.z = -Math.PI/2; bowl.position.set(x0, BEAM_Y, 0); g.add(bowl);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r1, .03, 8, 40), std(0xb9c3cf, {metalness:.8, roughness:.25})); rim.rotation.y = Math.PI/2; rim.position.set(x0 + dz, BEAM_Y, 0); g.add(rim);
@@ -228,11 +220,11 @@ function benchCond(d, RS){
   return g;
 }
 function fDrawRays(d, RS){
-  const cs = fCS(), a = apR(d), ls = lampR(d), lg = lampGeo(F.source, ls*RS), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
+  const cs = fCS(), a = apR(d), ls = lampR(d), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
   const W = (z, y) => V(bToW(z), BEAM_Y, -y*RS);
-  // 표면 점 (cm 좌표 z ≤ 0, y) + 바깥 법선 (그림 공간)
-  const pts = lg.surf === 'ball' ? [55, 0, -55].map(deg => { const f = rad(deg), Rw = lg.Rw, xw = BX0 - Rw + Rw*Math.cos(f); return {z:(xw - BX0)/cs, y:Math.min(ls, Rw*Math.sin(f)/RS), nx:Math.cos(f), ny:Math.sin(f)}; })
-    : [.8, 0, -.8].map(k => ({z:0, y:k*ls, nx:1, ny:0}));
+  // 표면 점 (실제 cm, 램프 가운데 = 0) + 바깥 법선: 백열 · LED류는 공(돔) 표면, 형광등은 관 앞면
+  const pts = F.source !== 'fluo' ? [55, 0, -55].map(deg => { const f = rad(deg); return {z:ls*Math.cos(f), y:ls*Math.sin(f), nx:Math.cos(f), ny:Math.sin(f)}; })
+    : [.8, 0, -.8].map(k => ({z:lampFront(d), y:k*ls, nx:1, ny:0}));
   // 방향은 렌즈와 상관없이 고정: 기울기 = k × (경통 반지름 / 경통 길이). 렌즈를 만나기 전까지 곧게 가고, 렌즈를 만나면 그때 꺾인다
   const U0 = a/d.barrel, lines = [], arrows = [], o = lampOptics(d);
   // 집광 부품이 있으면: 부품 안은 램프 → 입구 (반사갓은 그릇 벽에서 꺾임), 입구에서 위 · 가운데 · 아래 점이 기울기 +uₒ · 0 · −uₒ로 나간다
@@ -242,8 +234,8 @@ function fDrawRays(d, RS){
     starts.push({z:o.z0, y, u, inner});
   }
   else for (const p of pts) for (const k of [2.2, .8, 0, -.8, -2.2]){
-    const u = k*U0, dx = cs, dy = u*RS;      // 그림 공간 방향
-    if (p.nx*dx + p.ny*dy <= .05*Math.hypot(dx, dy)) continue;  // 공 표면 안쪽으로는 안 나간다
+    const u = k*U0;      // 실제 방향 (1, u)
+    if (p.nx + p.ny*u <= .05*Math.hypot(1, u)) continue;  // 공 표면 안쪽으로는 안 나간다
     starts.push({z:p.z, y:p.y, u});
   }
   for (const st of starts){
