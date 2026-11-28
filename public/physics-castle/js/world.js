@@ -170,6 +170,7 @@ function foeMesh(type, armor, scale = 1){
   return g;
 }
 function startWave(){
+  G.powerWarned = false;
   G.queue = waveList(G.wave); G.waveMul = waveHpMul(G.queue, G.wave); G.total = G.queue.length; G.kills = 0; G.waveGold = 0; G.spawnT = .5; G.enemies = []; G.waveT = 0;
   G.mode = 'wave'; G.sel = null; G.ride = null; G.showSettings = false; G.sortieUsed = false; G.sortieResult = null; G.building = null;
   if (G.settings.autoClose) G.winOpen = false;
@@ -177,11 +178,13 @@ function startWave(){
   heroBeam.material.color.set(beamColor(G.weapon));
   const fresh = Object.keys(FOE_FROM).filter(k => FOE_FROM[k] === G.wave);
   hint(fresh.length ? `밤 ${G.wave} · 새 몬스터! ${fresh.map(k => FOE_TIP[k]).join(' / ')}` : `밤 ${G.wave} · 적이 온다! 화면을 누르면 그 지점으로 쏴요`);
+  const ev = waveEvent(G.wave); if (ev){ if (typeof mapBannerHide === 'function') mapBannerHide(); const E = WAVE_EVENTS[ev], b = $('banner'); if (b){ b.innerHTML = `<b>이상한 밤 · ${E.name}</b><span>${E.tip}<br>한 마리는 약하지만 상금은 두 배쯤</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 4200); } }
   renderAll();
 }
 function spawnFoe(spec){
   const f = FOES[spec.type], hp = Math.round(f.hp*(spec.boss && !G.dgRun ? BOSS_MUL(G.wave) : (G.waveMul || hpMul(G.wave)))*(spec.elite ? ELITE_HP : 1)), mesh = foeMesh(spec.type, spec.armor, spec.elite ? 1.45 : 1), x = f.quantum ? 0 : -15 + Math.random()*30;
   mesh.position.set(x, 0, dToZ(100)); wScene.add(mesh);
+  if (!G.dgRun && waveSize(G.wave) > 60) mesh.traverse(o => { o.castShadow = false; });   // 이상한 밤 떼거리: 그림자는 빼서 가볍게
   if (f.boss){ const l = label(f.name, {size:22, color:'#1a0d04', bg:'rgba(255,140,80,.95)', h:.03, bold:true}); l.position.set(0, 1.9*f.scale + 1.1, 0); mesh.add(l); showBossBanner(f); }
   if (spec.elite){ const l = label('정예', {size:18, color:'#1a0d04', bg:'rgba(255,209,102,.95)', h:.022, bold:true}); l.position.set(0, 3.1, 0); mesh.add(l); hint(`정예 ${josa(f.short, '이', '가')} 나타났어요 · 체력 ×${ELITE_HP} · 몸 ×1.45`); }
   G.enemies.push({type:spec.type, armor:spec.armor, mesh, x, d:100, hp, max:hp, hitT:0, elite:!!spec.elite, boss:!!f.boss, sum:0});
@@ -337,7 +340,7 @@ const SENS = {s:45, m:75, l:115};
 function updateWave(dt){
   const S = G.sortie;
   G.waveT = (G.waveT || 0) + dt;
-  if (G.queue.length){ G.spawnT -= dt; if (G.spawnT <= 0){ G.spawnT = Math.max(.5, 1.1 - .04*sq(G.wave)); spawnFoe(G.queue.shift()); } }
+  if (G.queue.length){ G.spawnT -= dt; if (G.spawnT <= 0){ G.spawnT = spawnGap(G.wave); spawnFoe(G.queue.shift()); } }
   if (S) sortieMove(dt);
   const sm = spdMul(G.wave);
   for (const e of G.enemies){
@@ -372,7 +375,7 @@ function updateWave(dt){
   if (!S) for (const so of SOCKETS){
     const T = so.tower; if (!T) continue;
     const o = towerOrigin(so).clone(), head = T.mesh.userData.head, draw = drawOf(T.design);
-    const noPower = () => { T.beam.visible = false; T.zeroT = (T.zeroT || 0) - dt; if (T.zeroT <= 0){ T.zeroT = 1.6; floatText('전기 부족', V(o.x, o.y + 1.2, o.z), true); } };
+    const noPower = () => { T.beam.visible = false; if (!G.powerWarned){ G.powerWarned = true; floatText('전기 부족', V(o.x, o.y + 1.2, o.z), true); hint('전기가 모자라요 · 낮에 발전단지에서 패널 · 배터리를 늘려요'); } };   // 7.0 밤마다 한 번만 (사용자: "전기 부족 1번만")
     if (G.ride && G.ride.sock === so.i && !T.design.special){
       const [mx, mz] = moveInput(), rate = SENS[G.settings.sens] || 75;
       G.ride.yaw = clamp(G.ride.yaw - mx*rad(rate)*dt, -rad(62), rad(62));
@@ -434,8 +437,8 @@ function updateWave(dt){
   const rm = rewardMul(G.wave);
   for (const e of G.enemies.slice()){
     if (e.hp <= 0){
-      const f = FOES[e.type], rw = Math.round(f.reward*rm*(e.elite ? ELITE_HP : 1)); G.kills++;
-      if (DROP_METAL[e.type] && Math.random() < .35){ const mt = DROP_METAL[e.type]; G.metals[mt] = (G.metals[mt] || 0) + 1; floatText(`+${METALS[mt].name} 조각`, V(e.mesh.position.x, 3.0, e.mesh.position.z)); }
+      const f = FOES[e.type], ep = G.dgRun ? 1 : eventPay(G.wave), rw = Math.max(1, Math.round(f.reward*rm*(e.elite ? ELITE_HP : 1)*ep)); G.kills++;
+      if (DROP_METAL[e.type] && Math.random() < .35*Math.min(1, ep)){ const mt = DROP_METAL[e.type]; G.metals[mt] = (G.metals[mt] || 0) + 1; floatText(`+${METALS[mt].name} 조각`, V(e.mesh.position.x, 3.0, e.mesh.position.z)); }
       if (S){ const v = Math.round(rw*1.5), cr = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshStandardMaterial({color:0xffd166, emissive:0xffb020, emissiveIntensity:.8})); cr.position.set(e.mesh.position.x, .5, e.mesh.position.z); wScene.add(cr); S.drops.push({m:cr, v}); }
       else { G.gold += rw; G.waveGold += rw; floatText(`+${rw}G`, V(e.mesh.position.x, 2.2, e.mesh.position.z)); }
       if (f.boss) bossDefeated(e, f);

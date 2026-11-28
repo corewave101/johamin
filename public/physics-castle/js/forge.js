@@ -16,7 +16,7 @@ const fView = () => G.dept === 'test' ? 'range' : 'bench';
 function newDraft(kind, src){
   const d = src ? copy(src) : (kind === 'weapon' ? copy(PRESETS.find(p => p.id === 'lantern')) : {kind:'tower', source:'led', barrel:80, els:[]});
   const L = d.barrel || 20; let id = 1;
-  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L, inch:d.inch || 2, ls:d.ls ?? LS_REF, wall:d.wall || 'black', cond:d.cond || null, cr:d.cr ?? null,
+  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L, inch:d.inch || 4, ls:d.ls ?? LS_REF, wall:d.wall || 'black', cond:d.cond || null, cr:d.cr ?? null,
     free:d.els.map(e => Object.assign({id:id++}, e, {x:clamp(Math.round(e.x), 1, L - 1)})),
     dummy:{x:kind === 'weapon' ? 10 : 20, foe:'cs', armor:null, W:null}, sel:null, nextId:id, learn:false};
 }
@@ -376,7 +376,7 @@ const fSelFree = () => F.sel && F.sel.kind === 'free' ? F.free.find(e => e.id ==
 const fFreeName = e => e.type === 'convex' ? '볼록 렌즈' : e.type === 'concave' ? '오목 렌즈' : '편광판';
 function setBarrel(L){ if (F.kind === 'weapon' && L > 40) return; F.barrel = L; for (const e of F.free) e.x = clamp(e.x, 1, L - 1); }
 /* 7.0 구경(인치) · 경통 벽 · 램프 반지름 */
-const WEAPON_INCH = 4;
+const WEAPON_INCH = 8;
 function setInch(n){ const q = FORGE_INCH.find(x => x.in === n); if (!q || !inchOk(q) || (F.kind === 'weapon' && n > WEAPON_INCH)) return; const was = apR(fDesign()); F.inch = n; if (F.ls >= was - 1e-6) F.ls = apR(fDesign()); F.ls = Math.min(F.ls, apR(fDesign())); }
 function setWall(w){ if (WALLS[w]) F.wall = w; }
 

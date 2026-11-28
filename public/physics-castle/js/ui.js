@@ -293,6 +293,11 @@ function applySave(o){
   if (!['off', 'start', 'half'].includes(G.autoSortie)) G.autoSortie = 'off';   // (7.0 전 「+자동」 버그로 '1'이 들어간 저장)
   G.sites = Object.assign({siege:false, mount:false, lakeDay:0, mountDay:0, scoutDay:0}, G.sites || {});
   G.bosses = G.bosses || {}; G.bossDown = !!G.bossDown; G.which = !!G.which; G.dg = Object.assign({day:0, ch:{}, relics:[]}, G.dg || {});
+  if (o.inchV !== INCH_V){   // 7.0: 구경을 두 배로 (2″ → 4″ …). 기준도 4″로 옮겨서 옛 설계는 두 배 구경으로 같은 세기
+    const dbl = d => { if (d && !d.special) d.inch = 2*(d.inch || 2); };
+    G.designs.forEach(dbl); dbl(G.weapon); for (const it of G.inventory || []) dbl(it.design); for (const j of G.craft || []) dbl(j.design);
+    for (const t of o.towers || []) if (t) dbl(t.design);
+    G.inchV = INCH_V; }
   nextUid = Math.max(nextUid, o.nextUid || 1);
   for (const s of G.soldiers){ s.down = false; if (s.role === 'tower') s.role = 'idle'; s.sock = null; }
   (o.towers || []).forEach((t, i) => { const so = SOCKETS[i]; if (!t || !so || !built(so.floor)) return; placeTower(so, {uid:t.uid, design:t.design}, t.auto); so.tower.autoOn = t.autoOn !== false; so.tower.rng = t.rng || null;

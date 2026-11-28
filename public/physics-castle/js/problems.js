@@ -274,7 +274,7 @@ function genProblem(type, hard){
 function loadProblem(ti){
   ti = ti ?? G.ptype; ti = clamp(ti, 0, PTYPES.length - 1);
   const P = genProblem(PTYPES[ti].type, G.settings.hard), s = copy(P.setup);
-  F = {kind:'tower', sourceId:null, source:s.source || 'laser', pix:s.pix || 'w', medium:s.medium, pump:s.pump, R:s.R, loss:s.loss, mirror:true, barrel:s.barrel || 40, inch:2, ls:s.ls ?? LS_REF, wall:'black', free:s.free,
+  F = {kind:'tower', sourceId:null, source:s.source || 'laser', pix:s.pix || 'w', medium:s.medium, pump:s.pump, R:s.R, loss:s.loss, mirror:true, barrel:s.barrel || 40, inch:4, ls:s.ls ?? LS_REF, wall:'black', free:s.free,
     dummy:{x:s.dummy.x, foe:s.dummy.foe, armor:s.dummy.armor ?? null, W:s.dummy.W ?? null}, sel:null, nextId:10,
     learn:true, prob:P, fired:false, fails:0, result:null, solved:false, ans:''};
   G.ptype = ti;

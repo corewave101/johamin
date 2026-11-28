@@ -367,7 +367,7 @@ function barHtml(){
   const inSeg = `<div class="seg">${FORGE_INCH.map(q => { const lock = !inchOk(q), big = wpn && q.in > WEAPON_INCH; const r = RESEARCH.find(x => x.id === q.research);
     return `<button type="button" data-finch="${q.in}" aria-pressed="${F.inch === q.in}" ${lock || big ? `disabled data-why="${big ? `주인공 무기는 ${WEAPON_INCH}″까지예요` : `먼저: 연구 「${r ? r.name : q.research}」`}"` : ''}>${lock ? '🔒 ' : ''}${q.in}″${q.price ? ` · ${q.price}G` : ''}</button>`; }).join('')}</div>`;
   const wallSeg = `<div class="seg">${Object.entries(WALLS).map(([k, w]) => `<button type="button" data-fwall="${k}" aria-pressed="${F.wall === k}">${w.name}${w.price ? ` · ${w.price}G` : ''}</button>`).join('')}</div>`;
-  return `<h2>길이 · 길수록 비싸요</h2>${lenSeg}<h2>구경(안지름) · 10″ 넘는 건 대형 무기 공방</h2>${inSeg}<h2>벽</h2>${wallSeg}
+  return `<h2>길이 · 길수록 비싸요</h2>${lenSeg}<h2>구경(안지름) · 20″ 넘는 건 대형 무기 공방</h2>${inSeg}<h2>벽</h2>${wallSeg}
     <p class="muted">${fIsLaser() ? '레이저는 빔이 가늘어서 구경 · 벽 영향이 거의 없어요.' : F.wall === 'mirror' ? '거울: 벽에 닿은 빛이 튕겨 살지만 비스듬히 번져요(가까운 적 · 큰 적에만 쓸모).' : '흡수: 렌즈 테두리 밖 빛은 벽에서 사라져요. 멀리 맞히려면 구경을 키워요.'}</p>`;
 }
 /* 7.0 집광 부품 (램프에 붙임): 없음 · 반사갓 · 집광 렌즈 + 입구 반지름 */

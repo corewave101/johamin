@@ -110,7 +110,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   // 웨이브 곡선: 첫 밤 4, 계속 오른다, 5의 배수 근처가 더 가파르다, 마리 수 상한
   const csrc = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8');
   const blk = csrc.slice(csrc.indexOf('const WAVE_CAP'), csrc.indexOf('function waveList'));
-  const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveSize, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
+  const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveSize, baseSize, waveEvent, WAVE_EVENTS, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
   check(Math.abs(env.waveB(1) - 4) < 1e-9, '웨이브 1의 총 체력은 4 (예전과 같게)');
   let mono = true; for (let n = 2; n <= 80; n++) if (env.waveB(n) <= env.waveB(n - 1)) mono = false;
   check(mono, '총 체력은 밤마다 늘어야 해요');
@@ -119,12 +119,12 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   for (const n of [2, 5, 10, 20, 30, 60]){ const s = Math.sqrt(n - 1); check(Math.abs(env.waveB(n) - (4 + 2.2*s)*(1 + .5*s)) < 1e-9, `밤 ${n}: 6.3.1 곡선과 달라요`); }
   for (let n = 4; n <= 80; n++) check(env.waveB(n) - env.waveB(n - 1) <= env.waveB(n - 1) - env.waveB(n - 2) + 1e-9, `밤 ${n}: 느는 양이 앞 밤보다 커지면 안 돼요(되돌린 곡선)`);
   // 실제 밤: 뽑힌 몬스터 몫을 다 더하면 총 체력 B(n) (거인 4.5마리 몫 · 박쥐 0.5 · 정예 ×4)
-  { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme}; ');
+  { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme, waveEvent, WAVE_EVENTS}; ');
     try { run(ctx); } catch(e){ /* 브라우저 전용 코드가 섞여 있으면 건너뜀 */ }
-    if (ctx.f){ for (let n = 1; n <= 40; n++){ const L = ctx.f.waveList(n), m = ctx.f.waveHpMul(L, n), tot = L.reduce((s, q) => s + (q.boss ? 0 : ctx.f.unitOf(q)*m), 0); check(Math.abs(tot - ctx.f.waveB(n)) < 1e-6, `밤 ${n}: 몬스터 몫 × 배율 ≠ 총 체력(보스 빼고)`); check(L.length >= 3, `밤 ${n}: 너무 적어요`); } }
+    if (ctx.f){ for (let n = 1; n <= 40; n++){ const L = ctx.f.waveList(n), m = ctx.f.waveHpMul(L, n), tot = L.reduce((s, q) => s + (q.boss ? 0 : ctx.f.unitOf(q)*m), 0), ev = ctx.f.waveEvent(n); check(Math.abs(tot - ctx.f.waveB(n)*(ev ? ctx.f.WAVE_EVENTS[ev].hp : 1)) < 1e-6, `밤 ${n}: 몬스터 몫 × 배율 ≠ 총 체력(보스 빼고)`); check(L.length >= 3, `밤 ${n}: 너무 적어요`); } }
   }
   // 7.0 경통 구경 · 램프 크기 · 벽: 휘도 보존(멀리서 몸에 맞는 빛은 램프 크기와 상관없고 구경 넓이에 비례) · 전기 ∝ 램프 넓이 · 큰 구경 포 = 빛 k²배
-  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, srcPower, drawOf, lampOptics, siegeBig, lampR, apR, lensFor, LS_REF, fracAt};')(ctx); const f = ctx.f;
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, srcPower, drawOf, lampOptics, siegeBig, lampR, apR, lensFor, LS_REF, fracAt, lampWaist};')(ctx); const f = ctx.f;
     const mk = (inch, ls, wall = 'black') => ({kind:'tower', source:'led', barrel:80, inch, ls, wall, els:[{type:'convex', x:78, f:f.lensFor(78, 20)}]});
     const onBody = (d, m, rb = 30) => { const t = f.traceD(d, m); return t.core*Math.min(1, (rb/t.w)**2) + (t.halo ? t.halo*Math.min(1, (rb/t.hw)**2) : 0); };
     const a = onBody(mk(6, 3), 80), b = onBody(mk(6, 7.6), 80);
@@ -141,9 +141,9 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(onBody(mr, 40) < onBody(bk, 40)*1.15, '튕긴 빛은 넓게 번져서 멀리서는 거의 도움이 안 돼요');
     const vig = {kind:'tower', source:'bulb', barrel:160, inch:2, ls:2.5, els:[{type:'convex', x:10, f:40}, {type:'convex', x:150, f:200}]}, tv = f.traceD(vig, 30);
     check(tv.vig > 0 && tv.vig < 1, `흡수 벽: 퍼진 빛이 뒤쪽 렌즈에서 잘려야 해요 (×${tv.vig.toFixed(2)})`);
-    const fl = f.PRESETS.find(d => d.id === 'fluoT'), big = f.siegeBig(fl, 16, 'max');
-    check(Math.abs(f.srcPower(big)/f.srcPower(fl) - 64) < .64, `큰 구경 포(16″, 램프 최대) = 빛 k²배 (${(f.srcPower(big)/f.srcPower(fl)).toFixed(2)})`);
-    const same = f.siegeBig(fl, 16, 'base'); check(Math.abs(f.srcPower(same)/f.srcPower(fl) - 1) < .01 && f.traceD(same, 7.64).w < f.traceD(fl, 7.64).w/4, '램프 그대로 키운 포: 빛은 같고 상(초점 자리)은 작아져요');
+    const fl = f.PRESETS.find(d => d.id === 'fluoT'), big = f.siegeBig(fl, 32, 'max');   // 7.0 구경 두 배: 기본 4″ → 32″ = 8배
+    check(Math.abs(f.srcPower(big)/f.srcPower(fl) - 64) < .64, `큰 구경 포(32″, 램프 최대) = 빛 k²배 (${(f.srcPower(big)/f.srcPower(fl)).toFixed(2)})`);
+    const same = f.siegeBig(fl, 32, 'base'), zw = f.lampWaist(same).z/100; check(Math.abs(f.srcPower(same)/f.srcPower(fl) - 1) < .01 && f.traceD(same, zw).w < f.traceD(fl, zw).w/4, '램프 그대로 키운 포: 빛은 같고 상(초점 자리)은 작아져요');
   }
   // 7.0 램프 빛 다발 = 지나가는 광선 다각형 (경통 벽보다 큰 출구 빔은 없다)
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampWaist, traceD, apR, lampR};')(ctx); const f = ctx.f;
@@ -172,7 +172,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   }
   // 7.0 집광 부품(반사갓 · 집광 렌즈): 에텐듀 보존 · 다발은 부품 출구 상자에서 시작 · 직접 쏜 광선과 같음 · 배터리 10배
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampOptics, condR, condZ, apR, lampR, traceD, batteryCap, CONDS, hitD, FOES};')(ctx); const f = ctx.f;
-    check(f.batteryCap() === 1000, `배터리 기본 용량은 1000 ⚡ (지금 ${f.batteryCap()})`);
+    check(f.batteryCap() === 5000, `배터리 기본 용량은 5000 ⚡ (지금 ${f.batteryCap()})`);   // 7.0 사용자: 전기 한도 더 늘리기
     for (const cond of ['refl', 'asph']) for (const [inch, ls, cr] of [[2, .5, 2.54], [10, 2.5, 8], [4, 1, null]]){
       const d = {kind:'tower', source:'bulb', barrel:80, inch, ls, wall:'black', cond, cr, els:[{type:'convex', x:60, f:50}, {type:'concave', x:70, f:40}]};
       const o = f.lampOptics(d), b = f.lampBundle(d), C = f.CONDS[cond];
@@ -297,7 +297,12 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     for (let d = 0; d < 40; d++) f.townTick(); check(t.pop >= 1 && t.food >= 0 && t.happy >= 0 && t.happy <= 100, '40일 돌려도 값이 망가지지 않아요');
   }
   check(env.waveB(30)/env.waveB(10) > 2 && env.waveB(30) < 80, '30밤은 10밤보다 세지만 6.4처럼 폭주하지 않아요');
-  for (let n = 1; n <= 80; n++){ const c = env.waveSize(n); check(c >= 3 && c <= env.WAVE_CAP, `밤 ${n}의 마리 수 ${c}가 3~${env.WAVE_CAP} 밖이에요`); check(Math.abs((c + env.ELITE_HP*env.eliteCount(n))*env.hpMul(n) - env.waveB(n)) < 1e-6, `밤 ${n}: 마리 수 × 체력 ≠ 총 체력`); }
+  for (let n = 1; n <= 80; n++){ const c = env.baseSize(n);   // 보통 밤 기준 (이상한 밤은 아래서 따로)
+ check(c >= 3 && c <= env.WAVE_CAP, `밤 ${n}의 마리 수 ${c}가 3~${env.WAVE_CAP} 밖이에요`); check(Math.abs((c + env.ELITE_HP*env.eliteCount(n))*env.hpMul(n) - env.waveB(n)) < 1e-6, `밤 ${n}: 마리 수 × 체력 ≠ 총 체력`); }
+// 7.0 이상한 밤: 8밤부터 · 보스(10의 배수) · 정예(5의 배수) 밤이 아닐 때만 · 그 종류가 나온 뒤 · 마리 수는 정해진 만큼
+{ let cnt = 0; for (let n = 1; n <= 200; n++){ const e = env.waveEvent(n); if (!e) continue; cnt++; const E = env.WAVE_EVENTS[e];
+    check(n >= 8 && n % 5 !== 0 && n >= E.from && env.waveSize(n) === E.count, `밤 ${n}: 이상한 밤(${e}) 조건이 틀려요`); }
+  check(cnt >= 20 && cnt <= 60, `200밤 중 이상한 밤이 ${cnt}번 (20~60번이어야 재밌어요)`); }
   // 탑 광전관: solveCircuit이 u = R·I(u)를 풀었는지
   const sc = csrc.match(/function solveCircuit\(lines, R\)\{[\s\S]*?\n\}/), pf = csrc.match(/const panelFrac = ([^\n]*);/);
   check(sc && pf, 'core.js에 solveCircuit과 panelFrac이 있어야 해요');
