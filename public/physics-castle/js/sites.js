@@ -20,9 +20,9 @@ const sgWork = (base, q) => q.sp ? SPECIALS[q.sp].work : q.inch ? siegeBigWork(b
 /* 특수 무기 설명 · 물리 계산 (공방 카드 오른쪽) */
 function specialHtml(k){
   const X = SPECIALS[k], d = specialDesign(k), f = FOES[UI.sg.foe], row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
-  if (k === 'log') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 형광등 ${X.tubes}개를 통나무처럼 묶어 렌즈 없이 사방으로 빛을 내요.</p>
-    <p class="muted">몸에 닿는 빛 = 전체 빛 × (몸 넓이 πr²) ÷ (구 겉넓이 4πD²) → 거리가 2배면 ¼ (역제곱 법칙). 대신 ${X.range} m 안의 적이 <b>전부 한꺼번에</b> 맞아요.</p>
-    <div class="rows">${[3, 6, 10, 15].map(m => row(`${f.short} · ${m} m`, `${hitIso(d, f, m).v.toFixed(1)}/초 · 몸에 ${(100*Math.min(1, (f.rb/(m*100))**2/4)).toFixed(3)}%`)).join('')}${row('전기', `${drawOf(d).toFixed(1)} ⚡/초`)}</div>`;
+  if (k === 'log') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 형광등 ${X.tubes}개를 통나무처럼 묶어 켜고, 성벽에서 들판으로 <b>굴려 보내요</b>. 굴러가는 동안 렌즈 없이 사방으로 빛을 내요.</p>
+    <p class="muted">몸에 닿는 빛 = 전체 빛 × (몸 넓이 πr²) ÷ (구 겉넓이 4πD²), D = 통나무까지 거리 → 거리가 2배면 ¼ (역제곱 법칙). 지나가는 길 둘레 ${X.range} m 안의 적이 <b>전부 한꺼번에</b> 맞아요. 초속 ${X.speed} m로 ${X.roll} m 굴러가고(v = ωr), ${X.reload}초 뒤 새 통나무가 올라와요.</p>
+    <div class="rows">${[3, 6, 10, 15].map(m => row(`${f.short} · ${m} m`, `${hitIso(d, f, m).v.toFixed(1)}/초 · 몸에 ${(100*Math.min(1, (f.rb/(m*100))**2/4)).toFixed(3)}%`)).join('')}${row('전기', `한 번 굴리기 ${Math.round(drawOf(d)*X.roll/X.speed)} ⚡ (${drawOf(d).toFixed(0)} ⚡/초 × ${(X.roll/X.speed).toFixed(1)}초)`)}</div>`;
   if (k === 'house') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 램프 하나를 1.84 m(72″) 프레넬 렌즈 ${X.panels}면이 둘러싸고 ${X.period}초에 한 바퀴 돌아요.</p>
     <p class="muted">램프는 사방으로 빛을 내니 면마다 자기 쪽 빛을 모아 빔 ${X.panels}개가 돼요. 빔 하나의 세기는 렌즈 넓이로 정해져요(휘도 보존). 빔이 지나가는 순간만 맞아서 평균 = 최대 × 면 ${X.panels}개 × (빔 폭 ÷ 한 바퀴). 대신 앞쪽 적을 <b>돌아가며 다</b> 맞혀요.</p>
     <div class="rows">${[10, 20, 40].map(m => { const h = hitD(d, f, m, null), du = houseDuty(d, m, f.rb); return row(`${f.short} · ${m} m`, `최대 ${h.v.toFixed(1)} × ${(du*100).toFixed(1)}% = ${(h.v*du).toFixed(1)}/초`); }).join('')}${row('전기', `램프 하나 · ${drawOf(d).toFixed(1)} ⚡/초`)}</div>`;

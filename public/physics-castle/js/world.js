@@ -237,20 +237,23 @@ function towerOrigin(so){ return tA.set(so.x, so.y + 1.05, so.floor === 4 ? -.95
 function bossStep(e, dt){
   const f = FOES[e.type];
   if (f.spin){ e.armor = ((e.armor || 0) + f.spin*dt) % 180; const sh = e.mesh.children[0] && e.mesh.children[0].userData.shield; if (sh) sh.rotation.z = rad(e.armor); }
+  if (f.regen && e.hp > 0) e.hp = Math.min(e.max, e.hp + e.max*f.regen*dt);   // 젤리 여왕: 떨어진 젤리가 다시 붙어요
+  if (f.dash){ const [every, len, mul] = f.dash; e.dashT = (e.dashT ?? every) - dt; if (e.dashT < 0){ if (e.dashT > -len) e.d -= f.speed*(mul - 1)*spdMul(G.wave)*dt; else e.dashT = every; } }   // 고블린 대장: 몇 초마다 돌진
   const th = [.75, .5, .25][e.sum]; if (th != null && e.hp < e.max*th){ e.sum++;
     const [t, n] = f.summon; for (let i = 0; i < n; i++){ spawnFoe({type:t, armor:t === 'kn' ? rnd([0, 90]) : null}); const k = G.enemies[G.enemies.length - 1]; k.mesh.position.set(e.mesh.position.x + (i - (n - 1)/2)*1.6, 0, e.mesh.position.z + .8); k.x = k.mesh.position.x; k.d = Math.max(1, zToD(k.mesh.position.z)); }
     G.total += n; floatText(`졸개 ${n}마리!`, V(e.mesh.position.x, 3.4, e.mesh.position.z), true); }
 }
 function showBossBanner(f){
   const b = $('banner'); if (!b) return;
-  const tip = {Bs:'체력이 줄 때마다 슬라임을 불러요', Bk:'편광 방패가 계속 돌아요 · 편광된 빛은 cos²으로 출렁이고, 편광 안 된 빛은 늘 절반', Bg:'일함수 3.2 eV · 자외선만 통해요', Bd:'램프 빛 안에서만 보여요', Bq:'간섭무늬 밝은 줄에서만 · 경로 측정기를 켜면 두 줄로'}[Object.keys(FOES).find(k => FOES[k] === f)] || '';
-  b.innerHTML = G.dgRun ? `<b>챕터 우두머리 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 유물을 얻어요</span>` : `<b>보스 등장 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 적의 소굴에 새 챕터가 열려요</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200);
+  const tip = {Bs:'체력이 줄 때마다 슬라임을 불러요', Bk:'편광 방패가 계속 돌아요 · 편광된 빛은 cos²으로 출렁이고, 편광 안 된 빛은 늘 절반', Bg:'일함수 3.2 eV · 자외선만 통해요', Bd:'램프 빛 안에서만 보여요', Bq:'간섭무늬 밝은 줄에서만 · 경로 측정기를 켜면 두 줄로', Bn:'6초마다 세 배 빠르게 돌진해요 · 멀리서부터 쳐야 해요', Bb:'몸이 작고(28 cm) 빨라요 · 빛을 작게 모아야 다 맞아요', Bp:'쓰러지면 분열 슬라임 둘로 갈라져요', Be:'1.96 eV 근처 광자만 흡수 · 헬륨-네온 레이저나 빨간빛', Bt:'저항이 커서(60) 전압이 금방 막혀요 · 진동수 높은 빛으로', Ba:'1초에 체력 2.5%씩 다시 붙어요 · 한꺼번에 세게'}[Object.keys(FOES).find(k => FOES[k] === f)] || '';
+  b.innerHTML = G.dgRun ? `<b>챕터 우두머리 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 유물을 얻어요</span>` : `<b>보스 등장 · ${f.name}</b><span>${tip}<br>${f.ch ? '쓰러뜨리면 적의 소굴에 새 챕터가 열려요' : `처음 쓰러뜨리면 상금 ${f.prize}G`}</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200);
 }
 function bossDefeated(e, f){
   if (G.dgRun) return;   // 던전 우두머리는 dungeon.js가 처리
   const id = e.type, first = !G.bosses[id]; G.bosses[id] = true; G.bossDown = true;
   floatText(`${f.name} 격파!`, V(e.mesh.position.x, 4, e.mesh.position.z));
-  if (first){ const b = $('banner'); if (b){ b.innerHTML = `<b>${f.name} 격파!</b><span>적의 소굴 ${f.ch}장 · ${DG_CH[f.ch].name}이 열렸어요<br>낮에 지도 북쪽으로 올라가요</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200); } }
+  if (first && f.prize) G.gold += f.prize;
+  if (first){ const b = $('banner'); if (b){ b.innerHTML = f.ch ? `<b>${f.name} 격파!</b><span>적의 소굴 ${f.ch}장 · ${DG_CH[f.ch].name}이 열렸어요<br>낮에 지도 북쪽으로 올라가요</span>` : `<b>${f.name} 격파!</b><span>처음 잡은 상금 ${f.prize}G</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200); } }
 }
 /* 그림자 도깨비: 램프 빛이 닿는 곳에서만 보인다 (자동 조준 · 쫄병이 못 본다) */
 const seen = e => (!FOES[e.type].dark || e.lit || e.d < SHADOW_NEAR) && (!FOES[e.type].quantum || e.qShow > 0);

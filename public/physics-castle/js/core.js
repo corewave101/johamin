@@ -82,6 +82,13 @@ const FOES = {
   Bg:{name:'골렘왕',        short:'골렘왕',   W:3.2, R:12, color:'#d8d0bc', hp:960,  speed:1.8, reward:300, wall:14, drop:30, rb:90,  unit:16, boss:true, mini:true, base:'ca', summon:['ca', 2], scale:1.9, ch:3},
   Bd:{name:'그림자 군주',   short:'군주',     W:2.3, R:8,  color:'#3a3355', hp:1080, speed:2.6, reward:380, wall:16, drop:30, rb:70,  unit:18, boss:true, mini:true, base:'sh', summon:['sh', 3], scale:1.9, ch:4, dark:true},
   Bq:{name:'유령왕',        short:'유령왕',   W:2.0, R:6,  color:'#a8ecff', hp:1200, speed:2.4, reward:460, wall:18, drop:30, rb:60,  unit:20, boss:true, mini:true, base:'qg', summon:['qg', 2], scale:1.9, ch:5, quantum:true, fly:true},
+  /* 7.0 보스를 몬스터 종류만큼 (사용자: "보스 기존에 있던 몬스터 종만큼 늘리고"). 앞 다섯은 소굴 챕터를 열고, 뒤 여섯은 처음 잡으면 상금(prize) */
+  Bn:{name:'고블린 대장',   short:'대장',     W:2.3, R:7,  color:'#e8b03a', hp:1320, speed:2.6, reward:520, wall:20, drop:30, rb:80,  unit:22, boss:true, mini:true, base:'na', summon:['na', 3], scale:1.9, dash:[6, 1.2, 3], prize:1500},
+  Bb:{name:'박쥐 군주',     short:'박쥐 군주', W:2.3, R:5,  color:'#8f6cff', hp:1440, speed:3.6, reward:580, wall:18, drop:30, rb:28,  unit:24, boss:true, mini:true, base:'bt', summon:['bt', 4], scale:1.6, fly:true, prize:1800},
+  Bp:{name:'분열 대왕',     short:'분열 대왕', W:2.1, R:4,  color:'#3fd0a0', hp:1560, speed:2.0, reward:640, wall:20, drop:30, rb:100, unit:26, boss:true, mini:true, base:'sp', summon:['sp', 2], scale:2.2, split:'sp', prize:2100},
+  Be:{name:'네온 대정령',   short:'대정령',   W:1.6, R:7,  color:'#ff5a2a', hp:1680, speed:2.4, reward:700, wall:20, drop:30, rb:70,  unit:28, boss:true, mini:true, base:'ne', summon:['ne', 3], scale:1.9, fly:true, line:1.96, band:.045, prize:2400},
+  Bt:{name:'거인왕',        short:'거인왕',   W:2.5, R:60, color:'#c8744a', hp:1800, speed:1.6, reward:780, wall:30, drop:30, rb:150, unit:30, boss:true, mini:true, base:'gt', summon:['gt', 1], scale:1.6, prize:2700},
+  Ba:{name:'젤리 여왕',     short:'여왕',     W:1.1, R:3,  color:'#ff7ac8', hp:1920, speed:2.2, reward:860, wall:20, drop:30, rb:120, unit:32, boss:true, mini:true, base:'ag', summon:['ag', 5], scale:2.3, regen:.025, prize:3000},
   gt:{name:'바륨 거인',     short:'거인', W:2.5, R:40, color:'#d98c5f', hp:320, speed:2.2, reward:48, wall:5, drop:20, rb:90, unit:4.5},   /* unit: 웨이브 체력 예산에서 몇 마리 몫인지 */
 };
 const pumpOk = q => !q.research || G.research[q.research];
@@ -327,14 +334,15 @@ function hitD(d, foe, dist, armor, polTheta, scaleOverride){
   return {v:DMG_K*P*scale, why:'', w:tr.w, I:c.I, Itot:c.Itot, V0:c.V0, u:c.u, sat:c.sat, P, Ph, frac, t, scale, rb, abs};
 }
 /* ═════════ 7.0 대형 무기 공방 · 특수 무기 (사용자: "빛의 레일건(50000G), 형광등 통나무(5000G) 등등 창의적인 무기") ═════════
-   형광등 통나무: 형광등 40개를 통나무처럼 묶어 사방으로 빛을 낸다(렌즈 없음). 적 몸에 닿는 빛 = 전체 × πrb² ÷ 4πD² (역제곱 법칙) → 가까운 적 전부를 한꺼번에
+   형광등 통나무: 형광등 40개를 통나무처럼 묶어 켜고 성벽에서 굴려 보낸다(사용자: "통나무가 구르면서 앞에 있는 놈들 전부 빛을 쫙"). 굴러가는 동안 사방으로 빛을 낸다(렌즈 없음).
+               적 몸에 닿는 빛 = 전체 × πrb² ÷ 4πD² (역제곱 법칙, D = 통나무까지 거리) → 지나가는 길 둘레 적 전부를 한꺼번에. 구르는 속도 v = ωr
    회전 등대: 진짜 등대처럼 램프 하나를 1등급 프레넬 렌즈 4면(한 면 1.84 m = 72″, 초점 거리 92 cm)이 둘러싸고 통째로 돈다.
               램프는 사방으로 빛을 내니 면마다 자기 몫을 모아 빔 4개가 된다(휘도 보존: 빔 하나의 세기 = 램프 휘도 × 렌즈 넓이).
               빔이 지나갈 때만 맞는다 → 평균 = 최대 × 면 수 × (빔 폭 ÷ 한 바퀴 360°)
    빛의 레일건: 태양광 배터리(광전지로 모은 전기)를 콘덴서에 모았다가 레일에 흘린다. 레일 전류 I가 자기장 B 안에서 받는 힘 F = BIL로
                탄을 쏜다(운동 에너지 = 효율 × 전기 에너지). 빛이 아니라 탄이라 일함수와 상관없이 줄 선 적을 다 꿰뚫는다 */
 const SPECIALS = {
-  log:{name:'형광등 통나무', price:5000, work:2, tubes:40, rings:[1, 6, 13, 20], range:25, icon:'🪵', sub:'형광등 40개를 묶어 사방으로 · 역제곱 법칙으로 25 m 안 적 전부'},
+  log:{name:'형광등 통나무', price:5000, work:2, tubes:40, rings:[1, 6, 13, 20], range:25, speed:8, roll:60, reload:6, icon:'🪵', sub:'형광등 40개 통나무를 굴려 보내요 · 굴러가며 둘레 적 전부를 역제곱으로'},
   house:{name:'회전 등대', price:3000, work:3, period:4, panels:4, f:92, inch:72, ls:7, range:70, icon:'🗼', sub:'램프 하나 + 1.84 m 프레넬 렌즈 4면이 돌아요 · 빔 4개가 한 바퀴 쓸어요'},
   rail:{name:'빛의 레일건', price:50000, work:6, shot:120, rate:80, eff:.35, mass:2, B:5, gap:.2, len:4, lane:.9, perDmg:100, icon:'⚡', sub:'태양광 배터리 → 콘덴서 → F = BIL로 탄을 쏴요 · 일함수 무시 · 일렬 관통'},
 };
@@ -534,7 +542,7 @@ function waveTheme(n){ if (n < 4 || n % 10 === 0 || Object.values(FOE_FROM).incl
 const WAVE_W = {ag:n => Math.max(.15, 1 - .25*sq(n)), cs:() => .9, na:n => .6 + .05*sq(n), kn:n => .3 + .05*sq(n), ca:n => .15 + .05*sq(n), bt:n => .3 + .04*sq(n),
   sh:n => .25 + .03*sq(n), sp:n => .3 + .03*sq(n), ne:n => .2 + .03*sq(n), qg:n => .15 + .03*sq(n), gt:n => .05 + .02*sq(n)};
 /* ── 보스: 10밤마다. 아직 못 잡은 보스 중 첫째가 온다(잡을 때까지 10밤마다 다시). 다 잡으면 차례로 돈다 ── */
-const BOSS_ORDER = ['Bs', 'Bk', 'Bg', 'Bd', 'Bq'];
+const BOSS_ORDER = ['Bs', 'Bk', 'Bg', 'Bd', 'Bq', 'Bn', 'Bb', 'Bp', 'Be', 'Bt', 'Ba'];   // 앞 다섯 = 소굴 1~5장. 그다음 60 · 70 · … · 110밤 (잡을 때까지 10밤마다 다시)
 function bossFor(n){
   if (n % 10 !== 0) return null;
   const ok = BOSS_ORDER.filter(b => n > FOE_FROM[FOES[b].base]);

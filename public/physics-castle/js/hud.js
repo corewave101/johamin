@@ -262,7 +262,7 @@ function sockHtml(){
 /* ═════════ 밤 · 토벌 · 결과 ═════════ */
 function waveDockHtml(){
   if (G.ride) return dgrp('', dk('data-act="unride"', '내리기'));
-  let h = nearSockets().filter(q => q.tower).map(q => dk(`data-act="ride" data-ride="${q.i}"`, `${sockName(q)} 탑승`, '', 'go')).join('');
+  let h = nearSockets().filter(q => q.tower && !q.tower.design.special).map(q => dk(`data-act="ride" data-ride="${q.i}"`, `${sockName(q)} 탑승`, '', 'go')).join('');
   if (inStairs() && !H().climb){ const u = nextFloor(H().floor, 1), dn = nextFloor(H().floor, -1); if (u) h += dk('data-act="floorUp"', `▲ ${FLOORS[u].name}`); if (dn) h += dk('data-act="floorDown"', `▼ ${FLOORS[dn].name}`); }
   h += dk(`data-act="${G.view === 'third' ? 'first' : 'third'}"`, G.view === 'third' ? '1인칭' : '3인칭');
   h += G.sortie && G.sortie.auto ? dk('data-act="retreat"', '토벌대 퇴각', '', 'go') : G.sortieUsed ? dk('disabled', '토벌 끝', '밤마다 1번') : dk('data-act="sortie"', '성문 열고 토벌', `쫄병 ${G.soldiers.filter(s => s.role === 'sortie' && !s.down).length}명 동행`);
@@ -1004,7 +1004,7 @@ const heroFeet = () => V(H().x, heroY(), FLOORS[H().floor].z);
 function waveSigns(){
   const keep = new Set(), put = (k, ...a) => { keep.add(k); sign(k, ...a); };
   if (G.mode === 'wave' && !G.ride){
-    for (const q of nearSockets().filter(q => q.tower)) put(`ride${q.i}`, () => q.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 2.4, 0)), sgB(`data-act="ride" data-ride="${q.i}"`, '🎯', '탑승', q.tower.design.name, 'go'));
+    for (const q of nearSockets().filter(q => q.tower && !q.tower.design.special)) put(`ride${q.i}`, () => q.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 2.4, 0)), sgB(`data-act="ride" data-ride="${q.i}"`, '🎯', '탑승', q.tower.design.name, 'go'));
     if (inStairs() && !H().climb){ const u = nextFloor(H().floor, 1), dn = nextFloor(H().floor, -1);
       if (u || dn) put('stairs', () => heroFeet().add(V(0, 3.4, 0)), `<span class="sg-t">계단</span>${sgRow([...(u ? [['data-act="floorUp"', `▲ ${FLOORS[u].name}`]] : []), ...(dn ? [['data-act="floorDown"', `▼ ${FLOORS[dn].name}`]] : [])])}`); }
     const squad = G.soldiers.filter(s => s.role === 'sortie' && !s.down).length;

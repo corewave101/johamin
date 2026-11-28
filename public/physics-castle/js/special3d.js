@@ -7,7 +7,7 @@
        형광등 통나무 = 관 40개가 켜지고, 바닥에 역제곱 원(5 m · 10 m · 20 m 세기 비), 맞는 적마다 빛줄기
        회전 등대     = 램프 하나 + 프레넬 렌즈 4면이 돌고, 빔 4개(실제 빔 반지름)가 들판을 쓴다
        빛의 레일건   = 콘덴서가 차오르고 → 레일 사이 방전 → 탄이 실제 속도로 날아가며 지나는 적을 꿰뚫는다 */
-const SP_WALL = {log:1.25, house:.45, rail:.75};
+const SP_WALL = {log:1.25, house:.45, rail:.75}, SP_ROLL = 2.4;
 const spGlow = (c, op = .5) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:op, blending:THREE.AdditiveBlending, depthWrite:false, fog:false});
 const spM = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
 
@@ -34,7 +34,7 @@ function spLog(){
   g.add(spM(new THREE.BoxGeometry(.05, .03, .02), spGlow(0x7dffb0, .9), .2, .22, .245));
   const cable = spM(new THREE.CylinderGeometry(.012, .012, .5, 6), std(0x15181e), -L/2 - .03, ay*.55, .05); cable.rotation.z = .5; g.add(cable);
   const center = new THREE.Object3D(); center.position.y = ay; g.add(center);
-  g.userData = {head:new THREE.Group(), tubeMat, sleeve, center};
+  g.userData = {head:new THREE.Group(), tubeMat, sleeve, center, log, R};
   g.add(g.userData.head);
   return g;
 }
@@ -169,8 +169,13 @@ function spFx(T, so){
   if (T.glow) return T.glow;
   const k = T.design.special, X = SPECIALS[k], fx = new THREE.Group(), U = T.mesh.userData.sp; fx.userData = {};
   if (k === 'log'){
-    const disc = spM(new THREE.CircleGeometry(X.range*M2W, 72, 0, Math.PI), new THREE.MeshBasicMaterial({map:spLogDisc(), transparent:true, depthWrite:false, opacity:.9}));
-    disc.rotation.x = -Math.PI/2; disc.position.set(so.x, .08, so.z - .2); disc.renderOrder = 2; fx.add(disc);
+    const disc = spM(new THREE.CircleGeometry(X.range*M2W, 72), new THREE.MeshBasicMaterial({map:spLogDisc(), transparent:true, depthWrite:false, opacity:.9}));
+    disc.rotation.x = -Math.PI/2; disc.position.set(so.x, .08, so.z - .2); disc.renderOrder = 2; disc.visible = false; fx.add(disc);
+    // 굴러가는 통나무: 바깥(위치 · 방향) → 안(굴림 회전, 축 x) → 관 묶음. 들판에서 보이게 실제보다 SP_ROLL배
+    const pg = spLog(), tubes = pg.userData.log; pg.remove(tubes); tubes.position.set(0, 0, 0);
+    const roller = new THREE.Group(), spin = new THREE.Group(); spin.add(tubes); roller.add(spin); roller.scale.setScalar(SP_ROLL); roller.visible = false; fx.add(roller);
+    pg.userData.tubeMat.emissiveIntensity = 1.6; dispose(pg);
+    Object.assign(fx.userData, {roller, spin, rollMat:pg.userData.tubeMat, rollSleeve:pg.userData.sleeve, rollR:pg.userData.R});
     const N = 48, pos = new Float32Array(N*6), col = new Float32Array(N*6), lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); lines.frustumCulled = false; fx.add(lines);
@@ -208,20 +213,38 @@ window.specialTick = function(T, so, o, op, dt, noPower){
   if (!U) return;   // (옛 모형: 다시 놓으면 새 모형)
   const fx = spFx(T, so), F = fx.userData; fx.visible = true; T.beam.visible = false;
   const hitRaw = (e, v) => { if (FOES[e.type].quantum && !(e.qShow > 0)) return false; e.hp -= v; e.hitT = .1; return true; };
-  if (k === 'log'){
-    const draw = drawOf(d), on = G.energy >= draw*dt;
-    if (!on){ U.tubeMat.emissiveIntensity = .2; U.sleeve.material.opacity = .03; F.disc.visible = false; F.lines.visible = false; F.pl.intensity = 0; return noPower(); }
-    G.energy -= draw*dt;
-    const c = spWorld(U.center), P = F.lines.geometry.attributes.position, C = F.lines.geometry.attributes.color; let n = 0, vmax = 1e-6; const hits = [];
-    for (const e of G.enemies){ const dist = Math.hypot(e.mesh.position.x - c.x, e.mesh.position.z - c.z)/M2W; if (dist > X.range) continue;
+  if (k === 'log'){   // 형광등 통나무: 켜서 굴려 보낸다 → 굴러가는 자리에서 사방으로(역제곱)
+    const Rl = T.roll, pulse = .5 + .5*Math.sin(time*7);
+    if (!Rl){
+      F.disc.visible = F.lines.visible = F.roller.visible = false; F.pl.intensity = 0;
+      T.reload = Math.max(0, (T.reload || 0) - dt); const back = 1 - Math.min(1, T.reload);   // 마지막 1초에 새 통나무가 자라 나옴
+      U.log.visible = back > .02; U.log.scale.setScalar(Math.max(.02, back)); U.tubeMat.emissiveIntensity = .35 + .25*pulse; U.sleeve.material.opacity = .05;
+      if (T.reload > 0) return;
+      const nb = pickTower(T, o, op); if (!nb) return;
+      const need = drawOf(d)*X.roll/X.speed; if (G.energy < need) return noPower();
+      G.energy -= need;
+      const c = spWorld(U.center), hx = nb.e.mesh.position.x - c.x, hz = nb.e.mesh.position.z - c.z, hl = Math.hypot(hx, hz) || 1;
+      T.roll = {t:0, a:c, land:V(c.x + hx/hl*.8, F.rollR*SP_ROLL, Math.min(c.z - 1.2, dToZ(.5))), dir:V(hx/hl, 0, hz/hl), run:0};
+      U.log.visible = false; F.roller.visible = true; F.roller.rotation.y = Math.atan2(-hx, -hz);
+      floatText('통나무 굴러가요!', V(c.x, c.y + 1.2, c.z - 1));
+      return;
+    }
+    // 1) 성벽에서 떨어짐(0.55초, 포물선) → 2) 들판을 v로 구름: 돈 각 = 간 거리 ÷ 반지름 (v = ωr)
+    Rl.t += dt; const DROP = .55, p = new THREE.Vector3();
+    if (Rl.t < DROP){ const f = Rl.t/DROP; p.copy(Rl.a).lerp(Rl.land, f); p.y = Rl.a.y + (Rl.land.y - Rl.a.y)*f*f + 1.2*Math.sin(Math.PI*f)*(1 - f); }
+    else { Rl.run = (Rl.t - DROP)*X.speed; p.copy(Rl.land).addScaledVector(Rl.dir, Rl.run*M2W); }
+    F.roller.position.copy(p); F.spin.rotation.x = -Rl.t*X.speed/(F.rollR*SP_ROLL/M2W);
+    const lit = 1.5 + .3*pulse; F.rollMat.emissiveIntensity = lit; F.rollSleeve.material.opacity = .2 + .06*pulse;
+    F.pl.position.set(p.x, p.y + .6, p.z); F.pl.intensity = 1.6 + .4*pulse;
+    F.disc.visible = true; F.disc.position.set(p.x, .08, p.z); F.disc.material.opacity = .85 + .1*pulse;
+    const P = F.lines.geometry.attributes.position, C = F.lines.geometry.attributes.color; let n = 0, vmax = 1e-6; const hits = [];
+    for (const e of G.enemies){ const dist = Math.hypot(e.mesh.position.x - p.x, e.mesh.position.z - p.z)/M2W; if (dist > X.range) continue;
       const r = hitIso(d, foeOf(e), dist); if (r.v && hitRaw(e, r.v*dt*acc)){ bumpBest(r.v); hits.push([e, r.v]); vmax = Math.max(vmax, r.v); } }
     for (const [e, v] of hits){ if (n >= F.N) break; const b = .25 + .75*v/vmax, fl = .75 + .25*Math.sin(time*23 + e.x*3);
-      P.setXYZ(2*n, c.x, c.y, c.z); P.setXYZ(2*n + 1, e.mesh.position.x, e.mesh.position.y + .8, e.mesh.position.z);
+      P.setXYZ(2*n, p.x, p.y, p.z); P.setXYZ(2*n + 1, e.mesh.position.x, e.mesh.position.y + .8, e.mesh.position.z);
       C.setXYZ(2*n, b*fl, b*fl, b*fl); C.setXYZ(2*n + 1, .55*b*fl, .8*b*fl, b*fl); n++; }
     P.needsUpdate = C.needsUpdate = true; F.lines.geometry.setDrawRange(0, 2*n); F.lines.visible = n > 0;
-    const pulse = .5 + .5*Math.sin(time*7);   // 형광등은 교류 120 Hz로 깜빡이지만 눈엔 잔잔히
-    U.tubeMat.emissiveIntensity = 1.35 + .15*pulse; U.sleeve.material.opacity = .16 + .05*pulse;
-    F.disc.visible = true; F.disc.material.opacity = (n ? .95 : .6) + .05*pulse; F.pl.intensity = 1.1 + .2*pulse;
+    if (Rl.run >= X.roll){ T.roll = null; T.reload = X.reload; F.roller.visible = F.disc.visible = F.lines.visible = false; F.pl.intensity = 0; }
     return;
   }
   if (k === 'house'){
@@ -277,3 +300,16 @@ window.specialTick = function(T, so, o, op, dt, noPower){
   U.coilMat.emissiveIntensity = 2.4; U.body.position.z = .28; F.flash.position.copy(m); F.pl.position.copy(m); spSpark(fx, m, 0xbfe6ff);
   floatText(`레일건 ${Math.round(sh.v)} m/s · ${pend.length}마리 꿰뚫어요`, V(m.x, m.y + 1.2, m.z - 1));
 };
+
+/* 밤이 끝나거나 새로 시작할 때 날아가던 탄 · 굴러가던 통나무 · 불꽃을 다 치운다 (사용자: "탄이 계속 남아있다가 다음날 밤 시작될 때 살아있어") */
+function spReset(){
+  for (const so of SOCKETS){ const T = so.tower; if (!T || !T.design.special) continue;
+    T.shot = null; T.roll = null; T.reload = 0;
+    const U = T.mesh.userData.sp; if (U && U.log){ U.log.visible = true; U.log.scale.setScalar(1); }
+    if (U && U.body) U.body.position.z = 0;
+    const F = T.glow && T.glow.userData; if (!F) continue;
+    for (const sp of F.sparks || []){ T.glow.remove(sp.s, sp.r); dispose(sp.s); dispose(sp.r); } if (F.sparks) F.sparks = [];
+    for (const m of [F.slug, F.trail, F.flash, F.roller, F.disc, F.lines]) if (m) m.visible = false;
+    if (F.pl) F.pl.intensity = 0; T.glow.visible = false; }
+}
+for (const fn of ['startWave', 'waveCleared', 'gameOver', 'restart']){ const old = window[fn]; if (typeof old === 'function') window[fn] = function(...a){ spReset(); return old.apply(this, a); }; }

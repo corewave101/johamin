@@ -285,7 +285,7 @@ document.addEventListener('click', ev => {
   if (ds.fpix){ F.pix = ds.fpix; fChanged(true); return; }
   if (ds.fstep){ const e = fSelFree(); if (!e) return; e.f = clamp(r1(e.f + +ds.fstep), 1, 9999); fChanged(false); return; }
   if (ds.form){ applyForm(ds.form); renderAll(); return; }
-  if (ds.auto){ G.autoSortie = ds.auto; renderAll(); return; }
+  if (ds.auto && !ds.place){ G.autoSortie = ds.auto; renderAll(); return; }   // 7.0: 설치 「+자동」 버튼(data-place + data-auto)이 여기 걸려서 설치가 안 되던 것
   if (ds.sweap){ giveWeapon(G.soldiers.find(q => q.id === G.tSel), ds.sweap); renderAll(); return; }
   if (ds.pcat){ partsCat = ds.pcat; renderParts(); return; }
   if (ds.fkind){ F = newDraft(ds.fkind, ds.fkind === 'weapon' ? G.weapon : G.designs.find(d => d.id === 'bulbT')); if (ds.fkind === 'weapon') F.sourceId = null; fSync(); renderAll(); return; }
@@ -467,6 +467,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden){ try 
 function applySave(o){
   for (const k of SAVE_FIELDS) if (o[k] !== undefined) G[k] = o[k];
   G.exams = G.exams || {};
+  if (!['off', 'start', 'half'].includes(G.autoSortie)) G.autoSortie = 'off';   // (7.0 전 「+자동」 버그로 '1'이 들어간 저장)
   G.sites = Object.assign({siege:false, mount:false, lakeDay:0, mountDay:0, scoutDay:0}, G.sites || {});
   G.bosses = G.bosses || {}; G.bossDown = !!G.bossDown; G.which = !!G.which; G.dg = Object.assign({day:0, ch:{}, relics:[]}, G.dg || {});
   nextUid = Math.max(nextUid, o.nextUid || 1);

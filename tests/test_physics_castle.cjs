@@ -250,6 +250,12 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(f.bossFor(20) === 'Bs', '슬라임 왕을 못 잡으면 20밤에 또 와요');
     f.G.bosses.Bs = true; check(f.bossFor(20) === 'Bk', '잡으면 다음 보스(편광 기사왕)');
     for (const b of f.BOSS_ORDER) check(f.FOES[b].boss && f.FOES[b].mini && f.FOES[f.FOES[b].base], `보스 ${b}`);
+    { const kinds = Object.keys(f.FOE_FROM), bases = f.BOSS_ORDER.map(b => f.FOES[b].base);   // 7.0: 보스 = 몬스터 종류 수 (집안마다 왕 하나)
+      check(f.BOSS_ORDER.length === kinds.length && kinds.every(k => bases.includes(k)), `보스가 몬스터 종류마다 하나씩 있어야 해요 (${f.BOSS_ORDER.length}/${kinds.length})`);
+      check(f.BOSS_ORDER.slice(0, 5).every((b, i) => f.FOES[b].ch === i + 1) && f.BOSS_ORDER.slice(5).every(b => f.FOES[b].prize > 0 && !f.FOES[b].ch), '앞 다섯 보스는 소굴 1~5장, 나머지는 상금');
+      const fresh = {}; for (const b of f.BOSS_ORDER) fresh[b] = false; f.G.bosses = {}; const seenB = [];
+      for (let n = 10; n <= 110; n += 10){ const b = f.bossFor(n); seenB.push(b); f.G.bosses[b] = true; }
+      check(new Set(seenB).size === f.BOSS_ORDER.length && seenB.every((b, i) => f.FOES[b] && (i + 1)*10 > f.FOE_FROM[f.FOES[b].base]), `다 잡아 가면 10 ~ 110밤에 보스 ${f.BOSS_ORDER.length}종이 한 번씩 (${seenB.join(' ')})`); }
     const L = f.waveList(20); check(L[L.length - 1].type === 'Bk' && L[L.length - 1].boss, '보스는 웨이브 맨 뒤');
   }
   // 6.6 던전 퍼즐: 어떤 무작위 문제든 정답이 있고(슬라이더 눈금 위에서), 처음 값은 정답이 아니어야 해요
