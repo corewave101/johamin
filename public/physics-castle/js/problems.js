@@ -294,31 +294,6 @@ function setInput(inp, v){
   }
   F.fired = false; F.result = null;
 }
-function learnPanel(){
-  const P = F.prob, r = F.result;
-  const inputs = P.inputs.map((inp, k) => `<div class="num"><label for="li${k}">${inp.label}</label>
-    <div class="stepper"><button type="button" data-lstep="-${k}" aria-label="줄이기">−</button><input id="li${k}" type="number" inputmode="decimal" value="${inputVal(inp)}" min="${inp.min}" max="${inp.max}" step="${inp.step}"><span>${inp.unit}</span><button type="button" data-lstep="+${k}" aria-label="늘리기">+</button></div></div>`).join('');
-  const canBorrow = r && r.ok && fReady() && fPower() && !F.borrowed;
-  $('panel').innerHTML = deptHead() + `
-    <div class="sec">
-      <div class="seg"><button type="button" data-act="learnOn" aria-pressed="true">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="false">자유 설계</button></div>
-      <div class="seg"><button type="button" data-act="diffNormal" aria-pressed="${!G.settings.hard}">보통</button><button type="button" data-act="diffHard" aria-pressed="${G.settings.hard}">하드</button></div>
-      <div class="chips">${PTYPES.map((q, i) => `<button class="chip ${i===G.ptype?'on':''}" type="button" data-ptype="${i}">${q.short}${G.solved[q.type] ? ` ✓${G.solved[q.type]}` : ''}</button>`).join('')}</div>
-    </div>
-    <div class="sec">
-      <div class="ed-head"><h3>${P.title}</h3><span>${P.hard ? '하드' : '보통'}</span></div>
-      <span class="tag">${P.unit}</span>
-      <p class="q">${P.text}</p>
-      <h2>주어진 조건</h2>
-      <div class="eq">${P.given.join('<br>')}</div>
-      ${inputs || `<p class="muted">왼쪽 부품함에서 매질을 끌어다 공진기에 끼우세요. 지금 끼운 매질: <b style="color:var(--ink)">${F.medium ? `${MEDIA[F.medium].name} ${MEDIA[F.medium].nm}nm` : '없음'}</b></p>`}
-      <div class="btns"><button class="btn primary" type="button" data-act="fire">시험 발사</button><button class="btn" type="button" data-act="newProb">새 문제</button></div>
-      ${r ? `<div class="res ${r.ok ? 'ok' : 'no'}"><b>${r.ok ? '정답!' : '아직이에요'}</b><span>${r.msg}</span>${!r.ok && F.fails >= 2 ? `<span class="hint2">힌트 · ${P.hint}</span>` : ''}</div>` : ''}
-      ${r && r.ok ? `<div class="btns">${r.reward ? `<span class="muted">보상 +${r.reward}G</span>` : ''}${canBorrow ? `<button class="btn" type="button" data-act="borrow">설계도 빌리기</button>` : F.borrowed ? '<span class="muted">설계도를 빌렸어요 · 제작부에서 만들 수 있어요</span>' : ''}<button class="btn primary" type="button" data-act="newProb">다음 문제 →</button></div>` : ''}
-    </div>
-    ${F.fired && fReady() && fPower() ? `<div class="sec"><h2>표적 결과 · ${fFoe().name} @ ${F.dummy.x} m</h2>${elecHtml(fHit(), fFoe(), fArmor())}</div>` : ''}
-    <div class="sec"><p class="muted">값을 넣고 <b>시험 발사</b>를 누르면 실험부 사격장에서 빔과 결과가 보여요. 설계부 탭을 누르면 경통 안(cm)을 볼 수 있어요. 계산기는 써도 돼요.</p></div>`;
-}
 function fireOrder(){
   const P = F.prob;
   F.fired = true; G.dept = 'test'; fSync();

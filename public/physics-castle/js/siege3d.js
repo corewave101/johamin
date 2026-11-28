@@ -75,29 +75,6 @@ function gBundle(d, n){
   return {g, L:one.L, r:ring + r};
 }
 /* 7.0 특수 무기 모형 (실제 크기): 형광등 통나무 · 회전 등대 · 빛의 레일건 */
-function gSpecial(k){
-  const g = new THREE.Group(), X = SPECIALS[k];
-  if (k === 'log'){   // 형광등 12개를 통나무처럼: 길이 1.2 m · 관 지름 2.6 cm
-    const L = 1.2, tr = .013, n = X.tubes, glow = std(0xeef8ff, {emissive:0xcfe9ff, emissiveIntensity:1.2});
-    for (let i = 0; i < n; i++){ const ring = i < 4 ? .03 : .065, j = i < 4 ? i/4 : (i - 4)/(n - 4), a = j*Math.PI*2 + (i < 4 ? .4 : 0), t = new THREE.Mesh(new THREE.CylinderGeometry(tr, tr, L, 12), glow); t.rotation.z = Math.PI/2; t.position.set(L/2, Math.sin(a)*ring, Math.cos(a)*ring); g.add(t); }
-    for (const x of [.08, L/2, L - .08]){ const b = new THREE.Mesh(new THREE.TorusGeometry(.082, .008, 8, 30), std(0x8a5a32, {roughness:.8})); b.rotation.y = Math.PI/2; b.position.x = x; g.add(b); }
-    const pl = new THREE.PointLight(0xdff1ff, 1.2, 6); pl.position.set(L/2, 0, 0); g.add(pl);
-    return {g, L, r:.09};
-  }
-  if (k === 'house'){   // 회전 등대: 24″ 프레넬 렌즈(동심원 띠) + 짧은 몸통
-    const one = gCannon(specialDesign('house')), R = one.r;
-    for (let i = 1; i <= 6; i++){ const ring = new THREE.Mesh(new THREE.TorusGeometry(R*i/6.3, R*.025, 6, 48), std(0xbfe9ff, {transparent:true, opacity:.7, emissive:0x4aa8d8, emissiveIntensity:.4})); ring.rotation.y = Math.PI/2; ring.position.x = one.L - .01; one.g.add(ring); }
-    return one;
-  }
-  // 빛의 레일건: 레일 두 줄(간격 0.2 m · 길이 4 m) · 탄 · 콘덴서 상자 · 자석
-  const L = X.len, metal = std(0xb9c3cf, {metalness:.85, roughness:.25});
-  for (const s of [-1, 1]){ const rail = new THREE.Mesh(new THREE.BoxGeometry(L, .06, .04), metal); rail.position.set(L/2, 0, s*X.gap/2); g.add(rail); }
-  const slug = new THREE.Mesh(new THREE.BoxGeometry(.18, .07, X.gap - .04), std(0xe0a040, {metalness:.7, roughness:.3})); slug.position.set(.15, 0, 0); g.add(slug);
-  for (let i = 0; i < 5; i++){ const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .1, .5), std(0x3a2f6a, {metalness:.4})); m.position.set(.4 + i*.8, -.09, 0); g.add(m); }   // 자석 (자기장 B)
-  for (let i = 0; i < 3; i++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .4, 16), std(0x2b6cb0, {metalness:.5})); c.position.set(-.35, 0, (i - 1)*.32); g.add(c); }   // 콘덴서
-  const arc = new THREE.Mesh(new THREE.BoxGeometry(L*.95, .012, .012), new THREE.MeshBasicMaterial({color:0x9fe0ff})); arc.position.set(L*.5, .05, 0); g.add(arc);
-  return {g, L, r:.3};
-}
 /* 받침대 두 개 (경통을 축 높이 h에 올린다) */
 function gCradle(x, r, h, floorY){
   const g = new THREE.Group(), w = Math.max(.12, r*1.3), wood = std(0x4e3420, {roughness:.85, flatShading:true});

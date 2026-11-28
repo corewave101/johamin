@@ -33,7 +33,6 @@ const T = () => (G.town = G.town || townNew());
 const cap = () => T().plots.reduce((s, p) => s + (p && p.b === 'house' ? TB.house.cap[p.lv - 1] : 0), 0);
 const jobsOf = k => T().plots.filter(p => p && p.b === k).reduce((s, p) => s + p.w, 0);
 const has = k => T().plots.some(p => p && p.b === k);
-const lvOf = k => Math.max(0, ...T().plots.filter(p => p && p.b === k).map(p => p.lv));
 const employed = () => T().plots.reduce((s, p) => s + (p ? p.w : 0), 0);
 const sickN = () => T().plague ? T().plague.sick : 0;
 const idle = () => Math.max(0, T().pop - employed());

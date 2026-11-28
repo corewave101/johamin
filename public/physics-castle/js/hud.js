@@ -26,8 +26,6 @@ function guard(d){ if ((UI.rangeEl && d.contains(UI.rangeEl)) || (UI.pressEl && 
 document.addEventListener('pointerdown', ev => { const t = ev.target.closest && ev.target.closest('#cards .pop, #note, #page, #dock'); UI.pressEl = t ? ev.target : null; }, true);
 const pressEnd = () => { if (!UI.pressEl) return; setTimeout(() => { UI.pressEl = null; if (UI.skipped){ UI.skipped = false; renderAll(); } }, 0); };
 document.addEventListener('pointerup', pressEnd, true); document.addEventListener('pointercancel', pressEnd, true);
-function paintDock(h){ const d = $('dock'); if (painted) painted.dock = !!h; if (guard(d)) return; if (d.dataset.h !== h){ d.innerHTML = h; d.dataset.h = h; } d.hidden = !h; renderHud(); requestAnimationFrame(syncDockH); }
-function syncDockH(){ const d = $('dock'); stage.style.setProperty('--dockh', `${d.hidden ? 0 : d.offsetHeight + 12}px`); }
 function paintTopc(h){ const d = $('topc'); if (painted) painted.topc = !!h; d.innerHTML = h; d.hidden = !h; }
 function paintNote(h){ const d = $('note'); if (painted) painted.note = !!h; if (guard(d)) return; const st = d.scrollTop; d.innerHTML = h; d.hidden = !h; d.scrollTop = st; }
 function paintResult(h){ const d = $('result'); if (painted) painted.result = !!h; d.innerHTML = h; d.hidden = !h; }
@@ -46,7 +44,6 @@ function paintPop(key, at, h, noX, opts = {}){
   b.innerHTML = h; b.scrollTop = st; placeCard(c);
 }
 function closePop(key){ const c = CARDS.get(key); if (c){ c.el.remove(); CARDS.delete(key); } }
-const hasPop = k => CARDS.has(k);
 const dockH = () => { const d = $('dock'); return d.hidden ? 0 : d.offsetHeight + 12; };
 /* 화면 위아래를 가리는 UI 높이(px): 3D 장면을 그 사이에 맞춘다 */
 function occ(){
@@ -173,16 +170,8 @@ window.settingsPanel = function(){};
 const dk = (attrs, text, sub, cls = '') => `<button class="dk ${cls}" type="button" ${attrs}>${text}${sub != null && sub !== '' ? `<small>${sub}</small>` : ''}</button>`;
 const dseg = (items) => `<div class="dseg">${items.map(([attrs, text, on, dis]) => `<button type="button" ${attrs} aria-pressed="${!!on}" ${dis ? 'disabled' : ''}>${text}</button>`).join('')}</div>`;
 const dgrp = (label, inner) => `<div class="dg">${label ? `<span class="dl">${label}</span>` : ''}${inner}</div>`;
-function upgradeDockBtns(b){
-  return Object.entries(UPG).filter(([, u]) => u.b === b).map(([id, u]) => { const lv = up(id), max = lv >= u.max, c = max ? 0 : u.cost(lv);
-    return dk(max ? 'disabled' : `data-up="${id}" ${G.gold >= c ? '' : 'disabled'}`, `${u.name} Lv.${lv}`, max ? '최대' : `${c}G`); }).join('');
-}
 
 /* ═════════ 지도 ═════════ */
-window.mapPanel = function(){
-  if (!painted) return renderAll();
-  paintDock(dgrp('', dk('data-act="night"', `밤 시작 · 웨이브 ${G.wave}`, waveSummary(G.wave), 'go')));
-};
 const _mapSVG = window.mapSVG;
 window.mapSVG = function(){
   const ink = '#5a3e28', s = _mapSVG(), inv = G.inventory.filter(i => isMount(i.design)).length, placed = SOCKETS.filter(q => q.tower).length;
@@ -207,7 +196,6 @@ window.mapSVG = function(){
   return s.replace('</svg>', `${extra}</svg>`);
 };
 $('map').addEventListener('click', ev => { const g = ev.target.closest('.mp'); if (g && g.dataset.go === 'keep') enterKeep(); });
-function keepHtmlOld(){ return `<div class="pgrid"><div class="sec"><h2>캐릭터 꾸미기</h2><p class="muted">머리 · 색 · 사진 얼굴을 바꿔요. 성벽 · 토벌에 나가는 주인공에 바로 적용돼요.</p><button class="btn primary" type="button" data-act="dress">꾸미러 가기</button></div>${recordsHtml()}</div>`; }
 window.recordsHtml = function(){
   return `<div class="sec"><h2>기록</h2><div class="rows">
     <div class="row"><span>최고 방어 밤</span><b>${G.best.wave}</b></div>
@@ -218,15 +206,6 @@ window.recordsHtml = function(){
 
 /* ═════════ 성벽 (낮) ═════════ */
 const sockPos = () => { const so = SOCKETS[G.sel]; return so ? so.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 1.2, 0)) : null; };
-window.placePanel = function(){
-  if (!painted) return renderAll();
-  const next = [3, 2, 1].find(f => !built(f)), inv = G.inventory.filter(i => isMount(i.design)).length, placed = SOCKETS.filter(s => s.tower).length;
-  paintDock(dgrp('', cGold() + cWall()) +
-    dgrp('증축', next ? dk(`data-build="${next}" ${G.gold >= FLOOR_COST[next] ? '' : 'disabled'}`, `${FLOORS[next].name} 증축`, `${FLOOR_COST[next]}G · 탑 자리 4개`) : `<span class="dl">${builtFloors().length}층 다 지음</span>`) +
-    dgrp('성벽', upgradeDockBtns('wall')) +
-    dgrp('', dk('data-act="night"', `밤 시작 · 웨이브 ${G.wave}`, waveSummary(G.wave), 'go')));
-  if (G.sel != null) paintPop('sock', sockPos, sockHtml());
-};
 const REPAIR_G = 3;
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-fix]'); if (!b || b.disabled) return;
@@ -268,16 +247,6 @@ function waveDockHtml(){
   h += G.sortie && G.sortie.auto ? dk('data-act="retreat"', '토벌대 퇴각', '', 'go') : G.sortieUsed ? dk('disabled', '토벌 끝', '밤마다 1번') : dk('data-act="sortie"', '성문 열고 토벌', `쫄병 ${G.soldiers.filter(s => s.role === 'sortie' && !s.down).length}명 동행`);
   return dgrp('', h);
 }
-window.wavePanel = function(){
-  paintTopc(`<div class="live"><b>밤 ${G.wave}</b>${cWall()}<span id="wLeft"></span>${cBat()}<span id="wEn"></span></div>`);
-  paintDock(waveDockHtml()); renderLive();
-};
-window.sortiePanel = function(){
-  if (!painted) return renderAll();
-  paintTopc(`<div class="live"><b>토벌 · 밤 ${G.wave}</b><span id="sLive"></span></div>`);
-  paintDock(dgrp('', dk('data-act="retreat"', '퇴각 · 바로 성으로', '주운 결정은 그대로', 'go')));
-  renderLive();
-};
 window.renderLive = function(){
   const en = $('wEn');
   if (en){ const auto = SOCKETS.filter(q => q.tower && q.tower.auto && q.tower.autoOn && q.tower.soldier == null).length, sold = SOCKETS.filter(q => q.tower && q.tower.soldier != null).length;
@@ -322,40 +291,16 @@ function settingsHtml(){
 
 /* ═════════ 대장간 ═════════ */
 const deptSeg = () => `<div class="dg">${dseg([['research', '연구'], ['design', '설계'], ['test', '실험'], ['craft', '제작']].map(([k, t]) => [`data-dept="${k}"`, t, G.dept === k]))}</div>`;
-const learnSeg = (on) => dseg([['data-act="learnOn"', '문제 풀기', on], ['data-act="learnOff"', '자유 설계', !on]]);
 function fSelPos(){
   const k = F.sel && F.sel.kind; if (!k) return null;
   if (k === 'free'){ const e = fSelFree(); return e ? V(bToW(e.x), BEAM_Y + 1.1, 0) : null; }
   return ({source:V(X_LAMP, BEAM_Y + 1.1, 0), medium:V(X_MED, BEAM_Y + 1.1, 0), pump:V(X_MED, BEAM_Y + 1.1, -.82), mirror:V(X_OUT, BEAM_Y + 1.1, 0), barrel:V(BX1 + .3, BEAM_Y + 1.1, 0), dummy:V(mToW(F.dummy.x), BEAM_Y + 1.1, 0)})[k] || null;
 }
-const dummyPos = () => V(mToW(F.dummy.x), BEAM_Y + .6, 0);
-function forgeUI(){
-  if (G.dept === 'research' || G.dept === 'craft'){ UI.page = G.dept; UI.pageMode = 'forge'; paintDock(deptSeg()); return; }
-  if (UI.page === 'research' || UI.page === 'craft') UI.page = null;
-  if (F.learn) return learnUI();
-  if (G.dept === 'test') return testUI();
-  designUI();
-}
-window.forgePanel = forgeUI; window.researchPanel = () => renderAll(); window.craftPanel = () => renderAll();
+ window.researchPanel = () => renderAll(); window.craftPanel = () => renderAll();
 window.testPanel = () => renderAll(); window.learnPanel = () => renderAll();
 
-function designUI(){
-  const list = G.designs.filter(d => d.kind === F.kind);
-  paintDock(deptSeg() +
-    dgrp('', dseg([['src', '광원'], ['opt', '렌즈'], ['laser', '레이저']].map(([c, t]) => [`data-pcat="${c}"`, t, partsCat === c]))) +
-    dgrp('', dk(`data-menu="bar" aria-pressed="${UI.menu === 'bar'}"`, `경통 ${F.barrel}cm · ${F.inch}″ ▴`) + dk(`data-menu="designs" aria-pressed="${UI.menu === 'designs'}"`, '설계도 ▴') + dk(`data-menu="save" aria-pressed="${UI.menu === 'save'}"`, '저장 ▴') + dk(`data-menu="mode" aria-pressed="${UI.menu === 'mode'}"`, F.kind === 'weapon' ? '무기 ▴' : '탑 ▴')));
-  const menu = {
-    bar:() => `<div class="ed-head"><h3>경통</h3>${cGold()}</div>${barHtml()}`,
-    designs:() => designsHtml(list),
-    save:() => `<div id="fsaveBody">${saveHtml()}</div>`,
-    mode:() => `<div class="ed-head"><h3>만들 것 · 모드</h3></div><div class="seg"><button type="button" data-fkind="tower" aria-pressed="${F.kind === 'tower'}">탑</button><button type="button" data-fkind="weapon" aria-pressed="${F.kind === 'weapon'}">주인공 무기</button></div><div class="seg"><button type="button" data-act="learnOn">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="true">자유 설계</button></div>`,
-  }[UI.menu];
-  if (menu) paintPop('menu', {el:`[data-menu="${UI.menu}"]`}, menu(), false, {cls:'narrow'});
-  else if (UI.trayInfo) paintPop('tray', () => UI.trayInfo && UI.trayInfo.pos, trayInfoHtml(UI.trayInfo.p), false, {cls:'narrow'});
-  fRenderEditor();
-}
 function saveHtml(){
-  const ok = fReady() && fPower(), src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null, isPreset = src && PRESETS.some(q => q.id === src.id);
+  const ok = fReady() && fPower(), src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null;
   if (!ok) return `<div class="ed-head"><h3>설계도 저장</h3></div><p class="muted">빛이 나와야 저장할 수 있어요.</p>`;
   const d = fDesign();
   return `<div class="ed-head"><h3>설계도 저장</h3><span>무료</span></div><p class="muted">${fIsLaser() ? `광출력 ${fPower().toFixed(1)} mW` : lampLightTxt(d)} · 전기 ${drawOf(d).toFixed(2)} ⚡/초 · 재료비 ${costOf(d)}G · 작업량 ${workOf(d)}<br>실제 물건은 제작부에서 만들어요.</p><div class="btns">${src ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
@@ -417,7 +362,7 @@ document.addEventListener('keydown', ev => { if (ev.target.id === 'fRenIn' && ev
 
 /* 7.0 경통 · 램프 크기 */
 function barHtml(){
-  const wpn = F.kind === 'weapon', d = fDesign();
+  const wpn = F.kind === 'weapon';
   const lenSeg = `<div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${wpn && b.L > 40 ? 'disabled data-why="주인공 무기는 40 cm까지예요"' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>`;
   const inSeg = `<div class="seg">${FORGE_INCH.map(q => { const lock = !inchOk(q), big = wpn && q.in > WEAPON_INCH; const r = RESEARCH.find(x => x.id === q.research);
     return `<button type="button" data-finch="${q.in}" aria-pressed="${F.inch === q.in}" ${lock || big ? `disabled data-why="${big ? `주인공 무기는 ${WEAPON_INCH}″까지예요` : `먼저: 연구 「${r ? r.name : q.research}」`}"` : ''}>${lock ? '🔒 ' : ''}${q.in}″${q.price ? ` · ${q.price}G` : ''}</button>`; }).join('')}</div>`;
@@ -487,11 +432,6 @@ window.fRefresh = function(){
 };
 
 /* 실험부: 표적 옆 결과 카드 */
-function testUI(){
-  paintDock(deptSeg());
-  paintPop('test', {fixed:'right'}, `<div id="fctl"></div><div id="fresult"></div>`, true, {cls:'narrow'});
-  fRefreshTest();
-}
 window.fRefreshTest = function(){
   const el = $('fresult'); if (!el) return;
   const foe = fFoe(), armor = fArmor(), hit = fHit(), d = fDesign(), bd = fReady() ? band(d) : null, hide = F.learn && !F.fired;
@@ -593,7 +533,7 @@ function buildTray(){
   if (!list.length || key === trayKey) return;
   trayKey = key; clearGroup(fTray); trayPicks = [];
   const per = Math.min(TRAY.per, list.length), cx = benchCX(), rows = Math.ceil(list.length/per);
-  const w = per*TRAY.dx + .6, x0 = cx - w/2, z0 = TRAY.z0 - 1.5, z1 = TRAY.z0 + (rows - 1)*TRAY.dz + 1.6;
+  const w = per*TRAY.dx + .6, z0 = TRAY.z0 - 1.5, z1 = TRAY.z0 + (rows - 1)*TRAY.dz + 1.6;
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(w, .14, z1 - z0), std(0x14304f, {transparent:true, opacity:.9})); shelf.position.set(cx, .07, (z0 + z1)/2); fTray.add(shelf);
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, .14, z1 - z0)), new THREE.LineBasicMaterial({color:0xbfe0ff, transparent:true, opacity:.6})); edge.position.copy(shelf.position); fTray.add(edge);
   fTray.userData.signAt = V(cx, .2, z0 - .2);
@@ -687,27 +627,6 @@ window.camGoal = function(){
 /* ═════════ 훈련소 ═════════ */
 const soldierPos = () => { const m = tPicks.find(q => q.userData.sid === G.tSel); return m ? m.position.clone().add(V(0, 2.6, 0)) : null; };
 function trainStatsHtml(){ return `<div class="sec"><h2>지금 쫄병</h2><div class="rows"><div class="row"><span>쫄병 조준</span><b>${Math.round(soldierAcc()*100)}%</b></div><div class="row"><span>쫄병 체력</span><b>${soldierHpMax()}</b></div><div class="row"><span>쫄병 사격 배율</span><b>×${soldierScale().toFixed(1)}</b></div></div></div>`; }
-window.trainPanel = function(){
-  if (!painted) return renderAll();
-  const squad = G.soldiers.filter(q => q.role === 'sortie');
-  paintDock(dgrp('', cGold()) +
-    dgrp('', dk(`data-act="recruit" ${G.soldiers.length < soldierMax() && G.gold >= recruitCost() ? '' : 'disabled'}`, '쫄병 모집', G.soldiers.length >= soldierMax() ? '병영 꽉 참' : `${recruitCost()}G`, 'go')) +
-    dgrp('대형', dseg(Object.entries(FORMS).map(([k, f]) => [`data-form="${k}"`, f.name, false, !squad.length]))) +
-    dgrp('자동 출병', dseg([['off', '끔'], ['start', '밤 시작'], ['half', '절반 남으면']].map(([k, t]) => [`data-auto="${k}"`, t, G.autoSortie === k]))) +
-    dgrp('', dk(`data-act="upgTrain" aria-pressed="${UI.page === 'upg-train'}"`, '훈련 업그레이드')));
-  const s = G.soldiers.find(q => q.id === G.tSel);
-  if (s){
-    const roleTxt = q => q.down ? '기절 (다음 밤 회복)' : q.role === 'sortie' ? '토벌대' : q.role === 'tower' ? `${sockName(SOCKETS[q.sock])} 조종` : '병영 대기';
-    const gun = gunOf(s), sc = soldierScale(), acc = soldierAcc();
-    paintPop('soldier', soldierPos, `<div class="ed-head"><h3>${s.name}</h3><span>${roleTxt(s)}</span></div>
-      <div class="bp-f">${gun.name} · ${formula(gun)}</div>
-      <div class="vs">${foeEntries().map(([id, f]) => { const r = hitD(gun, f, 10, id === 'kn' ? 90 : null, null, sc); return `<div><small>${f.short}</small><b class="${r.v ? '' : 'zero'}">${r.v ? Math.round(r.v*(.5 + .5*acc)) : r.why === 'E < W' ? 'E&lt;W' : r.why === '흡수선 밖' ? '통과' : '0'}</b></div>`; }).join('')}</div>
-      <p class="muted">10 m 초당 데미지 · 명중 ×${(.5 + .5*acc).toFixed(2)}</p>
-      <h2>무기 쥐여 주기</h2>
-      <div class="chips"><button class="chip ${!s.weapon ? 'on' : ''}" type="button" data-sweap="base">${SOLDIER_GUN.name} (기본)</button>${weaponGroups().map(g => `<button class="chip" type="button" data-sweap="${g.items[0].uid}">${g.d.name} ×${g.items.length}</button>`).join('')}</div>
-      ${s.role === 'tower' ? '<p class="muted">탑을 맡고 있어요. 성벽에서 빼면 다시 출병할 수 있어요.</p>' : `<button class="btn" type="button" data-srole="${s.id}">${s.role === 'sortie' ? '병영 대기로' : '토벌대에 넣기'}</button>`}`);
-  }
-};
 
 /* ═════════ 발전단지 = 광전 연구소 ═════════ */
 const solarSeg = () => `<div class="dg"><span class="dl">발전단지</span>${dseg([['power', '발전'], ['lab', '실험대'], ['study', '연구']].map(([k, n]) => [`data-ltab="${k}"`, n, LS().tab === k]))}</div>`;
@@ -758,7 +677,6 @@ window.solarPanel = function(){
 };
 
 /* ═════════ 캐릭터 꾸미기 ═════════ */
-const dressPos = () => V(-1.3, 2.9, 0);
 const firstDress = () => { try { return !localStorage.getItem('johamin-castle-dressed-v1'); } catch(e){ return false; } };
 const DRESS_CATS = [['face', '얼굴'], ['style', '머리 모양'], ['hair', '머리 색'], ['hood', '후드 색'], ['eye', '눈 색'], ['skin', '피부']];
 window.dressPanel = function(){
@@ -826,26 +744,7 @@ window.applyViewOffset = function(){
 
 /* ═════════ 지도: 화면을 꽉 채우고, 한 손가락으로 끌고, 두 손가락 · 휠로 확대 ═════════ */
 const MV = {s:1, tx:0, ty:0, init:false};
-const MAP_W = 1000, MAP_H = 620;
-function mapBounds(){ const W = stage.clientWidth, Hh = stage.clientHeight; return {W, Hh, cover:Math.max(W/MAP_W, Hh/MAP_H), contain:Math.min(W/MAP_W, (Hh - dockH())/MAP_H)}; }
-function mapClamp(){
-  const {W, Hh, cover, contain} = mapBounds(), db = dockH();
-  MV.s = clamp(MV.s, cover, cover*2.6);
-  const w = MAP_W*MV.s, h = MAP_H*MV.s;
-  MV.tx = w <= W ? (W - w)/2 : clamp(MV.tx, W - w, 0);
-  MV.ty = h <= Hh ? (Hh - h)/2 : clamp(MV.ty, Hh - db - h, 0);
-}
-function mapFit(){ const {W, Hh} = mapBounds(); MV.s = Math.max(W/MAP_W, Hh/MAP_H);   // 배경을 꽉 채운다(남는 쪽은 끌어서 봄)
-  MV.user = false; MV.tx = (W - MAP_W*MV.s)/2; MV.ty = 0; mapClamp(); MV.init = true; }
 function applyMapView(){ const svg = $('map').querySelector('svg'); if (svg) svg.style.transform = `translate(${MV.tx}px, ${MV.ty}px) scale(${MV.s})`; }
-const _renderMap = window.renderMap;
-window.renderMap = function(){
-  _renderMap();
-  if (G.mode !== 'map') return;
-  const svg = $('map').querySelector('svg'); svg.setAttribute('width', MAP_W); svg.setAttribute('height', MAP_H);
-  if (!MV.init) requestAnimationFrame(() => { mapFit(); applyMapView(); });
-  else { mapClamp(); applyMapView(); }
-};
 new ResizeObserver(() => { if (typeof G !== 'undefined' && G && G.mode === 'map' && MV.init){ if (!MV.user) mapFit(); else mapClamp(); applyMapView(); } }).observe(stage);
 (function mapGestures(){
   const m = $('map'), pts = new Map(); let start = null, dragged = false;
@@ -939,10 +838,6 @@ function keepAct(a){
   else if (a === 'mirror' || a === 'hero'){ UI.dressFrom = 'keep'; G.mode = 'dress'; dressSync(); renderAll(); hint('캐릭터 꾸미기 · 화면을 끌면 돌아가요'); }
   else if (a === 'throne') hint('성주의 자리예요 · 성을 지킨 기록은 왼쪽 게시판에 남아요');
 }
-window.keepPanel = function(){
-  paintDock(dgrp('', dk(`data-kact="board" aria-pressed="${UI.keepCard === 'board'}"`, '명예의 전당') + dk('data-kact="mirror"', '캐릭터 꾸미기')));
-  if (UI.keepCard === 'board') paintPop('keepBoard', {fixed:'right'}, recordsHtml(), false, {cls:'narrow'});
-};
 function kTap(ev){
   setRay(ev); const h = ray.intersectObjects(kPicks.concat([kHero]), true)[0]; if (!h) return;
   let o = h.object; while (o && !o.userData.kpick) o = o.parent; if (o) keepAct(o.userData.kpick);
@@ -966,20 +861,6 @@ const sgRow = (items) => `<div class="sg-row">${items.map(([attrs, t, on, dis]) 
 /* ── 지도: 달 도장 ── */
 window.mapPanel = function(){ if (!painted) return renderAll(); };
 const _mapSVG3 = window.mapSVG;
-window.mapSVG = function(){
-  const ink = '#5a3e28', s = _mapSVG3();
-  const seal = `<g class="mp seal" data-go="night" tabindex="0" role="button" aria-label="밤 맞이하기 · 웨이브 ${G.wave}">
-      <rect x="640" y="150" width="330" height="96" fill="transparent" stroke="none"/>
-      <g filter="url(#wob)" transform="translate(64 136)"><circle cx="846" cy="62" r="38" fill="#26305a" stroke="${ink}" stroke-width="3"/>
-        <circle cx="846" cy="62" r="31" fill="none" stroke="#f3e2bd" stroke-width="1.2" stroke-dasharray="3 4" opacity=".7"/>
-        <path d="M858 44 a22 22 0 1 0 6 34 a17 17 0 1 1 -6 -34 z" fill="#f6dc8c"/>
-        <path d="M826 50 l2 5 l5 0 l-4 3 l2 5 l-5 -3 l-5 3 l2 -5 l-4 -3 l5 0 z" fill="#f6dc8c" transform="scale(.8) translate(208 14)"/></g>
-      <text x="860" y="192" font-family="Gaegu, 'IBM Plex Sans KR', sans-serif" font-size="27" font-weight="700" fill="${ink}" text-anchor="end">밤 맞이하기</text>
-      <text x="860" y="216" font-family="Gaegu, 'IBM Plex Sans KR', sans-serif" font-size="16" fill="${ink}" text-anchor="end">웨이브 ${G.wave} · ${waveSummary(G.wave)}</text>
-      
-    </g>`;
-  return s.replace('</svg>', `${seal}</svg>`);
-};
 $('map').addEventListener('click', ev => { const g = ev.target.closest('.mp'); if (g && g.dataset.go === 'night'){ G.mode = 'place'; startWave(); } });
 
 /* ── 성벽 (낮): 종 · 공사 간판 · 보강 간판 ── */
@@ -1034,7 +915,6 @@ function deptGo(n){
   UI.slide = DEPT_ORDER.indexOf(n) > DEPT_ORDER.indexOf(G.dept) ? 1 : -1;
   UI.menu = null; UI.trayInfo = null; G.dept = n; fSync(); renderAll();
 }
-const navBtn = (dir) => { const i = DEPT_ORDER.indexOf(G.dept), n = DEPT_ORDER[i + dir]; return n ? `<button class="sg-b nav" type="button" data-dstep="${dir}">${dir < 0 ? `◀ ${DEPT_NAME[n]}` : `${DEPT_NAME[n]} ▶`}</button>` : ''; };
 function forgeSigns(){
   closePop('navL'); closePop('navR');   // 부서 이동은 왼쪽 위 제목 자리의 부서 탭 + 옆으로 밀기
 }
@@ -1600,7 +1480,7 @@ let sheetH = 0;   // 이번 프레임에 아래 시트가 차지한 높이 → �
 const _placeCard8 = placeCard;
 window.placeCard = function(c){
   _placeCard8(c);
-  const p = c.el, at = c.at, W = stage.clientWidth, Hh = stage.clientHeight;
+  const p = c.el, at = c.at, Hh = stage.clientHeight;
   const sheet = narrowUI() && SHEET_KEYS.has(c.key || p.dataset.key);
   p.classList.toggle('sheet', sheet);
   if (sheet){ p.style.maxHeight = ''; p.style.left = '8px'; p.style.top = `${Math.round(Hh - p.offsetHeight - 8)}px`; p.style.visibility = 'visible'; p.style.scale = ''; sheetH = Math.max(sheetH, p.offsetHeight + 8); return; }

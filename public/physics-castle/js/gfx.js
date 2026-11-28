@@ -63,17 +63,6 @@ function lensGeo(type, f){
   for (let i = N; i >= 0; i--){ const r = R*i/N; pts.push(new THREE.Vector2(r, h(r))); }
   return new THREE.LatheGeometry(pts, 36);
 }
-function foeBody(type, armor, mat){
-  const g = new THREE.Group(); let body;
-  if (type === 'ag'){ body = new THREE.Mesh(new THREE.SphereGeometry(.45, 16, 12), mat); body.scale.set(1, .6, 1); }
-  else if (type === 'cs'){ body = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 14), mat); body.scale.set(1, .72, 1); }
-  else if (type === 'na'){ body = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.15, 16), mat); }
-  else if (type === 'ca'){ body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat); }
-  else { body = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 14), mat);
-    const sh = new THREE.Group(); sh.position.z = .58; sh.rotation.z = rad(armor == null ? 90 : armor);
-    sh.add(new THREE.Mesh(new THREE.BoxGeometry(.42, 1.1, .1), std(0x1b2438))); g.add(sh); }
-  g.add(body); g.userData.body = body; return g;
-}
 function lampModel(src, scale = 1){
   const g = new THREE.Group(), S = SOURCES[src];
   if (src === 'bulb'){

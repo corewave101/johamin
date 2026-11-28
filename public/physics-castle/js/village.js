@@ -92,32 +92,6 @@ function giveWeapon(s, uid){
   if (uid !== 'base'){ const it = G.inventory.find(q => q.uid === +uid); if (!it) return; G.inventory = G.inventory.filter(q => q !== it); s.weapon = copy(it.design); }
   hint(`${s.name}: ${s.weapon ? s.weapon.name : SOLDIER_GUN.name}`); tSync();
 }
-function trainPanel(){
-  const s = G.soldiers.find(q => q.id === G.tSel), roleTxt = q => q.down ? '기절 (다음 밤 회복)' : q.role === 'sortie' ? '토벌대' : q.role === 'tower' ? `${sockName(SOCKETS[q.sock])} 조종` : '병영 대기';
-  const squad = G.soldiers.filter(q => q.role === 'sortie');
-  let sel = '';
-  if (s){
-    const gun = gunOf(s), sc = soldierScale(), acc = soldierAcc();
-    sel = `<div class="sec"><div class="ed-head"><h3>${s.name}</h3><span>${roleTxt(s)}</span></div>
-      <div class="bp-f">${gun.name} · ${formula(gun)}</div>
-      <p class="muted">10 m에서 초당 데미지 (사격 ×${sc.toFixed(1)}, 조준 ${Math.round(acc*100)}% → 명중 ×${(.5 + .5*acc).toFixed(2)})</p>
-      <div class="vs">${foeEntries().map(([id, f]) => { const r = hitD(gun, f, 10, id === 'kn' ? 90 : null, null, sc); return `<div><small>${f.short}</small><b class="${r.v ? '' : 'zero'}">${r.v ? Math.round(r.v*(.5 + .5*acc)) : r.why === 'E < W' ? 'E&lt;W' : r.why === '흡수선 밖' ? '통과' : '0'}</b></div>`; }).join('')}</div>
-      <h2>무기 쥐여 주기</h2>
-      <div class="chips"><button class="chip ${!s.weapon ? 'on' : ''}" type="button" data-sweap="base">${SOLDIER_GUN.name} (기본)</button>${weaponGroups().map(g => `<button class="chip" type="button" data-sweap="${g.items[0].uid}">${g.d.name} ×${g.items.length}</button>`).join('')}</div>
-      <p class="muted">무기는 대장간 제작부에서 '주인공 무기' 설계로 만들어요. 쥐여 주면 창고에서 빠지고, 바꾸면 원래 무기는 창고로 돌아가요.</p>
-      ${s.role === 'tower' ? '<p class="muted">탑을 맡고 있어요. 성벽 배치에서 빼면 다시 출병할 수 있어요.</p>' : `<button class="btn" type="button" data-srole="${s.id}">${s.role === 'sortie' ? '병영 대기로' : '토벌대에 넣기'}</button>`}
-    </div>`;
-  }
-  $('panel').innerHTML = `<div class="sec"><div class="ed-head"><h3>훈련소 · 연병장</h3><span>토벌대 ${squad.length}명</span></div>
-      <p class="muted">쫄병을 눌러 고르고, 끌어서 깃발 뒤 칸에 세우면 토벌 대형이 돼요. 병영으로 끌어오면 출병하지 않아요.</p>
-      <div class="seg">${Object.entries(FORMS).map(([k, f]) => `<button type="button" data-form="${k}" ${squad.length ? '' : 'disabled'}>${f.name}</button>`).join('')}</div>
-      <button class="btn primary" type="button" data-act="recruit" ${G.soldiers.length < soldierMax() && G.gold >= recruitCost() ? '' : 'disabled'}>${G.soldiers.length >= soldierMax() ? `병영이 꽉 찼어요 (${soldierMax()}명)` : `쫄병 모집 · ${recruitCost()}G`}</button>
-    </div>
-    ${sel}
-    <div class="sec"><h2>자동 출병</h2><div class="seg">${[['off','끔'],['start','밤이 시작되면'],['half','적이 절반 남으면']].map(([k, t]) => `<button type="button" data-auto="${k}" aria-pressed="${G.autoSortie===k}">${t}</button>`).join('')}</div>
-      <p class="muted">토벌대가 주인공 없이 알아서 나가요(밤마다 한 번). 나가 있는 동안 탑은 아군 오사 방지로 꺼지고, 절반이 쓰러지면 알아서 퇴각해요.</p>
-      <div class="rows"><div class="row"><span>쫄병 조준</span><b>${Math.round(soldierAcc()*100)}%</b></div><div class="row"><span>쫄병 체력</span><b>${soldierHpMax()}</b></div><div class="row"><span>쫄병 사격 배율</span><b>×${soldierScale().toFixed(1)}</b></div></div></div>` + upgradeSec('train', '훈련 · 업그레이드');
-}
 
 /* ═════════ 태양광 발전단지 = 광전 연구소 (22번 전부) ═════════ */
 const sScene = new THREE.Scene();
@@ -127,7 +101,6 @@ const sDyn = new THREE.Group(); sScene.add(sDyn);
 const sLab = new THREE.Group(); sScene.add(sLab);
 let sPicks = [], cellTex = null;
 const LAB_NAMES = {cond:'회로 조건표', A:'탐구 A · 빛의 세기', B:'탐구 B · 일함수', C:'탐구 C · 플랑크 상수', pn:'p-n 반도체 패널', sensor:'이미지 센서'};
-const LAB_NMS = [300, 350, 400, 450, 500, 550, 600];
 const LAB0 = V(-3.5, 0, 4.2), TUBE_D = 3.4;
 let L = null; const labAns = {}, labOrder = {};
 const LS = () => L || (L = {src:400, inten:50, basis:'power', metal:'na', closed:true, light:true, x:0, seen:{}, tab:'lab', msg:{}});
@@ -214,7 +187,6 @@ function sBuildStatic(){
   for (let i = 0; i < 28; i++){ const p = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({color:0xffffff})); p.visible = false; g.add(p); labFx.photons.push({m:p, t:0, on:false});
     const e = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({color:0x7fd3ff})); e.visible = false; g.add(e); labFx.electrons.push({m:e, s:0, k:0, dir:1, on:false, y:0, z:0}); }
 }
-function nmColor(nm){ if (nm === 'sun') return '#fff3c4'; if (nm < 380) return '#c9a0ff'; const h = 270 - (nm - 380)/320*270; return `hsl(${h},90%,62%)`; }
 function sSync(){
   clearGroup(sDyn); sPicks = [];
   const n = Math.min(panelsN(), 24), pc = labOk('pn') ? 0x2a4a8a : new THREE.Color(METALS[G.panelMetal].color).getHex();
@@ -363,50 +335,6 @@ function drawPU(cv){
   g.textAlign = 'right'; g.fillText('패널 1장 하루 충전 (전력 = U × I)', w - pad.r - 4, pad.t + 8);
 }
 /* ── 창 ── */
-function solarPanel(){
-  const l = LS(), tab = l.tab, seg = `<div class="sec"><div class="ed-head"><h3>발전단지 · 광전 연구소</h3><span>22번</span></div><div class="seg">${[['power','발전'],['lab','실험대'],['study','연구']].map(([k, t]) => `<button type="button" data-ltab="${k}" aria-pressed="${tab===k}">${t}</button>`).join('')}</div></div>`;
-  let h = '';
-  if (tab === 'power'){
-    const pn = labOk('pn'), bu = bestU();
-    h = `<div class="sec"><div class="rows">
-        <div class="row"><span>패널</span><b>${pn ? 'p-n 반도체' : METALS[G.panelMetal].name + ' 금속판 (W ' + METALS[G.panelMetal].W + ' eV)'} · ${panelsN()}장</b></div>
-        <div class="row"><span>낮 동안 충전 (밤이 끝날 때)</span><b>+${dayCharge().toFixed(0)} ⚡</b></div>
-        <div class="row"><span>배터리</span><b>${Math.floor(G.energy)} / ${batteryCap()} ⚡</b></div></div>
-      <div class="eq">${pn ? 'p-n 태양전지: 빛을 흡수하면 반도체 안에 전자–양공 쌍이 생기고, 접합부 전기장이 전자는 n형, 양공은 p형으로 보내 전압과 전류를 만들어요. 금속판보다 빛을 훨씬 많이 전기로 바꿔요.' : `금속판 패널 = 광전관: 햇빛 광자가 금속판에서 전자를 떼어 내고, 전자가 검출판에 모여 배터리로 흘러요. 배터리 전압 U가 역전압 역할을 해서, 정지 전압이 U보다 큰 전자만 넘어가요.<br>밤엔 빛이 없어서 아무것도 안 생겨요 → 낮에 모아 밤에 써요.`}</div>
-      ${!pn && labOk('cond') ? `<div class="range"><label for="chgU">충전 전압 U <b>${G.chargeU.toFixed(2)} V</b></label><input id="chgU" type="range" min="0" max="${(1240/300 - METALS[G.panelMetal].W).toFixed(2)}" step="0.01" value="${G.chargeU}"></div>
-        <canvas id="puPlot" class="spec" aria-label="충전 전압과 전력"></canvas><p class="muted">U가 너무 낮으면 전류는 많아도 전압이 작고, 너무 높으면 넘어오는 전자가 줄어요. 전력 = U × I가 최대인 곳을 찾아요. ${G.lab.A ? `(최대 약 ${bu.U.toFixed(2)} V)` : ''}</p>` : !pn ? '<p class="muted">충전 전압은 0.5 V로 고정이에요. 연구 탭의 "회로 조건표"를 끝내면 직접 조절해요.</p>' : ''}
-    </div>
-    ${pn ? '' : `<div class="sec"><h2>패널 금속 · 적이 떨어뜨린 조각으로 도금</h2><div class="rows">${['na', 'cs', 'ag'].map(k => { const M = METALS[k], have = G.metals[k] || 0, on = G.panelMetal === k, meas = k === 'na' || G.lab['B_' + k];
-      return `<div class="row"><span><b style="color:var(--ink);font-family:var(--f-body)">${M.name}</b> W ${M.W} eV · 조각 ${have}개<br>${on ? '사용 중' : !meas ? '연구 탭 탐구 B로 일함수를 먼저 재요' : `도금에 조각 ${M.need}개 · 하루 ${(panelsN()*panelPower(k)).toFixed(0)} ⚡ 예상`}</span>${on ? '<b>사용 중</b>' : `<button class="btn" type="button" data-plate="${k}" ${meas && have >= M.need ? '' : 'disabled'}>도금</button>`}</div>`; }).join('')}
-      <div class="row"><span>칼슘 조각 (W 2.9 · 실험용)</span><b>${G.metals.ca || 0}개</b></div></div>
-      <p class="muted">일함수가 작은 금속일수록 햇빛의 더 많은 광자가 전자를 떼어 내고, 정지 전압도 커서 발전이 잘 돼요. 제일 약한 젤리(산화세슘)가 제일 좋은 패널 재료예요!</p></div>`}` + upgradeSec('solar', '발전단지 업그레이드');
-  } else if (tab === 'lab'){
-    const V0 = labV0(), E = l.src === 'sun' ? null : 1240/l.src;
-    h = `<div class="sec">
-      <h2>빛</h2><div class="seg"><button type="button" data-lsrc="sun" aria-pressed="${l.src==='sun'}">햇빛</button>${LAB_NMS.map(nm => `<button type="button" data-lsrc="${nm}" aria-pressed="${l.src===nm}"><i style="background:${nmColor(nm)}"></i>${nm}</button>`).join('')}</div>
-      <div class="range"><label for="labInt">빛의 세기 <b>${l.inten}%</b></label><span class="seg inten">${[25, 50, 75, 100].map(v => `<button type="button" data-linten="${v}" aria-pressed="${l.inten === v}">${v}%</button>`).join('')}</span></div>
-      ${l.src === 'sun' ? '' : `<div class="seg"><button type="button" data-lbasis="power" aria-pressed="${l.basis==='power'}">광출력 기준</button><button type="button" data-lbasis="photon" aria-pressed="${l.basis==='photon'}">입사 광자 수 기준</button></div>`}
-      <h2>금속판</h2><div class="seg">${labMetals().map(k => `<button type="button" data-lmetal="${k}" aria-pressed="${l.metal===k}"><i style="background:${METALS[k].color}"></i>${METALS[k].name}</button>`).join('')}</div>
-      <p class="muted">${labMetals().length < 4 ? '적이 떨어뜨린 금속 조각이 있으면 그 금속도 실험할 수 있어요.' : ''}</p>
-      <div class="seg"><button type="button" data-lact="light" aria-pressed="${l.light}">${l.light ? '빛 켜짐' : '빛 꺼짐'}</button><button type="button" data-lact="circuit" aria-pressed="${l.closed}">${l.closed ? '회로 연결' : '회로 열림'}</button></div>
-    </div>
-    <div class="sec"><h2>전압 = 검출판 전위 − 금속판 전위</h2>
-      <div class="range"><label for="labX">전압 <b id="labXv">${l.x.toFixed(2)} V</b></label><input id="labX" type="range" min="-3.5" max="2" step="0.01" value="${l.x}" ${l.closed ? '' : 'disabled'}></div>
-      <div class="fine">${[-.1, -.01, .01, .1].map(s => `<button type="button" data-lx="${s}">${s > 0 ? '+' : '−'}${Math.abs(s)}</button>`).join('')}<button type="button" data-lx="zero">0</button><button type="button" data-lact="rec">기록</button></div>
-      <div class="eq" id="labLive"></div>
-      <canvas id="ivPlot" class="spec tall" aria-label="광전류-전압 그래프"></canvas>
-      <p class="muted">전압을 음(−)으로 내려서 전류가 막 0이 되는 곳이 정지 전압이에요. 거기서 "기록"을 누르면 아래 표에 남아요.</p></div>
-    <div class="sec"><h2>기록</h2>${(G.lab.recs || []).length ? `<div class="rows">${G.lab.recs.slice().reverse().map(r => `<div class="row"><span>${METALS[r.metal].name} · ${r.src === 'sun' ? '햇빛' : r.src + ' nm'} · ${r.inten}%${r.src === 'sun' ? '' : r.basis === 'photon' ? ' · 광자 수' : ' · 광출력'}</span><b>V₀ ${r.V0.toFixed(2)} V · ${r.Isat.toFixed(2)} μA</b></div>`).join('')}</div>` : '<p class="muted">아직 없어요.</p>'}</div>`;
-  } else {
-    h = `<div class="sec">${LABS.map(labCard).join('')}
-      <h2>V₀ – 진동수 그래프 (탐구 C)</h2><canvas id="v0fPlot" class="spec tall" aria-label="정지 전압과 진동수 그래프"></canvas>
-      <p class="muted">eV₀ = hf − W → 기울기 = h/e, 절편 = −W/e. 진동수 f = c/λ.</p></div>`;
-  }
-  $('panel').innerHTML = seg + h;
-  if (tab === 'lab'){ labLive(); drawIV($('ivPlot')); }
-  if (tab === 'power') drawPU($('puPlot'));
-  if (tab === 'study') drawV0f($('v0fPlot'));
-}
 function labLive(){
   const el = $('labLive'); if (!el) return; const l = LS(), V0 = labV0(), E = l.src === 'sun' ? null : 1240/l.src;
   el.innerHTML = `${E ? `광자 에너지 E = 1240 / ${l.src} = <b>${E.toFixed(2)} eV</b>` : '햇빛: 여러 파장이 섞인 빛'} · 일함수 W = ${METALS[l.metal].W} eV<br>` +
@@ -457,23 +385,6 @@ const SW = {
 };
 const STYLES = [['pony', '로우 포니테일'], ['bob', '단발'], ['long', '긴 머리'], ['short', '짧은 머리'], ['twin', '양갈래']];
 function dressSync(){ G.look = Object.assign({}, LOOK_DEFAULT, G.look || {}); buildHeroInto(dHero); buildHero(); saveGame(); }
-function dressPanel(){
-  const L = lookOf(), sw = (k, list) => `<div class="sws">${list.map(c => `<button type="button" class="sw ${L[k] === c ? 'on' : ''}" data-look="${k}:${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`;
-  $('panel').innerHTML = `<div class="sec"><div class="ed-head"><h3>캐릭터 꾸미기</h3><button class="rm" type="button" data-act="toMap" style="color:var(--ink)">지도</button></div>
-      <p class="muted">화면을 끌면 캐릭터가 돌아가요. 성벽 · 토벌에 나가는 주인공에 바로 적용돼요.</p></div>
-    <div class="sec"><h2>얼굴</h2>
-      <div class="seg"><button type="button" data-face="0" aria-pressed="${!L.face}">기본 얼굴</button><button type="button" data-face="1" aria-pressed="${!!L.face}" ${faceImg ? '' : 'disabled'}>사진 얼굴</button></div>
-      <label class="btn primary filebtn" for="faceFile">사진 고르기</label><input id="faceFile" type="file" accept="image/*" hidden>
-      ${L.face && faceImg ? `<div class="range"><label for="fz">확대 <b>${L.fz.toFixed(2)}×</b></label><input id="fz" type="range" min=".6" max="2.4" step=".02" value="${L.fz}"></div>
-      <div class="range"><label for="fx">좌우 <b>${L.fx.toFixed(2)}</b></label><input id="fx" type="range" min="-1" max="1" step=".02" value="${L.fx}"></div>
-      <div class="range"><label for="fy">위아래 <b>${L.fy.toFixed(2)}</b></label><input id="fy" type="range" min="-1" max="1" step=".02" value="${L.fy}"></div>
-      <button class="btn danger" type="button" data-act="faceDel">사진 지우기</button>` : ''}
-      <p class="muted">사진은 이 기기(브라우저)에만 저장되고 다른 곳으로 보내지 않아요. 얼굴이 가운데 오게 찍은 정면 사진이 잘 맞아요.</p></div>
-    <div class="sec"><h2>머리 모양</h2><div class="seg">${STYLES.map(([k, t]) => `<button type="button" data-look="style:${k}" aria-pressed="${L.style === k}">${t}</button>`).join('')}</div>
-      <h2>머리 색</h2>${sw('hair', SW.hair)}<h2>후드 색</h2>${sw('hood', SW.hood)}
-      ${L.face && faceImg ? '' : `<h2>눈 색</h2>${sw('eye', SW.eye)}`}<h2>피부</h2>${sw('skin', SW.skin)}
-      <button class="btn" type="button" data-act="lookReset">처음 모습으로</button></div>`;
-}
 function readFace(file){
   if (!file || !/^image\//.test(file.type)){ hint('사진 파일을 골라 주세요'); return; }
   const fr = new FileReader();

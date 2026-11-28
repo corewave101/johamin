@@ -255,10 +255,6 @@ function traceRay(d, z0, y0, u, zEnd){
   return {pts, alive};
 }
 /* 대표 광선 3개: 램프 가운데 → 첫 렌즈 위 · 아래 테두리, 램프 위 끝 → 첫 렌즈 가운데 */
-function lampRays(d, zEnd){
-  const b = lampBundle(d), a = b.a;
-  return [[0, a/b.x1, 'edge'], [0, -a/b.x1, 'edge'], [b.ls, -b.ls/b.x1, 'chief']].map(([y0, u0, kind]) => Object.assign({kind}, traceRay(d, 0, y0, u0, zEnd)));
-}
 /* 대형 무기(6.4): 같은 경통 N개를 한 포가에 묶는다(mods, 경통마다 광원 하나 — 한 경통에 N개면 휘도 보존을 어긴다) → 광출력 N배 · 전기 N배 */
 const modsOf = d => d.mods || 1;
 function srcPower(d){ if (isLaser(d)) return modsOf(d)*(d.medium && d.pump ? powerAt(d.pump, d.R, d.loss ?? LOSS)*LASER_MW : 0); const o = lampOptics(d); return modsOf(d)*(o.core + o.halo); }
@@ -512,7 +508,6 @@ const sq = n => Math.sqrt(Math.max(0, n - 1));
 const WAVE_CAP = 40, ELITE_HP = 4;
 const hpBase = n => 1 + .5*sq(n);
 const waveB = n => (4 + 2.2*sq(n))*hpBase(n);
-const waveDB = n => { const s = Math.sqrt(Math.max(1e-9, n - 1)); return (2.2*(1 + .5*s) + .5*(4 + 2.2*s))/(2*s); };
 const BOSS_MUL = n => .6*hpBase(n);   // 보스 체력 배율: 10밤 1.5 · 20밤 1.9 · 30밤 2.3
 const eliteCount = n => n % 5 === 0 && n % 10 !== 0 ? Math.min(3, 1 + Math.floor(n/20)) : 0;   // 5 · 15 · 25…밤에 1마리, 20밤부터 2 · 40밤부터 3 (10의 배수는 보스 밤)
 /* 6.6 새 몬스터는 5밤마다 하나씩 (사용자: "너무 붙어서 나온다") · 첫 밤엔 젤리 · 슬라임 둘, 그다음 6 · 11 · 16 …밤
@@ -550,7 +545,6 @@ function bossFor(n){
   return left[0] || ok[(n/10 - 1) % ok.length] || null;
 }
 const waveSize = n => clamp(Math.round(waveB(n)/hpBase(n)*(WAVE_THEMES[waveTheme(n)].count || 1)) - eliteCount(n), 3, WAVE_CAP);
-const waveCount = waveSize;
 /* 한 마리 체력 배율(보상 계산용 어림값) = 총 체력 ÷ (마리 수 + 정예 몫). 정예 한 마리는 보통 ELITE_HP마리 몫 */
 const hpMul = n => waveB(n)/(waveSize(n) + ELITE_HP*eliteCount(n));
 /* 실제 밤의 체력 배율: 뽑힌 몬스터들의 몫(unit · 정예 ×ELITE_HP · 보스는 자기 unit)을 다 더해서 총 체력이 꼭 B(n)이 되게 */

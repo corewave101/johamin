@@ -110,7 +110,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   // 웨이브 곡선: 첫 밤 4, 계속 오른다, 5의 배수 근처가 더 가파르다, 마리 수 상한
   const csrc = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8');
   const blk = csrc.slice(csrc.indexOf('const WAVE_CAP'), csrc.indexOf('function waveList'));
-  const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveDB, waveSize, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
+  const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveSize, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
   check(Math.abs(env.waveB(1) - 4) < 1e-9, '웨이브 1의 총 체력은 4 (예전과 같게)');
   let mono = true; for (let n = 2; n <= 80; n++) if (env.waveB(n) <= env.waveB(n - 1)) mono = false;
   check(mono, '총 체력은 밤마다 늘어야 해요');
@@ -118,7 +118,6 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   //      그래서 6.4의 '삼차식 · 느는 양이 계속 커진다' 검사를 '예전 곡선과 같다 · 느는 양은 줄어든다'로 바꿨다
   for (const n of [2, 5, 10, 20, 30, 60]){ const s = Math.sqrt(n - 1); check(Math.abs(env.waveB(n) - (4 + 2.2*s)*(1 + .5*s)) < 1e-9, `밤 ${n}: 6.3.1 곡선과 달라요`); }
   for (let n = 4; n <= 80; n++) check(env.waveB(n) - env.waveB(n - 1) <= env.waveB(n - 1) - env.waveB(n - 2) + 1e-9, `밤 ${n}: 느는 양이 앞 밤보다 커지면 안 돼요(되돌린 곡선)`);
-  for (let n = 2; n <= 60; n++){ const h = 1e-4, num = (env.waveB(n + h) - env.waveB(n - h))/(2*h); check(Math.abs(num - env.waveDB(n)) < 1e-4, `B′(${n}) 식이 수치 미분과 달라요`); }
   // 실제 밤: 뽑힌 몬스터 몫을 다 더하면 총 체력 B(n) (거인 4.5마리 몫 · 박쥐 0.5 · 정예 ×4)
   { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme}; ');
     try { run(ctx); } catch(e){ /* 브라우저 전용 코드가 섞여 있으면 건너뜀 */ }
@@ -147,10 +146,9 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     const same = f.siegeBig(fl, 16, 'base'); check(Math.abs(f.srcPower(same)/f.srcPower(fl) - 1) < .01 && f.traceD(same, 7.64).w < f.traceD(fl, 7.64).w/4, '램프 그대로 키운 포: 빛은 같고 상(초점 자리)은 작아져요');
   }
   // 7.0 램프 빛 다발 = 지나가는 광선 다각형 (경통 벽보다 큰 출구 빔은 없다)
-  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampRays, lampWaist, traceD, apR, lampR};')(ctx); const f = ctx.f;
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampWaist, traceD, apR, lampR};')(ctx); const f = ctx.f;
     const bad = {kind:'tower', source:'led', barrel:80, inch:2, ls:.8, wall:'black', els:[{type:'convex', x:10, f:1}, {type:'convex', x:78, f:30}]};
     check(f.lampW(bad, 80) <= f.apR(bad) + 1e-9 && f.lampBundle(bad).vig < .01, `초점 1 cm 렌즈: 출구 빔은 경통 반지름 안, 빛은 거의 벽에 먹힘 (출구 ${f.lampW(bad, 80).toFixed(2)} cm · ×${f.lampBundle(bad).vig.toFixed(4)})`);
-    check(f.lampRays(bad, 200).every(r => !r.alive), '초점 1 cm 렌즈: 그림 광선 3개 모두 벽에서 끝나요');
     // 무작위 광선으로 직접 쏴 본 것과 같아야 한다 (빔 반지름 · 통과 몫)
     let rnd = 7; const R = () => (rnd = (rnd*16807) % 2147483647)/2147483647;
     for (const d of [bad, {kind:'tower', source:'bulb', barrel:160, inch:4, ls:2, wall:'black', els:[{type:'convex', x:30, f:25}, {type:'concave', x:90, f:60}, {type:'convex', x:150, f:80}]},

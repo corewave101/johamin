@@ -29,7 +29,7 @@ const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new
 const FOE_OFF = {ag:.5, cs:.5, na:.6, ca:.6, kn:.5, bt:.3, gt:.6, ne:.5, sp:.5, sk:.25, sh:.6, qg:.5};
 function foeBody(type, armor, mat){
   const outer = new THREE.Group(), g = new THREE.Group(); g.rotation.y = Math.PI; outer.add(g);   // 앞(눈 · 방패)이 성벽(+z)을 보게
-  const _g = g, off = FOE_OFF[type] || .5; let body, anim;
+  const off = FOE_OFF[type] || .5; let body, anim;
   if (type === 'ag'){ // 산화세슘 젤리: 말랑한 반투명 방울
     mat.transparent = true; mat.opacity = .82; mat.roughness = .15;
     body = new THREE.Mesh(lathe([[0, 0], [.42, .04], [.5, .2], [.44, .42], [.26, .58], [0, .64]]), mat); body.position.y = -off; g.add(body);

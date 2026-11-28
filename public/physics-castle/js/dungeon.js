@@ -114,7 +114,7 @@ function dgEnter(room){
   for (const u of S.squad){ u.mesh.position.set(u.off[0], 0, S.z + u.off[1]); u.mesh.rotation.y = 0; u.target = null; }
   const C = DG_CH[R.ch];
   if (kind === 'fight'){ const n = room === 0 ? 5 : 8; for (let i = 0; i < n; i++) dgSpawn(C.foes[i % C.foes.length], -8 + (i % 5)*4, DZ - 4 - Math.floor(i/5)*5 - (i % 2)*1.5); }
-  if (kind === 'boss'){ const b = dgSpawn(C.boss, 0, DZ - 8, true); for (let i = 0; i < 4; i++) dgSpawn(C.foes[i % C.foes.length], -7 + i*4.7, DZ - 3); }
+  if (kind === 'boss'){ dgSpawn(C.boss, 0, DZ - 8, true); for (let i = 0; i < 4; i++) dgSpawn(C.foes[i % C.foes.length], -7 + i*4.7, DZ - 3); }
   if (kind === 'puzzle') UI.pz = PZ[C.puzzle].make(); else UI.pz = null;
   dgDoor.position.y = dgDoor.userData.y0;
   if (kind === 'loot') hint('보물방 · 상자에 다가가면 열려요');

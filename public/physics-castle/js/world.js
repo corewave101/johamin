@@ -74,36 +74,6 @@ function updateFloors(){ for (const f of [3, 2, 1]) floorGroups[f].visible = bui
 /* 밤에는 성벽을 반투명하게: 성벽 바로 앞(0–10 m)이 가려지지 않게 */
 let xray = null;
 function setWallXray(on){ if (xray === on) return; xray = on; for (const m of wallMats){ m.transparent = on; m.opacity = on ? .28 : 1; m.depthWrite = !on; m.needsUpdate = true; } }
-function soldierMesh(s){
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(.22, .27, .75, 12), std(0x5b6f96)); b.position.y = .55; g.add(b);
-  const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), std(0xe8c9a8)); h.position.y = 1.1; g.add(h);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8, 0, Math.PI*2, 0, Math.PI*.5), std(0x8a99ad, {metalness:.6})); helm.position.y = 1.13; g.add(helm);
-  const gd = s ? gunOf(s) : SOLDIER_GUN, gl = .35 + barrelOf(gd)/160*.6;
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, gl), std(0x2b3346, {metalness:.6})); gun.position.set(.26, .72, -gl/2 + .05); g.add(gun);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({color:new THREE.Color(beamColor(gd))})); tip.position.set(.26, .72, -gl + .05); g.add(tip);
-  return g;
-}
-function towerMesh(d){
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, .45, 20), std(0x3a4152, {metalness:.4})); base.position.y = .22; g.add(base);
-  const head = new THREE.Group(); head.position.y = .8; g.add(head);
-  const blen = .7 + Math.min(barrelOf(d), 160)/160*1.3 + Math.max(0, barrelOf(d) - 160)/440*1.2, br = .2*Math.sqrt(inchOf(d)/2);   // 7.0 구경만큼 굵게(√ 배로 눌러서)
-  const hb = new THREE.Mesh(new THREE.BoxGeometry(.62, .5, 1.1), std(0x232a3a, {metalness:.5, roughness:.4})); head.add(hb);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(br, br*1.1, blen, 16), std(wallOf(d) === 'mirror' ? 0x8e9ab0 : 0x2b3346, {metalness:.6, roughness:.35})); bar.rotation.x = Math.PI/2; bar.position.set(0, .05, -.55 - blen/2); head.add(bar);
-  if (isLaser(d)){ const m = MEDIA[d.medium]; const rod = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 12), std(m.color, {emissive:m.color, emissiveIntensity:.8})); rod.rotation.x = Math.PI/2; rod.position.y = .3; head.add(rod); }
-  else { const lm = lampModel(d.source, .5); lm.rotation.y = Math.PI/2; lm.position.set(0, .35, .1); head.add(lm); }
-  let z = -.62 - blen*.25;
-  for (const e of d.els){
-    if (e.type === 'pol'){
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .04, 24), std(0x2b3346, {transparent:true, opacity:.8})); disc.rotation.x = Math.PI/2; disc.position.z = z; head.add(disc);
-      const ax = new THREE.Group(); ax.position.z = z; ax.rotation.z = rad(e.theta); ax.add(new THREE.Mesh(new THREE.BoxGeometry(.05, .6, .06), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.6}))); head.add(ax);
-      if (!head.userData.polAxis) head.userData.polAxis = ax;
-    } else { const l = new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 12), std(0xa8e6ff, {transparent:true, opacity:.6, roughness:.05, emissive:0x2a90c8, emissiveIntensity:.4})); l.scale.set(1, 1, e.type === 'convex' ? .35 : .15); l.position.z = z; head.add(l); }
-    z -= .14;
-  }
-  g.userData.head = head; return g;
-}
 function addAutoMesh(T){
   const ant = new THREE.Group();
   ant.add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .55, 6), std(0xaab3c5)));
@@ -345,48 +315,6 @@ function pierce(design, o, first, dt, acc = 1){
   }
 }
 /* ═════════ 7.0 특수 무기 (대형 무기 공방) ═════════ */
-function specialGlow(T){
-  if (T.glow) return T.glow;
-  const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({color:0xdff1ff, transparent:true, opacity:.18, blending:THREE.AdditiveBlending, depthWrite:false}));
-  g.add(m); const l = new THREE.PointLight(0xdff1ff, 1.6, 30); g.add(l); g.userData = {m, l}; T.mesh.add(g); g.position.y = (T.mesh.userData.head ? T.mesh.userData.head.position.y : 1) + .4; T.glow = g; return g;   // 탑에 붙여서 탑과 같이 사라진다
-}
-function specialTick(T, so, o, op, dt, noPower){
-  const d = T.design, k = d.special, X = SPECIALS[k], head = T.mesh.userData.head, acc = op === 'soldier' ? .5 + .5*soldierAcc() : 1;
-  const hitRaw = (e, v) => { if (FOES[e.type].quantum && !(e.qShow > 0)) return; e.hp -= v; e.hitT = .1; };
-  if (k === 'log'){   // 형광등 통나무: 사방으로 · 역제곱
-    T.beam.visible = false; const gl = specialGlow(T), draw = drawOf(d);
-    if (G.energy < draw*dt){ gl.visible = false; return noPower(); }
-    G.energy -= draw*dt; let n = 0;
-    for (const e of G.enemies){ const dist = Math.hypot(e.mesh.position.x - o.x, e.mesh.position.z - o.z)/M2W; if (dist > X.range) continue;
-      const r = hitIso(d, foeOf(e), dist); if (r.v){ hitRaw(e, r.v*dt*acc); bumpBest(r.v); n++; } }
-    gl.visible = true; const R = X.range*M2W*(.9 + .05*Math.sin(performance.now()/160))/(T.mesh.scale.x || 1); gl.userData.m.scale.setScalar(R); gl.userData.m.material.opacity = n ? .16 : .07; gl.userData.l.intensity = n ? 2.2 : 1;
-    return;
-  }
-  if (k === 'house'){   // 회전 등대: 120° 부채꼴을 쓴다
-    const draw = drawOf(d); if (G.energy < draw*dt) return noPower();
-    G.energy -= draw*dt; T.ph = (T.ph || 0) + dt*2*Math.PI/X.period;
-    const yaw = rad(X.arc/2)*Math.sin(T.ph), dx = -Math.sin(yaw), dz = -Math.cos(yaw); head.rotation.y = yaw;
-    for (const e of G.enemies){
-      const px = e.mesh.position.x - o.x, pz = e.mesh.position.z - o.z, t = px*dx + pz*dz; if (t <= 0 || t > X.range*M2W) continue;
-      const dist = t/M2W, lat = Math.abs(px*dz - pz*dx), w = traceD(d, dist).w;
-      if (lat < (w + (foeOf(e).rb || BODY_REF))/100*M2W) applyHit(d, e, dist, dt, null, acc);
-    }
-    setBeam(T.beam, o, V(o.x + dx*X.range*M2W, .6, o.z + dz*X.range*M2W), beamW(traceD(d, 30).w), .55, beamProf(d, X.range));
-    return;
-  }
-  if (k === 'rail'){   // 빛의 레일건: 배터리 → 콘덴서 → 한 발
-    const take = Math.max(0, Math.min(X.rate*dt, G.energy, X.shot - (T.charge || 0))); G.energy -= take; T.charge = (T.charge || 0) + take;
-    T.flash = (T.flash || 0) - dt; if (T.flash <= 0) T.beam.visible = false;
-    if (T.charge < X.shot){ if (G.energy <= 0 && take === 0) noPower(); return; }
-    const nb = pickTower(T, o, op); if (!nb) return;
-    const e0 = nb.e, L = Math.hypot(e0.mesh.position.x - o.x, e0.mesh.position.z - o.z) || 1, dx = (e0.mesh.position.x - o.x)/L, dz = (e0.mesh.position.z - o.z)/L, sh = railShot();
-    head.rotation.y = Math.atan2(-dx, -dz); let n = 0;
-    for (const e of G.enemies){ const px = e.mesh.position.x - o.x, pz = e.mesh.position.z - o.z, t = px*dx + pz*dz; if (t <= 0) continue;
-      if (Math.abs(px*dz - pz*dx) < X.lane*M2W + (foeOf(e).rb || BODY_REF)/100*M2W){ hitRaw(e, sh.dmg*acc*kindScale(d)); n++; } }
-    T.charge = 0; T.flash = .18; floatText(`레일건 ${Math.round(sh.v)} m/s · ${n}마리 관통`, V(e0.mesh.position.x, 2.8, e0.mesh.position.z));
-    setBeam(T.beam, o, V(o.x + dx*100*M2W, .7, o.z + dz*100*M2W), .08, 1); T.beam.visible = true;
-  }
-}
 function fireAlong(design, origin, dirX, dirZ, dt, polTheta, zeroCtx){
   let best = null, bt = 1e9;
   for (const e of G.enemies){

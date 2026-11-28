@@ -12,8 +12,6 @@ const rangeStatic = new THREE.Group(); fScene.add(rangeStatic);
 let fDynPicks = [], fAnim = {};
 const fCS = () => (BX1 - BX0)/F.barrel, bToW = cm => BX0 + cm*fCS(), wToB = X => (X - BX0)/fCS();
 const fView = () => G.dept === 'test' ? 'range' : 'bench';
-function fCenter(){ return fView() === 'range' ? V((RX0 - 3.5 + mToW(100))/2, 0, .3) : V(F.source === 'laser' ? (X_REAR + BX1)/2 : (X_LAMP - 1 + BX1)/2, 0, .3); }
-function fSpan(){ return fView() === 'range' ? mToW(100) - RX0 + 5 : F.source === 'laser' ? BX1 - X_REAR + 3 : BX1 - X_LAMP + 4; }
 
 function newDraft(kind, src){
   const d = src ? copy(src) : (kind === 'weapon' ? copy(PRESETS.find(p => p.id === 'lantern')) : {kind:'tower', source:'led', barrel:80, els:[]});
@@ -96,7 +94,6 @@ function fBuildStatic(){
 const fIsSel = (kind, id) => F.sel && F.sel.kind === kind && (id == null || F.sel.id === id);
 function fAddPick(g, pick){ g.userData.pick = pick; fDynPicks.push(g); fDyn.add(g); }
 function fRing(x, z){ const r = new THREE.Mesh(new THREE.TorusGeometry(1.0, .05, 8, 48), new THREE.MeshBasicMaterial({color:0xff8a3d})); r.rotation.x = -Math.PI/2; r.position.set(x, .08, z); fDyn.add(r); fAnim.ring = r; }
-function dashedBox(x0, z0, x1, z1){ const g = new THREE.BufferGeometry().setFromPoints([V(x0,.02,z0), V(x1,.02,z0), V(x1,.02,z1), V(x0,.02,z1), V(x0,.02,z0)]); const l = new THREE.Line(g, new THREE.LineDashedMaterial({color:0xbfe0ff, dashSize:.35, gapSize:.25, transparent:true, opacity:.75})); l.computeLineDistances(); fDyn.add(l); }
 function fSync(){
   clearGroup(fDyn); fDynPicks = []; fAnim = {photons:[]};
   rangeStatic.visible = fView() === 'range'; benchStatic.visible = fView() !== 'range';
@@ -178,7 +175,7 @@ function buildRange(){
   const dm = part('dummy', {foe:F.dummy.foe, armor:fArmor()}); dm.position.set(mToW(F.dummy.x), BEAM_Y, 0); fAddPick(dm, {kind:'dummy'}); fAnim.body = dm.userData.body; if (fIsSel('dummy')) fRing(mToW(F.dummy.x), 0);
   const hit = fHit();
   if (!hide && fReady() && p){
-    const s = [], end = F.dummy.x, mw = minWOf(d); let fmax = 0;
+    const s = [], end = F.dummy.x; let fmax = 0;
     for (let m = 0; m <= end + 1e-9; m += .5){ const tr = traceD(d, Math.max(.01, m)), fr = fracAt(d, m, fFoe().rb || BODY_REF); fmax = Math.max(fmax, fr); s.push({X:mToW(m), w:tr.w, t:tr.t, pol:tr.pol, fr, x:m}); }
     fDrawBeam(s.map(q => ({X:q.X, r:clamp(.035*q.w, .03, 3.2), t:q.t, pol:q.pol, b:Math.max(.12, Math.sqrt(q.fr/Math.max(fmax, 1e-9))), x:q.x})), col, false);
     for (const im of fImages()){ const m = im.at/100; if (m > .5 && m <= 100){ const X = mToW(m);
@@ -301,18 +298,6 @@ const PARTS = () => [
   {cat:'laser', type:'mirror', name:'출력 거울', sub:'반사율 R 조절', price:PRICE.mirror, color:'#b9d8f2', lock:!G.research.laser && '연구부: 레이저'},
 ];
 let partsCat = 'src', partsSort = 'base';
-function renderParts(){
-  const el = $('parts'), show = G.mode === 'forge' && G.dept === 'design' && (!F.learn || (F.prob && F.prob.bin.length));
-  el.hidden = !show; stage.classList.toggle('partsopen', show);
-  if (!show) return;
-  let list = PARTS().filter(p => p.cat === partsCat);
-  if (F.learn && F.prob) list = PARTS().filter(p => F.prob.bin.includes(p.type) && !(p.type === 'medium' && MEDIA[p.value].research)).map(p => Object.assign(p, {lock:false}));
-  if (partsSort === 'price') list.sort((a, b) => a.price - b.price); else if (partsSort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  el.innerHTML = `<div class="ph"><b>부품함</b><select id="pSort" aria-label="정렬"><option value="base" ${partsSort==='base'?'selected':''}>기본 순서</option><option value="price" ${partsSort==='price'?'selected':''}>가격 낮은 순</option><option value="name" ${partsSort==='name'?'selected':''}>이름 순</option></select></div>
-    ${F.learn ? '<p class="muted" style="margin:0 2px">이 문제에 쓰는 부품만 보여요</p>' : `<div class="ptabs">${[['src','광원'],['opt','렌즈 · 편광'],['laser','레이저 부품']].map(([c, t]) => `<button type="button" data-pcat="${c}" aria-pressed="${partsCat===c}">${t}</button>`).join('')}</div>`}
-    <div class="plist">${list.map(p => `<div class="pcard ${p.lock ? 'lock' : ''}" data-ptype="${p.type}" data-pval="${p.value ?? ''}" data-pname="${p.name}"><i style="background:${p.color}"></i><div><b>${p.name}</b><small>${p.lock ? '🔒 ' + p.lock : p.sub}</small></div><span>${p.price ? p.price + 'G' : ''}</span></div>`).join('')}</div>
-    <p class="muted" style="margin:0 2px">카드를 끌어서 작업대에 놓아요</p>`;
-}
 let fDrag = null;
 const fPlane = new THREE.Plane(V(0, 1, 0), -BEAM_Y);
 const fPlanePt = () => { const p = new THREE.Vector3(); return ray.ray.intersectPlane(fPlane, p) ? p : null; };
@@ -331,17 +316,6 @@ function startCardDrag(card, ev){
   ghost.traverse(o => { if (o.material){ o.material.transparent = true; o.material.opacity = Math.min(o.material.opacity ?? 1, .6); } });
   ghost.visible = false; fScene.add(ghost);
   fDrag = {mode:'new', it, ghost, sx:ev.clientX, sy:ev.clientY, card:true, pid:ev.pointerId};
-}
-function fDown(ev){
-  setRay(ev);
-  let root = null;
-  for (const h of ray.intersectObjects(fDynPicks, true)){ let o = h.object; while (o && !o.userData.pick) o = o.parent; if (o){ root = o; break; } }
-  if (!root) return;
-  const pick = root.userData.pick, sx = ev.clientX, sy = ev.clientY;
-  if (F.learn && pick.kind !== 'dummy'){ hint('문제 풀기에서는 오른쪽 창에 값을 넣어요'); return; }
-  if (F.learn && pick.kind === 'dummy'){ hint('문제의 표적 위치는 고정이에요'); return; }
-  if (pick.kind === 'free' || pick.kind === 'dummy') fDrag = {mode:'move', pick, sx, sy, moved:false};
-  else fDrag = {mode:'tap', pick, sx, sy};
 }
 function fMove(ev){
   if (!fDrag) return;
@@ -408,63 +382,6 @@ function setWall(w){ if (WALLS[w]) F.wall = w; }
 
 /* ═════════ 대장간 창 (부서) ═════════ */
 const DEPTS = [['research','연구부'],['design','설계부'],['test','실험부'],['craft','제작부']];
-function deptHead(){
-  return `<div class="sec"><div class="seg seg4">${DEPTS.map(([k, t]) => `<button type="button" data-dept="${k}" aria-pressed="${G.dept===k}">${t}</button>`).join('')}</div></div>`;
-}
-function forgePanel(){
-  if (G.dept === 'research') return researchPanel();
-  if (G.dept === 'craft') return craftPanel();
-  if (F.learn) return learnPanel();
-  if (G.dept === 'test') return testPanel();
-  const list = G.designs.filter(d => d.kind === F.kind);
-  $('panel').innerHTML = deptHead() + `
-    <div class="sec">
-      <div class="seg"><button type="button" data-act="learnOn" aria-pressed="false">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="true">자유 설계</button></div>
-      <div class="seg"><button type="button" data-fkind="tower" aria-pressed="${F.kind==='tower'}">탑 설계</button><button type="button" data-fkind="weapon" aria-pressed="${F.kind==='weapon'}">주인공 무기</button></div>
-      <h2>설계도 불러오기</h2>
-      <div class="chips">${list.map(d => `<button class="chip ${F.sourceId===d.id?'on':''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${d.name}</button>`).join('')}<button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div>
-    </div>
-    <div class="sec"><h2>경통 길이 · 길수록 비싸요</h2><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel===b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>
-      <p class="muted">${F.kind === 'weapon' ? '주인공 무기는 들고 다녀야 해서 40 cm까지예요. ' : ''}경통 안은 cm, 실험부 사격장은 m예요. 광원이 렌즈에서 멀수록(a가 클수록) 상의 배율 b/a가 작아져서 빛이 작게 모여요.</p></div>
-    <div class="sec"><h2>조합식</h2><div class="chips" id="fchips"></div></div>
-    <div class="sec" id="feditor"></div>
-    <div class="sec" id="fquick"></div>
-    <div class="sec" id="fsave"></div>`;
-  fRenderEditor();
-}
-function lensEditor(e){
-  return `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"></div>
-    <div class="num"><label for="nF">초점 거리 f (cm) · 1 m = 100 cm</label>
-      <div class="stepper"><button type="button" data-fstep="-1" aria-label="1 cm 줄이기">−</button><input id="nF" type="number" inputmode="decimal" value="${e.f}" min="1" max="9999" step="0.1"><span>cm</span><button type="button" data-fstep="1" aria-label="1 cm 늘리기">+</button></div>
-      <div class="fine">${[-100, -10, -.1, .1, 10, 100].map(s => `<button type="button" data-fstep="${s}">${s > 0 ? '+' : '−'}${Math.abs(s)}</button>`).join('')}</div>
-      <input id="sFl" type="range" min="0" max="4000" step="1" value="${Math.round(Math.log10(e.f)*1000)}" aria-label="초점 거리 크게 바꾸기"></div>`;
-}
-function fRenderEditor(){
-  const el = $('feditor'); if (!el) return;
-  const k = F.sel && F.sel.kind; let h = '';
-  if (k === 'source' && !fIsLaser()){
-    const S = SOURCES[F.source];
-    h = `<div class="ed-head"><h3>광원 · ${S.name}</h3></div>
-      <div class="seg">${LAMP_IDS.map(id => `<button type="button" aria-pressed="${F.source===id}" data-fsrc="${id}"><i style="background:${SOURCES[id].color}"></i>${SOURCES[id].name}</button>`).join('')}</div>
-      ${F.source === 'disp' ? `<h2>켜 둘 화소</h2><div class="seg">${Object.entries(PIX).map(([k2, p]) => `<button type="button" aria-pressed="${F.pix===k2}" data-fpix="${k2}">${p.color ? `<i style="background:${p.color}"></i>` : ''}${p.name}</button>`).join('')}</div>` : ''}
-      <div class="eq" id="fex"></div>`;
-  } else if (k === 'medium' && fIsLaser()){
-    h = `<div class="ed-head"><h3>매질 · ${MEDIA[F.medium].name}</h3></div>
-      <div class="seg">${MEDIA_LIST.filter(mediumOk).map(m => `<button type="button" aria-pressed="${F.medium===m.id}" data-fmed="${m.id}"><i style="background:${m.color}"></i>${m.nm}</button>`).join('')}</div><div class="eq" id="fex"></div>`;
-  } else if (k === 'pump' && fIsLaser()){
-    h = `<div class="ed-head"><h3>펌핑 램프</h3></div><div class="seg">${PUMPS.filter(pumpOk).map(q => `<button type="button" aria-pressed="${F.pump===q.lv}" data-fpump="${q.lv}">${q.label}</button>`).join('')}</div><div class="eq" id="fex"></div><canvas id="rplot" class="spec" aria-label="반사율과 출력 그래프"></canvas>`;
-  } else if (k === 'mirror' && fIsLaser()){
-    h = `<div class="ed-head"><h3>출력 거울</h3><span>심화 · 시험 범위 밖</span></div><div class="range"><label for="sR">반사율 R <b id="vR"></b></label><input id="sR" type="range" min="60" max="99" step="1" value="${Math.round(F.R*100)}"></div>
-      <canvas id="rplot" class="spec" aria-label="반사율과 출력 그래프"></canvas><p class="muted">R이 너무 낮으면 빛이 다 새어 나가 발진을 못 하고, 너무 높으면 안에만 갇혀서 밖으로 나오는 빛이 적어요. 그래서 중간 어딘가에 최고점이 있어요.</p><div class="eq" id="fex"></div>`;
-  } else if (k === 'barrel'){
-    h = `<div class="ed-head"><h3>경통 · ${F.barrel} cm</h3></div><p class="muted">위 '경통 길이'에서 바꿔요. 렌즈는 경통 안(1 ~ ${F.barrel - 1} cm)에만 놓을 수 있어요.</p>`;
-  } else if (k === 'free' && fSelFree()){
-    const e = fSelFree();
-    h = `<div class="ed-head"><h3>${fFreeName(e)}</h3><button class="rm" type="button" data-frm="free">빼기</button></div>` +
-      (e.type === 'pol' ? `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"></div><div class="range"><label for="sT">투과축 θ <b id="vT"></b></label><input id="sT" type="range" min="0" max="180" step="5" value="${e.theta}"></div>` : lensEditor(e)) + `<div class="eq" id="fex"></div>`;
-  } else h = `<div class="ed-head"><h3>부품을 눌러 보세요</h3></div><p class="muted">작업대 위 부품을 누르면 여기서 값을 바꿔요. 새 부품은 왼쪽 부품함에서 끌어다 경통 안에 놓아요. 맞히는 결과는 실험부에서 봐요.</p>`;
-  el.innerHTML = h; fRefresh();
-}
 function drawSpectrum(cv, d, W){
   if (!cv) return;
   const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(2, window.devicePixelRatio || 1); cv.width = w*r; cv.height = h*r;
@@ -521,55 +438,6 @@ function lensInfoHtml(e, inf){
   if (isFinite(a) && a > 0 && isFinite(b) && b > 0 && !fIsLaser()){ const m = b/a, s = +lampR(fDesign()).toFixed(2); extra = `<br>배율 b/a = ${r1(m)}배 → 상의 반지름 ≈ ${s} × ${r1(m)} = <b>${fmtLen(s*m)}</b>`; }
   return `1/a + 1/b = 1/f (f = ${fs > 0 ? '+' : '−'}${fmtF(e.f)})<br>a = ${aTxt}<br>b = ${bTxt}${extra}`;
 }
-function fRefresh(){
-  if (!$('fchips')) return;
-  const c = [], chip = (sel, text, on, miss) => `<button class="chip ${on?'on':''} ${miss?'miss':''}" type="button" data-fsel="${sel}">${text}</button>`;
-  if (fIsLaser()){
-    c.push(chip('medium', F.medium ? `${MEDIA[F.medium].name} ${MEDIA[F.medium].nm}nm` : '매질 ?', fIsSel('medium'), !F.medium));
-    c.push(chip('pump', F.pump ? PUMPS[F.pump-1].label : '펌핑 ?', fIsSel('pump'), !F.pump));
-    c.push(chip('mirror', `R ${Math.round(F.R*100)}%`, fIsSel('mirror')));
-  } else c.push(chip('source', SOURCES[F.source].name + (F.source === 'disp' && F.pix !== 'w' ? `(${PIX[F.pix].name})` : ''), fIsSel('source')));
-  c.push(chip('barrel', `경통 ${F.barrel}cm`, fIsSel('barrel')));
-  for (const e of F.free.slice().sort((a, b) => a.x - b.x)) c.push(chip(`free:${e.id}`, e.type === 'pol' ? `편광 ${e.theta}° @${e.x}cm` : `${e.type === 'convex' ? '볼록' : '오목'} f${fmtF(e.f).replace(' ', '')} @${e.x}cm`, fIsSel('free', e.id)));
-  $('fchips').innerHTML = c.join('<span class="bond"></span>');
-  const all = fTrace(1e6), d = fDesign();
-  const set = (id, v) => { const n = $(id); if (n) n.innerHTML = v; }, k = F.sel && F.sel.kind;
-  if (k === 'source' && !fIsLaser()){
-    const S = SOURCES[F.source];
-    set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>광원 반지름 ${S.s} cm · 광출력 ${srcPower(d)} mW · 전기 ${S.draw} ⚡/초` +
-      (F.source === 'disp' ? `<br>${F.pix === 'w' ? 'R 620 · G 535 · B 455 nm 세 화소를 다 켜요' : `${PIX[F.pix].name} 화소만 · ${PIX[F.pix].nm} nm · E = ${(1240/PIX[F.pix].nm).toFixed(2)} eV · 세기 ⅓`}` : ''));
-  } else if (k === 'medium' && fIsLaser()){
-    const E = 1240/MEDIA[F.medium].nm; set('fex', `E = hc/λ = 1240 / ${MEDIA[F.medium].nm} = <b>${E.toFixed(2)} eV</b> · 단색광`);
-  } else if (k === 'pump' && fIsLaser()){ set('fex', `왕복 이득 g₀ = ${Math.round(PUMPS[F.pump-1].g0*100)}% · 밀도 반전이 클수록 이득이 커요`); drawRPlot($('rplot')); }
-  else if (k === 'mirror' && fIsLaser()){ const T = 1 - F.R, g0 = PUMPS[F.pump-1].g0, p = fPower(); set('vR', `${Math.round(F.R*100)}%`); set('fex', `T = ${(T*100).toFixed(0)}% · 손실 ${LOSS*100}% → ${g0 > T + LOSS ? '<span class="ok">발진</span>' : '<span class="warn">발진 안 함</span>'} · 출력 ${p.toFixed(1)} mW`); drawRPlot($('rplot')); }
-  else if (k === 'free' && fSelFree()){
-    const e = fSelFree(), inf = all.info[e.id];
-    set('vX', `${e.x} cm`);
-    if (e.type === 'pol'){
-      set('vT', `${e.theta}°`);
-      const plates = F.free.filter(q => q.type === 'pol').sort((p, q) => p.x - q.x), s0 = srcOf(d).pol;
-      let pol = s0, t = 1; const lines = [s0 == null ? `${SOURCES[F.source].name}: 편광 안 된 빛(자연광)` : `${fIsLaser() ? '레이저' : SOURCES[F.source].name}: 처음부터 ${s0}° 선형 편광`];
-      for (const q of plates){ const v = pol == null ? .5 : cos2(q.theta - pol); t *= v; lines.push(`${q.x} cm 판 ${q.theta}°: ${pol == null ? '자연광 → ½' : `cos²(${q.theta}° − ${pol}°)`} = ${v.toFixed(3)} → 누적 <b>${t.toFixed(3)}</b>${q.id === e.id ? ' ◀' : ''}`); pol = q.theta; }
-      set('fex', lines.join('<br>'));
-    } else {
-      const nf = $('nF'); if (nf && document.activeElement !== nf) nf.value = e.f;
-      const sl = $('sFl'); if (sl) sl.value = Math.round(Math.log10(e.f)*1000);
-      set('fex', inf ? lensInfoHtml(e, inf) : '');
-    }
-  }
-  const p = fPower(), imgs = fImages();
-  set('fquick', `<h2>요약</h2><div class="rows">
-      <div class="row"><span>광출력</span><b>${p ? p.toFixed(1) : 0} mW</b></div>
-      <div class="row"><span>경통 출구 빔 반지름</span><b>${fReady() ? fmtLen(fTrace(F.barrel).w) : '-'}</b></div>
-      <div class="row"><span>${fIsLaser() ? '초점' : '광원의 상'} 위치</span><b>${imgs.length ? imgs.map(i => fmtLen(i.at)).join(', ') : '없음 (퍼지거나 평행)'}</b></div>
-      <div class="row"><span>전기</span><b>${fReady() ? drawOf(d).toFixed(2) : '-'} ⚡/초</b></div></div>
-    <button class="btn" type="button" data-dept="test">실험부에서 쏴 보기 →</button>`);
-  const ok = fReady() && p, src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null, isPreset = src && PRESETS.some(q => q.id === src.id);
-  let s = `<h2>설계도 저장</h2>`;
-  if (!ok) s += `<p class="muted">빛이 나와야 저장할 수 있어요.</p>`;
-  else s += `<p class="muted">저장은 무료예요. 실제 물건은 제작부에서 만들어요 (재료비 ${costOf(fDesign())}G · 작업량 ${workOf(fDesign())}).</p><div class="btns">${src && !isPreset ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
-  set('fsave', s);
-}
 /* 실험부 창: 표적 · 전기 계산 */
 function elecHtml(hit, foe, armor){
   if (!hit.v) return `<div class="eq"><span class="warn">0 · ${hit.why}</span>${hit.why === 'E < W' ? `<br>어떤 광자도 일함수 ${foe.W} eV를 못 넘어요. 세기를 올려도 소용없어요 → 진동수를 올려요.` : hit.why === '편광 차단' ? '<br>편광 방향과 갑옷 투과축이 수직이에요.' : ''}</div>`;
@@ -582,34 +450,6 @@ function elecHtml(hit, foe, armor){
     정지 전압 V₀ = E − W = <b>${hit.V0.toFixed(2)} V</b> · 저항 R = ${foe.R} kΩ<br>
     R에 생긴 전압 u가 역전압이 돼서 일부 전자만 넘어가요 → u = R·I(u)를 풀면 <b>u = ${hit.u.toFixed(2)} V</b>, I = ${hit.I < .01 ? hit.I.toFixed(4) : hit.I.toFixed(3)} mA (I₀의 ${pct}%)<br>${lim}<br>
     전력 P = u²/R = ${hit.P < .01 ? hit.P.toFixed(4) : hit.P.toFixed(3)} mW × ${DMG_K}${hit.scale !== 1 ? ` × ${hit.scale.toFixed(2)}` : ''} = <b>${hit.v.toFixed(1)}/초</b></div>`;
-}
-function testPanel(){
-  const foe = fFoe(), armor = fArmor();
-  $('panel').innerHTML = deptHead() + `
-    <div class="sec">
-      <div class="seg"><button type="button" data-act="learnOn" aria-pressed="false">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="true">자유 설계</button></div>
-      <div class="ed-head"><h3>시험 표적</h3><span>${F.kind === 'weapon' ? '주인공 무기' : '탑'} · 경통 ${F.barrel} cm</span></div>
-      <div class="seg">${foeEntries().map(([id, f]) => `<button type="button" aria-pressed="${F.dummy.foe===id}" data-ffoe="${id}"><i style="background:${f.color}"></i>${f.short}</button>`).join('')}</div>
-      ${F.dummy.foe === 'kn' ? `<div class="range"><label for="sA">기사 갑옷 투과축 <b id="vA">${armor}°</b></label><input id="sA" type="range" min="0" max="180" step="15" value="${armor}"></div>` : ''}
-      <div class="range"><label for="sD">표적 거리 <b id="vD">${F.dummy.x} m</b></label><input id="sD" type="range" min="1" max="100" step="1" value="${F.dummy.x}"></div>
-      <p class="muted">${foe.name} · 일함수 W = ${foe.W} eV · 저항 R = ${foe.R} kΩ${armor != null ? ` · 갑옷 ${armor}°` : ''}</p>
-    </div>
-    <div class="sec" id="fresult"></div>
-    <div class="sec"><button class="btn" type="button" data-dept="design">← 설계부에서 고치기</button></div>`;
-  fRefreshTest();
-}
-function fRefreshTest(){
-  const el = $('fresult'); if (!el) return;
-  const foe = fFoe(), armor = fArmor(), hit = fHit(), d = fDesign(), bd = fReady() ? band(d) : null;
-  const set = (id, v) => { const n = $(id); if (n) n.innerHTML = v; };
-  set('vD', `${F.dummy.x} m`); set('vA', `${armor ?? ''}°`);
-  el.innerHTML = `<h2>결과 · ${foe.name} @ ${F.dummy.x} m</h2>
-    <div class="big"><b class="${hit.v ? '' : 'zero'}">${hit.v ? hit.v.toFixed(1) : `0 · ${hit.why}`}</b><span>초당 데미지</span></div>
-    ${elecHtml(hit, foe, armor)}
-    ${fReady() ? `<h2>거리별 데미지 · 주황 = 전압 포화</h2><canvas id="dplot" class="spec" aria-label="거리별 데미지"></canvas>
-    <h2>스펙트럼 · 빨간 선 = 일함수</h2><canvas id="spec" class="spec" aria-label="광원 스펙트럼"></canvas><p class="muted">선 오른쪽 광자만 전자를 떼어 내요. 선에서 멀수록 정지 전압이 커요.</p>` : ''}
-    <div class="rows"><div class="row"><span>빛이 가장 잘 모이는 구간</span><b>${bd ? `${bd[0]}–${bd[1]} m` : '-'}</b></div><div class="row"><span>전기</span><b>${fReady() ? drawOf(d).toFixed(2) : '-'} ⚡/초</b></div></div>`;
-  if (fReady()){ drawDistPlot($('dplot')); drawSpectrum($('spec'), d, foe.W); }
 }
 function autoName(d){
   const lens = d.els.find(e => e.type !== 'pol'), pol = hasPol(d), base = isLaser(d) ? MEDIA[d.medium].name : srcOf(d).name;
@@ -673,40 +513,7 @@ function rangeQs(){
   ];
 }
 function startExam(){ const pool = LASER_QS.slice().sort(() => Math.random() - .5).slice(0, 3); exam = pool.map(q => ({q:q.q, a:q.a, opts:[q.a, ...q.w].sort(() => Math.random() - .5), pick:null})); researchPanel(); }
-function researchPanel(){
-  const card = r => { const done = G.research[r.id], locked = r.req && !G.research[r.req], needExam = r.exam && !G.laserExam;
-    let btn = '';
-    if (!done){
-      if (locked) btn = `<button class="btn" type="button" disabled>먼저: ${RESEARCH.find(q => q.id === r.req).name}</button>`;
-      else if (needExam) btn = exam ? '' : `<button class="btn primary" type="button" data-act="exam">자격 시험 보기 (3문제)</button>`;
-      else btn = `<button class="btn primary" type="button" data-research="${r.id}" ${G.gold >= r.cost ? '' : 'disabled'}>${G.gold >= r.cost ? `연구하기 · ${r.cost}G` : `골드 부족 · ${r.cost}G`}</button>`;
-    }
-    const ex = r.exam && exam && !G.laserExam ? `<div class="exam">${exam.map((q, i) => `<p>${i+1}. ${q.q}</p>${q.opts.map((o, j) => `<button type="button" class="opt ${q.pick===j?'on':''}" data-exq="${i}:${j}">${o}</button>`).join('')}`).join('')}<button class="btn primary" type="button" data-act="examSubmit" ${exam.every(q => q.pick != null) ? '' : 'disabled'}>제출</button></div>` : '';
-    return `<div class="bpcard ${done ? 'done' : ''}"><div class="bph"><b>${r.name}</b><span>${done ? '완료' : r.unit}</span></div>${BP_ART[r.art] || ''}<p>${r.desc}</p>${btn}${ex}</div>`; };
-  $('panel').innerHTML = deptHead() + `<div class="sec"><div class="ed-head"><h3>연구부</h3><span>레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm</span></div>
-    ${RESEARCH.map(card).join('')}
-    <p class="muted">레이저는 자격 시험(23번 레이저 내용 3문제)을 통과해야 연구할 수 있어요.</p></div>`;
-}
 /* ═════════ 제작부 ═════════ */
-function craftPanel(){
-  const inv = {}; for (const it of G.inventory){ const k = it.design.name + '|' + it.design.kind; (inv[k] = inv[k] || {d:it.design, items:[]}).items.push(it); }
-  const slotsFree = craftSlots() - G.craft.length;
-  const designs = G.designs.filter(d => d.kind === 'tower' || d.kind === 'weapon');
-  $('panel').innerHTML = deptHead() + `<div class="sec"><div class="ed-head"><h3>제작부</h3><span>칸 ${G.craft.length}/${craftSlots()} · 밤마다 작업량 ${craftSpeed()}</span></div>
-      <h2>제작 중</h2>
-      ${G.craft.length ? G.craft.map(j => `<div class="job"><div class="row" style="border:0"><span><b style="color:var(--ink);font-family:var(--f-body)">${j.design.name}</b></span><b>${Math.max(1, Math.ceil((j.need - j.done)/craftSpeed()))}밤 남음</b></div><div class="bar"><i style="width:${Math.round(j.done/j.need*100)}%"></i></div></div>`).join('') : '<p class="muted">비어 있어요. 아래 설계도에서 제작을 시작하세요. 밤(웨이브)이 지나야 완성돼요.</p>'}
-      <h2>창고</h2>
-      ${Object.keys(inv).length ? Object.values(inv).map(g => `<div class="row"><span>${g.d.kind === 'weapon' ? '무기' : '탑'} · ${g.d.name}</span>${g.d.kind === 'weapon' ? `<span class="btns"><b>${g.items.length}개</b><button class="btn" type="button" data-equip="${g.items[0].uid}">주인공 장착</button></span>` : `<b>${g.items.length}개</b>`}</div>`).join('') : '<p class="muted">완성된 물건이 없어요.</p>'}
-      <div class="row"><span>장착 중인 무기</span><b>${G.weapon.name}</b></div>
-      <p class="muted">무기는 훈련소에서 쫄병에게 나눠 줄 수도 있어요.</p>
-    </div>
-    <div class="sec"><h2>설계도</h2><div class="bps">${designs.map(d => { const c = costOf(d), nights = Math.ceil(workOf(d)/craftSpeed()), lock = needsLaser(d);
-      return `<div class="bp" style="cursor:default"><div class="bp-h"><i style="background:${beamColor(d)}"></i><b>${d.name}</b><span class="cost">${c}G</span></div>
-        <div class="bp-f">${d.kind === 'weapon' ? '무기 · ' : ''}${formula(d)}</div>
-        <div class="band">작업량 ${workOf(d)} → <b>${nights}밤</b> · 전기 ${drawOf(d).toFixed(2)} ⚡/초</div>
-        <button class="btn primary" type="button" data-craft="${d.id}" ${!lock && slotsFree > 0 && G.gold >= c ? '' : 'disabled'}>${lock ? '🔒 연구 필요' : slotsFree <= 0 ? '제작 칸이 꽉 찼어요' : G.gold < c ? '골드 부족' : '제작 시작'}</button></div>`; }).join('')}</div></div>
-    ${upgradeSec('craft', '제작부 업그레이드')}`;
-}
 function upgradeSec(b, title){
   return `<div class="sec"><h2>${title}</h2>${Object.entries(UPG).filter(([, u]) => u.b === b).map(([id, u]) => { const lv = up(id), max = lv >= u.max, c = max ? 0 : u.cost(lv);
     if (u.req && !labOk(u.req)) return `<div class="row"><span><b style="color:var(--ink);font-family:var(--f-body)">${u.name}</b><br>🔒 발전단지 광전 연구: ${LAB_NAMES[u.req]}</span><b>잠김</b></div>`;
