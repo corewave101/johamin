@@ -172,6 +172,22 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(Math.abs(f.lampWaist(big).z - 80) < 1, '상이 경통보다 크면 출구가 가장 가는 곳이에요');
     for (const d of [bad, img]) check(f.lampW(d, 0) <= f.lampR(d) + 1e-9, '램프 면 빔 = 램프 반지름 이하');
   }
+  // 7.0 집광 부품(반사갓 · 집광 렌즈): 에텐듀 보존 · 다발은 부품 출구 상자에서 시작 · 직접 쏜 광선과 같음 · 배터리 10배
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampOptics, condR, condZ, apR, lampR, traceD, batteryCap, CONDS, hitD, FOES};')(ctx); const f = ctx.f;
+    check(f.batteryCap() === 1000, `배터리 기본 용량은 1000 ⚡ (지금 ${f.batteryCap()})`);
+    for (const cond of ['refl', 'asph']) for (const [inch, ls, cr] of [[2, .5, 2.54], [10, 2.5, 8], [4, 1, null]]){
+      const d = {kind:'tower', source:'bulb', barrel:80, inch, ls, wall:'black', cond, cr, els:[{type:'convex', x:60, f:50}, {type:'concave', x:70, f:40}]};
+      const o = f.lampOptics(d), b = f.lampBundle(d), C = f.CONDS[cond];
+      check(Math.abs(o.rc*o.uo - ls*C.sinC) < 1e-9 && o.rc <= f.apR(d) + 1e-9 && o.rc >= Math.min(f.apR(d), ls), `${C.name}: 입구 × 퍼짐 = 램프 r × sinθ (에텐듀)`);
+      check(Math.abs(o.core - o.base*C.frac) < 1e-6 && b.vig <= 1 + 1e-9 && f.lampW(d, 80) <= f.apR(d) + 1e-9, `${C.name}: 모은 빛 = 램프 빛 × ${C.frac.toFixed(2)} · 출구 빔은 경통 안`);
+      let rnd = 11; const R = () => (rnd = (rnd*16807) % 2147483647)/2147483647, a = f.apR(d), z0 = f.condZ(d);
+      let n = 0, w = 0; const N = 40000;
+      for (let i = 0; i < N; i++){ let y = (2*R() - 1)*o.rc, u = (2*R() - 1)*o.uo, z = z0, ok = true;
+        for (const e of [...d.els, {x:80, exit:true}]){ y += u*(e.x - z); z = e.x; if (Math.abs(y) > a){ ok = false; break; } if (!e.exit) u += (e.type === 'convex' ? -1 : 1)*y/e.f; }
+        if (ok){ n++; w = Math.max(w, Math.abs(y + u*1000)); } }
+      check(Math.abs((n/N)**2 - b.vig) < .02 + .03*b.vig && w <= f.lampW(d, 1080)*1.0001 && w > f.lampW(d, 1080)*.9, `${C.name}: 다각형 = 직접 쏜 광선 (×${b.vig.toFixed(3)} vs ${((n/N)**2).toFixed(3)})`);
+    }
+  }
   // 6.4 몸 전체 판정: 빛이 몸 반지름 안에 다 들어가면 100%, 상이 커도 몸에 걸친 만큼 맞는다
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt};')(ctx); const f = ctx.f;
     const led = f.PRESETS.find(d => d.id === 'ledT');

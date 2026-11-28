@@ -281,6 +281,7 @@ document.addEventListener('click', ev => {
   if (ds.fbar){ setBarrel(+ds.fbar); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
   if (ds.finch){ setInch(+ds.finch); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
   if (ds.fwall){ setWall(ds.fwall); F.sel = {kind:'barrel'}; fSync(); renderAll(); return; }
+  if (ds.fcond !== undefined && G.mode === 'forge'){ F.cond = ds.fcond || null; fPushOut(); F.sel = {kind:'source'}; fSync(); renderAll(); return; }   // 7.0 집광 부품
   if (ds.fpix){ F.pix = ds.fpix; fChanged(true); return; }
   if (ds.fstep){ const e = fSelFree(); if (!e) return; e.f = clamp(r1(e.f + +ds.fstep), 1, 9999); fChanged(false); return; }
   if (ds.form){ applyForm(ds.form); renderAll(); return; }
@@ -355,8 +356,9 @@ document.addEventListener('input', ev => {
   if (G.mode !== 'forge') return;
   const e = fSelFree();
   if (t.id === 'sR') F.R = +t.value/100;
-  else if (t.id === 'sX' && e) e.x = clamp(+t.value, 1, F.barrel - 1);
-  else if (t.id === 'sLs') F.ls = clamp(+t.value, LS_MIN, apR(fDesign()));   // 7.0 램프 반지름
+  else if (t.id === 'sX' && e) e.x = clamp(+t.value, fMinX(), F.barrel - 1);
+  else if (t.id === 'sCr'){ F.cr = clamp(+t.value, .1, apR(fDesign())); fPushOut(); }   // 7.0 집광 부품 입구 반지름
+  else if (t.id === 'sLs'){ F.ls = clamp(+t.value, LS_MIN, apR(fDesign())); fPushOut(); }   // 7.0 램프 반지름
   else if (t.id === 'nF' && e){ if (t.value === '' || isNaN(+t.value) || +t.value <= 0) return; e.f = clamp(r1(+t.value), 1, 9999); }
   else if (t.id === 'sFl' && e) e.f = clamp(r1(Math.pow(10, +t.value/1000)), 1, 9999);
   else if (t.id === 'sT' && e) e.theta = +t.value;

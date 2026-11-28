@@ -367,6 +367,7 @@ window.fRenderEditor = function(){
     const S = SOURCES[F.source];
     h = `<div class="ed-head"><h3>광원 · ${S.name}</h3><span>0 cm</span></div>
       ${lampSizeHtml()}
+      ${condHtml()}
       ${F.source === 'disp' ? `<h2>켜 둘 화소</h2><div class="seg">${Object.entries(PIX).map(([k2, p]) => `<button type="button" aria-pressed="${F.pix === k2}" data-fpix="${k2}">${p.color ? `<i style="background:${p.color}"></i>` : ''}${p.name}</button>`).join('')}</div>` : ''}
       ${calcBox()}<p class="muted">다른 광원은 선반에서 끌어다 놓아요.</p>`;
   } else if (k === 'medium' && fIsLaser()){
@@ -381,7 +382,7 @@ window.fRenderEditor = function(){
   } else if (k === 'free' && fSelFree()){
     const e = fSelFree();
     h = `<div class="ed-head"><h3>${fFreeName(e)}</h3><button class="rm" type="button" data-frm="free">빼기</button></div>` +
-      `<div class="crow"><span>위치</span><input id="sX" type="range" min="1" max="${F.barrel - 1}" step="1" value="${e.x}"><b id="vX"></b></div>` +
+      `<div class="crow"><span>위치</span><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"><b id="vX"></b></div>` +
       (e.type === 'pol' ? `<div class="crow"><span>θ</span><input id="sT" type="range" min="0" max="180" step="5" value="${e.theta}"><b id="vT"></b></div>`
         : `<div class="crow"><span>f</span><div class="stepper sm"><button type="button" data-fstep="-1" aria-label="1 cm 줄이기">−</button><input id="nF" type="number" inputmode="decimal" value="${e.f}" min="1" max="9999" step="0.1"><span>cm</span><button type="button" data-fstep="1" aria-label="1 cm 늘리기">+</button></div></div>
            <div class="crow"><span></span><input id="sFl" type="range" min="0" max="4000" step="1" value="${Math.round(Math.log10(e.f)*1000)}" aria-label="초점 거리 크게 바꾸기"><b></b></div>`) + calcBox();
@@ -424,6 +425,13 @@ function barHtml(){
   return `<h2>길이 · 길수록 비싸요</h2>${lenSeg}<h2>구경(안지름) · 10″ 넘는 건 대형 무기 공방</h2>${inSeg}<h2>벽</h2>${wallSeg}
     <p class="muted">${fIsLaser() ? '레이저는 빔이 가늘어서 구경 · 벽 영향이 거의 없어요.' : F.wall === 'mirror' ? '거울: 벽에 닿은 빛이 튕겨 살지만 비스듬히 번져요(가까운 적 · 큰 적에만 쓸모).' : '흡수: 렌즈 테두리 밖 빛은 벽에서 사라져요. 멀리 맞히려면 구경을 키워요.'}</p>`;
 }
+/* 7.0 집광 부품 (램프에 붙임): 없음 · 반사갓 · 집광 렌즈 + 입구 반지름 */
+function condHtml(){
+  const d = fDesign(), C = condOf(d), a = apR(d), lo = Math.min(a, lampR(d)*1.05);
+  return `<h2>집광 부품 <span class="muted">램프에 붙여 비스듬한 빛까지 모아요</span></h2><div class="seg">${[['', '없음', ''], ...Object.entries(CONDS).map(([k, c]) => [k, c.name, `+${c.price}G`])].map(([k, n, p]) => `<button type="button" aria-pressed="${(F.cond || '') === k}" data-fcond="${k}">${n}</button>`).join('')}</div>` +
+    (C ? `<div class="range"><label for="sCr">입구 반지름 <b id="vCr">${condR(d).toFixed(1)} cm</b></label><span class="rng"><input id="sCr" type="range" min="${lo.toFixed(2)}" max="${a.toFixed(2)}" step="0.1" value="${condR(d)}"><span class="rng-e"><i>좁게 · 넓게 퍼짐</i><i>넓게 · 덜 퍼짐</i></span></span></div><p class="muted" id="crInfo">${condInfo(d)}</p>` : '');
+}
+const condInfo = d => { const o = lampOptics(d); return o.cond ? `${o.cond.name} ${o.cond.price}G · ${o.cond === CONDS.refl ? '45° ~ 90°로 나가는 빛을 거울로 꺾어요(45° 안쪽은 그대로 퍼짐)' : '50° 안쪽 빛을 받아 앞으로 모아요'} → 램프 빛의 <b>${Math.round(o.cond.frac*100)}%</b>를 모아서 반지름 ${o.rc.toFixed(1)} cm · 퍼짐 기울기 <b>${o.uo.toFixed(3)}</b>로 내보내요. 입구 × 퍼짐 = 램프 반지름 × sinθ라서 입구를 넓혀야 덜 퍼져요(에텐듀 보존).` : ''; };
 function lampSizeHtml(){
   const a = apR(fDesign());
   return `<div class="range"><label for="sLs">램프 반지름 <b id="vLs">${F.ls.toFixed(1)} cm</b></label><span class="rng"><input id="sLs" type="range" min="${LS_MIN}" max="${a.toFixed(2)}" step="0.1" value="${F.ls}"><span class="rng-e"><i>${LS_MIN} cm</i><i>${a.toFixed(1)} cm · 경통</i></span></span></div><p class="muted" id="lsInfo">${lampSizeInfo(fDesign())}</p>`;
@@ -434,7 +442,8 @@ const lampSizeInfo = d => `빛 · 전기는 램프 넓이(r²)에 비례 → ${l
 function lampCalc(d){
   const o = lampOptics(d), b = lampBundle(d), tr = traceD(d, 100), wz = lampWaist(d), B = b.B, at = m => fmtLen(lampW(d, m*100));
   const waist = wz.z - B < 1 ? '출구에서 바로 퍼져요' : wz.z > 5e5 ? '거의 평행하게 나가요' : `광원에서 ${fmtLen(wz.z)} · 반지름 <b>${fmtLen(wz.w)}</b>`;
-  return `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · 첫 렌즈 x₁ = ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>` +
+  return (o.cond ? `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · ${o.cond.name} 입구 ${o.rc.toFixed(1)} cm (깊이 ${o.z0.toFixed(1)} cm)<br>모은 빛 = 램프 빛 × ${o.cond.frac.toFixed(2)} → <b>${o.core.toFixed(0)} mW</b> · 퍼짐 기울기 uₒ = 램프 r × sinθ ÷ 입구 = ${o.uo.toFixed(3)}`
+    : `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · 첫 렌즈 x₁ = ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>`) +
     `<br>광선마다 렌즈 · 출구에서 높이 |y| ≤ a인지 재요 (근축 전달 행렬) → 끝까지 사는 몫 ×${b.vig.toFixed(b.vig < .01 ? 4 : 2)} = <b>${(o.core*b.vig).toFixed(o.core*b.vig < 10 ? 1 : 0)} mW</b>${b.vig < .995 ? (wallOf(d) === 'mirror' ? ' (나머지는 벽에서 튕겨 번짐)' : ' (나머지는 경통 벽에 먹힘)') : ''}` +
     `<br>출구 빔 반지름 <b>${fmtLen(lampW(d, B))}</b> · 가장 가는 곳 ${waist}<br>반지름 · 10 m ${at(10)} · 30 m ${at(30)} · 60 m ${at(60)}` +
     (tr.halo ? `<br>거울 벽에서 튕긴 빛 +${tr.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 비스듬히 번져요` : '') + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
@@ -444,7 +453,7 @@ window.fRefresh = function(){
   if (G.mode !== 'forge' || G.dept !== 'design' || F.learn) return;
   const all = fTrace(1e6), d = fDesign(), set = (id, v) => { const n = $(id); if (n) n.innerHTML = v; }, k = F.sel && F.sel.kind;
   if (k === 'source' && !fIsLaser()){
-    const S = SOURCES[F.source]; set('vLs', `${F.ls.toFixed(1)} cm`); set('lsInfo', lampSizeInfo(d));
+    const S = SOURCES[F.source]; set('vLs', `${F.ls.toFixed(1)} cm`); set('lsInfo', lampSizeInfo(d)); if (condOf(d)){ set('vCr', `${condR(d).toFixed(1)} cm`); set('crInfo', condInfo(d)); }
     set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>${lampCalc(d)}` +
       (F.source === 'disp' ? `<br>${F.pix === 'w' ? 'R 620 · G 535 · B 455 nm 세 화소를 다 켜요' : `${PIX[F.pix].name} 화소만 · ${PIX[F.pix].nm} nm · E = ${(1240/PIX[F.pix].nm).toFixed(2)} eV · 세기 ⅓`}` : ''));
   } else if (k === 'barrel'){ set('fex', fIsLaser() ? `레이저 빔(반지름 ${SOURCES.laser.r0} cm)은 ${F.inch}″ 경통(반지름 ${+apR(d).toFixed(2)} cm)에 안 걸려요` : lampCalc(d));

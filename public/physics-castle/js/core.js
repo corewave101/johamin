@@ -117,14 +117,33 @@ const apR = d => inchOf(d)*INCH_CM/2;
 const lampR = d => clamp(d.ls ?? LS_REF, LS_MIN, apR(d));
 const wallOf = d => d.wall === 'mirror' ? 'mirror' : 'black';
 const gAcc = u => u*u/(1 + u*u);   // sin²θ (tanθ = u)
-const firstLensX = d => { const e = d.els.find(q => q.type !== 'pol'); return e ? e.x : barrelOf(d); };
+/* 7.0 램프에 붙이는 집광 부품 (사용자: "거울 각도 조정 부품, 집광 렌즈 그런 거 전구에 붙여서 50도 빛 같은 거 모으게")
+   반사갓: 램프 둘레 45°~90°로 나가는 빛을 거울(R)로 앞으로 꺾는다. 45° 안쪽 빛은 그대로 넓게 나간다(번진 빛)
+   집광 렌즈: 램프 바로 앞 큰 비구면 렌즈가 50° 안쪽 빛을 받아 앞으로 모은다(투과 T)
+   둘 다 출구(입구 반지름 r꼴)에서 반지름 rc · 퍼짐 기울기 uₒ인 빛 다발을 낸다. 에텐듀(빛 다발의 넓이 × 각) 보존: rc · uₒ = 램프 반지름 × sinθ꼴
+   → 입구를 넓게 하면 덜 퍼지지만, 빛이 램프보다 더 밝아지지는 않는다(먼 적에는 여전히 구경이 정한다) */
+const CONDS = {
+  refl:{name:'반사갓', price:30, frac:(1 - Math.sin(rad(45))**2)*.9, sinC:1, spill:Math.sin(rad(45))**2, depth:.8},
+  asph:{name:'집광 렌즈', price:45, frac:Math.sin(rad(50))**2*.92, sinC:Math.sin(rad(50)), spill:0, depth:.9},
+};
+const condOf = d => (!isLaser(d) && d.cond && CONDS[d.cond]) || null;
+const condR = d => { const a = apR(d), ls = lampR(d); return clamp(d.cr ?? Math.max(ls*1.5, a*.8), Math.min(a, ls*1.05), a); };   // 입구 반지름 (램프보다 조금 크고 경통 이하)
+const condZ = d => condOf(d) ? +(condR(d)*condOf(d).depth).toFixed(2) : 0;   // 부품 깊이 = 다발이 시작하는 곳 (cm)
+const firstLensX = d => { const z0 = condZ(d), e = d.els.find(q => q.type !== 'pol' && q.x > z0); return e ? e.x : barrelOf(d); };
 /* 램프 광학: 모은 빛(core) · 번진 빛(halo) · 시작 광선 */
 function lampOptics(d){
   const s = srcOf(d), a = apR(d), ls = lampR(d), x1 = Math.max(1, firstLensX(d)), u = a/x1;
   const base = s.out*(ls/LS_REF)**2/gAcc(U_REF)*(d.source === 'disp' && d.pix && d.pix !== 'w' ? 1/3 : 1);
-  let halo = 0, hu2 = 0;
+  let halo = 0, hu2 = 0; const C = condOf(d);
+  if (C){   // 집광 부품: 모은 빛 = base × frac. 반사갓의 45° 안쪽 빛 · 집광 렌즈가 못 받은 빛은 거울 벽이면 튕겨서 번진 빛, 흡수 벽이면 사라진다
+    const z0 = condZ(d), rc = condR(d), uo = ls*C.sinC/rc, lost = C.spill + (1 - C.sinC**2);
+    let hu = 1, ud = a/Math.max(1, barrelOf(d) - z0);
+    if (wallOf(d) === 'mirror') halo = base*lost*R_WALL;
+    else if (C.spill){ halo = base*Math.min(C.spill, gAcc(ud)); hu = ud; }   // 흡수 벽: 반사갓 안쪽 빛 중 출구까지 곧장 가는 것만
+    return {core:base*C.frac, halo, hu:halo > 0 ? hu : 0, u:uo, a, ls, x1, cond:C, rc, uo, z0, base};
+  }
   if (wallOf(d) === 'mirror') for (let k = 1; k < 80; k++){ const r = R_WALL**k; if (r < 1e-3) break; const u0 = (2*k - 1)*u, u1 = (2*k + 1)*u, dp = base*r*(gAcc(u1) - gAcc(u0)); halo += dp; hu2 += dp*(k*2*u)**2; }
-  return {core:base*gAcc(u), halo, hu:halo > 0 ? Math.sqrt(hu2/halo) : 0, u, a, ls, x1};
+  return {core:base*gAcc(u), halo, hu:halo > 0 ? Math.sqrt(hu2/halo) : 0, u, a, ls, x1, base};
 }
 /* 레이저 시작 광선 두 개 (cm · 기울기): A = 허리 반지름 r0에서 평행, B = 가운데에서 발산각 th. 빔 반지름 ≈ |A| + |B| */
 function rayStart(d){ const s = srcOf(d); if (isLaser(d)) return {ay:s.r0, au:0, by:0, bu:s.th}; const o = lampOptics(d); return {ay:0, au:o.u, by:o.ls, bu:-o.ls/o.x1}; }
@@ -134,8 +153,8 @@ function rayStart(d){ const s = srcOf(d); if (isLaser(d)) return {ay:s.r0, au:0,
    → (y₀, u₀) 평면에서 지나가는 광선 = 볼록 다각형. 어느 거리든 빔 반지름 = 다각형 꼭짓점 광선 높이의 최댓값 (정확)
    첫 렌즈(없으면 출구)까지만 따진 다각형 P₁ 대비 넓이 비 = 한 단면의 통과율 → 원통이라 제곱 = 뒤쪽에서 벽에 먹힌 뒤 남는 몫(vig) */
 function lampMats(d){
-  const B = barrelOf(d), els = d.els.filter(e => e.type !== 'pol' && e.x <= B).slice().sort((p, q) => p.x - q.x), planes = [];
-  let M = [1, 0, 0, 1], pos = 0;
+  const z0 = condZ(d), B = barrelOf(d), els = d.els.filter(e => e.type !== 'pol' && e.x > z0 && e.x <= B).slice().sort((p, q) => p.x - q.x), planes = [];
+  let M = [1, 0, 0, 1], pos = z0;   // 집광 부품이 있으면 그 출구(z0)에서 시작
   const go = L => { M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; };
   for (const e of els){ go(e.x - pos); pos = e.x; planes.push({x:e.x, m:M.slice()}); const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
   go(B - pos); planes.push({x:B, m:M.slice(), exit:true});
@@ -151,22 +170,24 @@ const clipPlane = (poly, m, a) => clipHalf(clipHalf(poly, m[0], m[1], a), -m[0],
 const polyArea = p => Math.abs(p.reduce((s, P, i) => { const Q = p[(i + 1)%p.length]; return s + P[0]*Q[1] - Q[0]*P[1]; }, 0))/2;
 const bundleCache = new Map();
 function lampBundle(d){
-  const a = apR(d), ls = lampR(d), key = `${ls}|${a}|${barrelOf(d)}|${wallOf(d)}|${d.els.map(e => `${e.type}${e.x}:${e.f}`).join(',')}`;
+  const a = apR(d), ls = lampR(d), C = condOf(d), key = `${ls}|${a}|${barrelOf(d)}|${wallOf(d)}|${d.cond || ''}${C ? condR(d) : ''}|${d.els.map(e => `${e.type}${e.x}:${e.f}`).join(',')}`;
   const hit = bundleCache.get(key); if (hit) return hit;
-  const {planes, exit, B} = lampMats(d), x1 = Math.max(1, planes[0].x), U = (a + ls)/x1*1.001;
-  const P1 = clipPlane([[-ls, -U], [ls, -U], [ls, U], [-ls, U]], planes[0].m, a);
-  let P = P1; for (const pl of planes.slice(1)) if (P.length) P = clipPlane(P, pl.m, a);
+  const {planes, exit, B} = lampMats(d), z0 = condZ(d), x1 = Math.max(1, planes[0].x);
+  let P1, from;
+  if (C){ const rc = condR(d), uo = ls*C.sinC/rc; P1 = [[-rc, -uo], [rc, -uo], [rc, uo], [-rc, uo]]; from = 0; }   // 부품 출구의 빛 다발 = 상자 (반지름 rc · 기울기 ±uₒ)
+  else { const U = (a + ls)/x1*1.001; P1 = clipPlane([[-ls, -U], [ls, -U], [ls, U], [-ls, U]], planes[0].m, a); from = 1; }
+  let P = P1; for (const pl of planes.slice(from)) if (P.length) P = clipPlane(P, pl.m, a);
   const A1 = polyArea(P1), vig = A1 > 0 ? (polyArea(P)/A1)**2 : 0;
   const ex = v => ({y:exit[0]*v[0] + exit[1]*v[1], u:exit[2]*v[0] + exit[3]*v[1]});
-  const out = {P, P1, vig, exitV:P.map(ex), spillU:Math.max(0, ...P1.map(v => Math.abs(ex(v).u))), planes, exit, B, a, ls, x1};
+  const out = {P, P1, vig, exitV:P.map(ex), spillU:Math.max(0, ...P1.map(v => Math.abs(ex(v).u))), planes, exit, B, a, ls, x1, z0, from};
   if (bundleCache.size > 300) bundleCache.clear(); bundleCache.set(key, out);
   return out;
 }
 /* 램프 면에서 z(cm)까지 전달 행렬 (경통 밖은 출구 행렬 + 직진) */
 function lampMatAt(d, z){
   const b = lampBundle(d); if (z >= b.B){ const L = z - b.B, M = b.exit; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; }
-  let M = [1, 0, 0, 1], pos = 0;
-  for (const e of d.els.filter(e => e.type !== 'pol' && e.x < z).sort((p, q) => p.x - q.x)){ const L = e.x - pos; M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; pos = e.x; const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
+  let M = [1, 0, 0, 1], pos = b.z0; if (z <= b.z0) return M;
+  for (const e of d.els.filter(e => e.type !== 'pol' && e.x > b.z0 && e.x < z).sort((p, q) => p.x - q.x)){ const L = e.x - pos; M = [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]]; pos = e.x; const p = e.type === 'convex' ? -1/e.f : 1/e.f; M = [M[0], M[1], M[2] + p*M[0], M[3] + p*M[1]]; }
   const L = z - pos; return [M[0] + L*M[2], M[1] + L*M[3], M[2], M[3]];
 }
 /* 램프가 낸 빛 중 경통 안 z까지 벽에 안 먹히고 온 몫 (렌즈와 상관없이 · 그림용). 점광원 람베르트: 각 θ 안의 몫 = sin²θ
@@ -182,7 +203,8 @@ function lampSlice(d, z){
   const b = lampBundle(d);
   if (z >= b.B) return {w:lampW(d, z), f:b.vig};
   let P = b.P1; const A1 = polyArea(b.P1);
-  if (z > b.planes[0].x){ for (const pl of b.planes.slice(1)) if (pl.x < z && P.length) P = clipPlane(P, pl.m, b.a); if (P.length) P = clipPlane(P, lampMatAt(d, z), b.a); }
+  if (b.from === 0 && z <= b.z0) return {w:condR(d), f:1};   // 집광 부품 안
+  if (z > (b.from ? b.planes[0].x : b.z0)){ for (const pl of b.planes.slice(b.from)) if (pl.x < z && P.length) P = clipPlane(P, pl.m, b.a); if (P.length) P = clipPlane(P, lampMatAt(d, z), b.a); }
   const M = lampMatAt(d, z);
   return {w:P.reduce((w, v) => Math.max(w, Math.abs(M[0]*v[0] + M[1]*v[1])), 0), f:A1 > 0 ? (polyArea(P)/A1)**2 : 0};
 }
@@ -297,12 +319,13 @@ const ELITE_FOES = {};
 const foeOf = e => !e.elite ? FOES[e.type] : (ELITE_FOES[e.type] = ELITE_FOES[e.type] || Object.assign({}, FOES[e.type], {rb:FOES[e.type].rb*1.45}));
 function band(d){ let mx = 0; const f = []; for (let m = 1; m <= 100; m++){ f[m] = fracAt(d, m); mx = Math.max(mx, f[m]); } let lo = null, hi = null; for (let m = 1; m <= 100; m++) if (f[m] >= mx/2){ if (lo == null) lo = m; hi = m; } return lo == null ? null : [lo, hi]; }
 const inchPrice = d => ([...FORGE_INCH, ...SIEGE_INCH].find(q => q.in === inchOf(d)) || {price:0}).price;
-function costOf(d){ let c = (isLaser(d) ? MEDIA[d.medium].price + PUMPS[d.pump-1].price + PRICE.mirror : srcOf(d).price) + barrelPrice(barrelOf(d)) + inchPrice(d) + (wallOf(d) === 'mirror' ? WALLS.mirror.price : 0); for (const e of d.els) c += PRICE[e.type]; return c; }
+function costOf(d){ let c = (isLaser(d) ? MEDIA[d.medium].price + PUMPS[d.pump-1].price + PRICE.mirror : srcOf(d).price) + barrelPrice(barrelOf(d)) + inchPrice(d) + (wallOf(d) === 'mirror' ? WALLS.mirror.price : 0) + (condOf(d) ? condOf(d).price : 0); for (const e of d.els) c += PRICE[e.type]; return c; }
 function workOf(d){ return srcOf(d).work + .5*d.els.length + (barrelOf(d) >= 120 ? .5 : 0) + (inchOf(d) >= 6 ? .5 : 0); }
 function formula(d){
   const parts = isLaser(d) ? [`${MEDIA[d.medium].name} ${MEDIA[d.medium].nm}nm`, PUMPS[d.pump-1].label, `R ${Math.round(d.R*100)}%`] : [srcOf(d).name + (d.source === 'disp' && d.pix && d.pix !== 'w' ? `(${PIX[d.pix].name})` : '')];
   parts.push(`경통 ${barrelOf(d)}cm · ${inchOf(d)}″${wallOf(d) === 'mirror' ? ' 거울' : ''}`);
   if (!isLaser(d)) parts[0] += ` r${+lampR(d).toFixed(1)}cm`;
+  if (condOf(d)) parts[0] += ` + ${condOf(d).name} r${+condR(d).toFixed(1)}cm`;
   for (const e of d.els) parts.push(e.type === 'pol' ? `편광 ${e.theta}°@${e.x}cm` : `${e.type === 'convex' ? '볼록' : '오목'} f${fmtF(e.f).replace(' ', '')}@${e.x}cm`);
   return parts.join(' ─ ');
 }
@@ -330,7 +353,7 @@ const SOLDIER_GUN = {id:'sgun', kind:'soldier', name:'LED 소총', source:'led',
 /* 6.5 상한 늘림 (사용자: "최대 웨이브에 맞게 업그레이드 상한도") — 보스 다섯이 50밤까지 나오니 60밤 근처까지 올릴 거리가 있게 */
 const UPG = {
   panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => 50 + 25*l, eff:l => `패널 ${3+l}장 → ${4+l}장`},
-  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 70*(l + 1), eff:l => `${100 + 50*l} → ${150 + 50*l} ⚡`},
+  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 70*(l + 1), eff:l => `${1000 + 500*l} → ${1500 + 500*l} ⚡`},   // 7.0: 사용자 "전기 저장 너무 적음, 상한 최소 10배" → ×10
   slots:   {b:'craft', name:'제작 칸', max:3, cost:l => 160*(l + 1), eff:l => `${1+l}칸 → ${2+l}칸`},
   speed:   {b:'craft', name:'제작 속도', max:5, cost:l => 130*(l + 1), eff:l => `밤마다 작업량 ${CRAFT_SPD[l]} → ${CRAFT_SPD[l+1]}`},
   lowPower:{b:'craft', req:'sensor', name:'자동 조준 절전', max:4, cost:l => 100*(l + 1), eff:l => `유지비 ${autoUpkeep(l).toFixed(2)} → ${autoUpkeep(l+1).toFixed(2)} ⚡/초`},
@@ -379,7 +402,7 @@ function panelPower(metal = G.panelMetal, U = chargeU()){
 }
 function bestU(metal = G.panelMetal){ let b = 0, bu = 0; for (let U = 0; U <= 3.2; U += .01){ const p = panelPower(metal, U); if (p > b){ b = p; bu = U; } } return {U:bu, P:b}; }
 const dayCharge = () => panelsN()*panelPower();
-const batteryCap = () => 100 + 50*up('battery');
+const batteryCap = () => 10*(100 + 50*up('battery'));   // 7.0: 1,000 ⚡부터 (예전의 10배)
 const craftSlots = () => 1 + up('slots');
 const craftSpeed = () => CRAFT_SPD[up('speed')];
 function autoUpkeep(l = up('lowPower')){ return .25*(1 - .2*l); }
@@ -404,6 +427,7 @@ function siegeBig(base, inch, lamp = 'mid'){
   const d = copy(base); delete d.id; d.kind = 'siege'; d.mods = 1; d.base = base.id; d.inch = inch;
   const k = inch/inchOf(base), L0 = barrelOf(base), L = Math.min(SIEGE_LMAX, Math.round(L0*k)), sx = L/L0;
   d.barrel = L; d.ls = Math.min(lampR(base)*(SIEGE_LAMP[lamp] || SIEGE_LAMP.mid).f(k), inch*INCH_CM/2); d.slamp = lamp;
+  if (condOf(base)) d.cr = Math.min(condR(base)*k, inch*INCH_CM/2);   // 집광 부품 입구도 같이 키운다
   let first = true;
   d.els = base.els.map(e => { const x = clamp(Math.round(e.x*sx), 1, L - 1); if (e.type === 'pol') return Object.assign({}, e, {x});
     const lead = first; first = false;

@@ -18,11 +18,15 @@ function fSpan(){ return fView() === 'range' ? mToW(100) - RX0 + 5 : F.source ==
 function newDraft(kind, src){
   const d = src ? copy(src) : (kind === 'weapon' ? copy(PRESETS.find(p => p.id === 'lantern')) : {kind:'tower', source:'led', barrel:80, els:[]});
   const L = d.barrel || 20; let id = 1;
-  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L, inch:d.inch || 2, ls:d.ls ?? LS_REF, wall:d.wall || 'black',
+  return {kind, sourceId:src ? src.id : null, source:d.source || 'laser', pix:d.pix || 'w', medium:d.medium || 'argon', pump:d.pump || 1, R:d.R ?? .95, loss:LOSS, mirror:true, barrel:L, inch:d.inch || 2, ls:d.ls ?? LS_REF, wall:d.wall || 'black', cond:d.cond || null, cr:d.cr ?? null,
     free:d.els.map(e => Object.assign({id:id++}, e, {x:clamp(Math.round(e.x), 1, L - 1)})),
     dummy:{x:kind === 'weapon' ? 10 : 20, foe:'cs', armor:null, W:null}, sel:null, nextId:id, learn:false};
 }
-const fDesign = () => ({kind:F.kind, source:F.source, pix:F.pix, medium:F.medium, pump:F.pump, R:F.R, loss:F.loss, barrel:F.barrel, inch:F.inch, ls:F.ls, wall:F.wall,
+/* 렌즈 · 편광판을 놓을 수 있는 가장 앞 자리: 집광 부품이 있으면 그 뒤부터 */
+const fMinX = () => Math.ceil(condZ(fDesign())) + 1;
+/* 집광 부품이 커지면 그 안에 들어간 렌즈 · 편광판을 바로 뒤로 민다 */
+function fPushOut(){ const m = fMinX(); for (const e of F.free) if (e.x < m) e.x = Math.min(m, F.barrel - 1); }
+const fDesign = () => ({kind:F.kind, source:F.source, pix:F.pix, medium:F.medium, pump:F.pump, R:F.R, loss:F.loss, barrel:F.barrel, inch:F.inch, ls:F.ls, wall:F.wall, ...(F.cond && F.source !== 'laser' ? {cond:F.cond, cr:F.cr ?? undefined} : {}),
   els:F.free.slice().sort((a, b) => a.x - b.x).map(e => { const o = {type:e.type, x:e.x}; if (e.type === 'pol') o.theta = e.theta; else o.f = e.f; return o; })});
 const fIsLaser = () => F.source === 'laser';
 const fReady = () => !fIsLaser() || (F.medium && F.pump && F.mirror);
@@ -50,7 +54,16 @@ function fTrace(toCm){
   /* 램프: 첫 렌즈 전까지는 렌즈가 없는 것처럼 — 빛이 사방으로 퍼져 경통을 꽉 채우고, 벽에 먹힌 만큼 어두워진다 (lampReach)
      첫 렌즈부터는 그 렌즈에 들어간 광선만 따라간다 (lampSlice). 거울 벽은 튕긴 빛이 경통을 계속 채운다. q.F = 램프가 낸 빛 중 남은 몫 */
   if (!fIsLaser()){
-    const o = lampOptics(d), b = lampBundle(d), x1 = b.x1, a = o.a, base = o.core/gAcc(o.u), mir = wallOf(d) === 'mirror' && o.halo > 0;
+    const o = lampOptics(d), b = lampBundle(d), x1 = b.x1, a = o.a, base = o.base, mir = wallOf(d) === 'mirror' && o.halo > 0;
+    if (o.cond){   // 집광 부품: 부품 안(0 ~ z₀)은 램프 → 입구로 커지고, 그 뒤는 부품이 내보낸 다발만
+      for (const k of [.25, .5, .75, 1]){ const z = k*o.z0, prev = samples.filter(q => q.x <= z).pop(); samples.push({x:z, t:prev.t, pol:prev.pol}); }
+      samples.sort((p, q) => p.x - q.x);
+      for (const q of samples){
+        if (q.x <= o.z0){ q.w = o.ls + (o.rc - o.ls)*clamp(q.x/Math.max(.01, o.z0), 0, 1); q.F = 1; }
+        else { const sl = lampSlice(d, q.x); q.w = mir ? Math.max(sl.w, a) : sl.w; q.F = (o.core*sl.f + o.halo)/base; }
+      }
+      return {samples, w:lampW(d, toCm), t, pol, info, out:(o.core*b.vig + o.halo)/base};
+    }
     for (const k of [.04, .12, .25, .45, .7, 1, 1.5, 2.2, 3.2, 5, 8]){ const z = k*a; if (z >= Math.min(x1, toCm)) break; const prev = samples.filter(q => q.x <= z).pop(); samples.push({x:z, t:prev.t, pol:prev.pol}); }
     samples.sort((p, q) => p.x - q.x);
     for (const q of samples){
@@ -129,6 +142,7 @@ function buildBench(){
   else {
     const lg = lampGeo(F.source, lampR(d)*RS), g = new THREE.Group(), lm = benchLamp(F.source, lg); if (lg.rot) lm.rotation.x = Math.PI/2;
     g.add(lm); g.add(post()); g.position.set(lg.X, BEAM_Y, 0); fAddPick(g, {kind:'source'}); if (fIsSel('source')) fRing(lg.X, 0);
+    if (condOf(d)){ const cm = benchCond(d, RS); fDyn.add(cm); fAddPick(cm, {kind:'source'}); }
     const lab = label(['광원 · 0 cm', `${SOURCES[F.source].name} · 반지름 ${+lampR(d).toFixed(1)} cm`], {size:20, color:'#bfe0ff', sub:'#8fc0ea', h:.02}); lab.position.set(X_LAMP + .6, .2, BAR_R + 2.0); fDyn.add(lab);
     if (!hide){ const glow = new THREE.PointLight(new THREE.Color(col), 1.2, 6); glow.position.set(X_LAMP, BEAM_Y + .3, 0); fDyn.add(glow); }
   }
@@ -196,6 +210,23 @@ function benchLamp(src, lg){
   const board = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.5*R, 1.5*R), std(0x2b3346, {metalness:.5})); board.position.x = -.08; g.add(board);
   return g;
 }
+/* 7.0 집광 부품 모형: 반사갓 = 램프를 감싸는 포물면 거울 그릇, 집광 렌즈 = 램프 바로 앞 두꺼운 볼록 렌즈 (램프 앞면 0 cm ~ 입구 z₀) */
+function benchCond(d, RS){
+  const g = new THREE.Group(), cs = fCS(), o = lampOptics(d), r0 = Math.max(.08, o.ls*RS*.9), r1 = o.rc*RS, x0 = bToW(0), dz = o.z0*cs;
+  if (d.cond === 'refl'){
+    const pts = []; for (let i = 0; i <= 16; i++){ const t = i/16, r = r0 + (r1 - r0)*t; pts.push(new THREE.Vector2(r, -dz*.35 + dz*1.35*t*t)); }
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), std(0xe8eef6, {metalness:.95, roughness:.1, transparent:true, opacity:.55, side:THREE.DoubleSide, depthWrite:false}));
+    bowl.rotation.z = -Math.PI/2; bowl.position.set(x0, BEAM_Y, 0); g.add(bowl);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r1, .03, 8, 40), std(0xb9c3cf, {metalness:.8, roughness:.25})); rim.rotation.y = Math.PI/2; rim.position.set(x0 + dz, BEAM_Y, 0); g.add(rim);
+  } else {
+    const th = Math.max(.08, dz*.5), lens = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI*2, 0, Math.PI/2), std(0xa8e6ff, {transparent:true, opacity:.55, roughness:.05, emissive:0x2a90c8, emissiveIntensity:.25, depthWrite:false}));
+    lens.scale.set(r1, th, r1); lens.rotation.z = -Math.PI/2; lens.position.set(x0 + dz - th, BEAM_Y, 0); g.add(lens);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r1, .03, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; rim.position.set(x0 + dz - th, BEAM_Y, 0); g.add(rim);
+  }
+  const lab = label([`${o.cond.name} · ${fmtLen(o.z0)}`, `입구 r ${o.rc.toFixed(1)} cm · 빛 ${Math.round(o.cond.frac*100)}% 모음`], {size:18, color:'#ffe2b8', sub:'#ffc98a', h:.018});
+  lab.position.set(x0 + dz*.5, .2, -(BAR_R + 1.3)); g.add(lab);
+  return g;
+}
 function fDrawRays(d, RS){
   const cs = fCS(), a = apR(d), ls = lampR(d), lg = lampGeo(F.source, ls*RS), zEnd = d.barrel + 3.2/cs, yMax = 2.6*BAR_R;
   const W = (z, y) => V(bToW(z), BEAM_Y, -y*RS);
@@ -203,11 +234,20 @@ function fDrawRays(d, RS){
   const pts = lg.surf === 'ball' ? [55, 0, -55].map(deg => { const f = rad(deg), Rw = lg.Rw, xw = BX0 - Rw + Rw*Math.cos(f); return {z:(xw - BX0)/cs, y:Math.min(ls, Rw*Math.sin(f)/RS), nx:Math.cos(f), ny:Math.sin(f)}; })
     : [.8, 0, -.8].map(k => ({z:0, y:k*ls, nx:1, ny:0}));
   // 방향은 렌즈와 상관없이 고정: 기울기 = k × (경통 반지름 / 경통 길이). 렌즈를 만나기 전까지 곧게 가고, 렌즈를 만나면 그때 꺾인다
-  const U0 = a/d.barrel, lines = [], arrows = [];
-  for (const p of pts) for (const k of [2.2, .8, 0, -.8, -2.2]){
+  const U0 = a/d.barrel, lines = [], arrows = [], o = lampOptics(d);
+  // 집광 부품이 있으면: 부품 안은 램프 → 입구 (반사갓은 그릇 벽에서 꺾임), 입구에서 위 · 가운데 · 아래 점이 기울기 +uₒ · 0 · −uₒ로 나간다
+  const starts = [];
+  if (o.cond) for (const k of [.8, 0, -.8]) for (const u of [o.uo, 0, -o.uo]){
+    const y = k*o.rc, inner = d.cond === 'refl' && k ? [[0, k*o.ls*.5], [o.z0*.55, Math.sign(k)*o.rc*.97], [o.z0, y]] : [[0, k*o.ls*.6], [o.z0, y]];
+    starts.push({z:o.z0, y, u, inner});
+  }
+  else for (const p of pts) for (const k of [2.2, .8, 0, -.8, -2.2]){
     const u = k*U0, dx = cs, dy = u*RS;      // 그림 공간 방향
     if (p.nx*dx + p.ny*dy <= .05*Math.hypot(dx, dy)) continue;  // 공 표면 안쪽으로는 안 나간다
-    const r = traceRay(d, p.z, p.y, u, zEnd); let P = r.pts.map(([z, y]) => W(z, y));
+    starts.push({z:p.z, y:p.y, u});
+  }
+  for (const st of starts){
+    const r = traceRay(d, st.z, st.y, st.u, zEnd); let P = (st.inner ? st.inner.slice(0, -1) : []).concat(r.pts).map(([z, y]) => W(z, y));
     // 경통 밖에서 화면 밖으로 너무 나가면 자른다
     for (let i = 1; i < P.length; i++) if (Math.abs(P[i].z) > yMax){ const k = (Math.sign(P[i].z)*yMax - P[i-1].z)/(P[i].z - P[i-1].z); P = P.slice(0, i).concat([P[i-1].clone().lerp(P[i], k)]); break; }
     lines.push({P, alive:r.alive});
@@ -286,7 +326,7 @@ function fDropTarget(type, p){
   if (!p) return null;
   if (type === 'source' || type === 'laserkit') return (p.x > -10.8 && p.x < BX0 + .6 && Math.abs(p.z) < 3.4) ? {src:true} : null;
   if (['medium', 'pump', 'mirror'].includes(type)) return (p.x > -10.8 && p.x < -3.4 && Math.abs(p.z) < 3.4) ? {cavity:true} : null;
-  if (p.x > BX0 - .2 && p.x < BX1 + .2 && Math.abs(p.z) < BAR_R + .6) return {cm:Math.round(clamp(wToB(p.x), 1, F.barrel - 1))};
+  if (p.x > BX0 - .2 && p.x < BX1 + .2 && Math.abs(p.z) < BAR_R + .6) return {cm:Math.round(clamp(wToB(p.x), fMinX(), F.barrel - 1))};
   return null;
 }
 function startCardDrag(card, ev){
@@ -323,7 +363,7 @@ function fMove(ev){
   } else if (fDrag.mode === 'move' && (far || fDrag.moved) && p){
     fDrag.moved = true;
     if (fDrag.pick.kind === 'dummy'){ const m = Math.round(clamp(wToM(p.x), 1, 100)); if (F.dummy.x !== m){ F.dummy.x = m; F.sel = {kind:'dummy'}; fChangedSoon(); } }
-    else { const c = Math.round(clamp(wToB(p.x), 1, F.barrel - 1)), e = F.free.find(q => q.id === fDrag.pick.id); if (e && e.x !== c){ e.x = c; F.sel = {kind:'free', id:e.id}; fChangedSoon(); } }
+    else { const c = Math.round(clamp(wToB(p.x), fMinX(), F.barrel - 1)), e = F.free.find(q => q.id === fDrag.pick.id); if (e && e.x !== c){ e.x = c; F.sel = {kind:'free', id:e.id}; fChangedSoon(); } }
   }
 }
 function defaultF(type, x){ if (type === 'concave') return 10; return fIsLaser() ? 3000 - x : lensFor(x, 15); }
@@ -399,7 +439,7 @@ function forgePanel(){
   fRenderEditor();
 }
 function lensEditor(e){
-  return `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="1" max="${F.barrel - 1}" step="1" value="${e.x}"></div>
+  return `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"></div>
     <div class="num"><label for="nF">초점 거리 f (cm) · 1 m = 100 cm</label>
       <div class="stepper"><button type="button" data-fstep="-1" aria-label="1 cm 줄이기">−</button><input id="nF" type="number" inputmode="decimal" value="${e.f}" min="1" max="9999" step="0.1"><span>cm</span><button type="button" data-fstep="1" aria-label="1 cm 늘리기">+</button></div>
       <div class="fine">${[-100, -10, -.1, .1, 10, 100].map(s => `<button type="button" data-fstep="${s}">${s > 0 ? '+' : '−'}${Math.abs(s)}</button>`).join('')}</div>
@@ -427,7 +467,7 @@ function fRenderEditor(){
   } else if (k === 'free' && fSelFree()){
     const e = fSelFree();
     h = `<div class="ed-head"><h3>${fFreeName(e)}</h3><button class="rm" type="button" data-frm="free">빼기</button></div>` +
-      (e.type === 'pol' ? `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="1" max="${F.barrel - 1}" step="1" value="${e.x}"></div><div class="range"><label for="sT">투과축 θ <b id="vT"></b></label><input id="sT" type="range" min="0" max="180" step="5" value="${e.theta}"></div>` : lensEditor(e)) + `<div class="eq" id="fex"></div>`;
+      (e.type === 'pol' ? `<div class="range"><label for="sX">경통 안 위치 <b id="vX"></b></label><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"></div><div class="range"><label for="sT">투과축 θ <b id="vT"></b></label><input id="sT" type="range" min="0" max="180" step="5" value="${e.theta}"></div>` : lensEditor(e)) + `<div class="eq" id="fex"></div>`;
   } else h = `<div class="ed-head"><h3>부품을 눌러 보세요</h3></div><p class="muted">작업대 위 부품을 누르면 여기서 값을 바꿔요. 새 부품은 왼쪽 부품함에서 끌어다 경통 안에 놓아요. 맞히는 결과는 실험부에서 봐요.</p>`;
   el.innerHTML = h; fRefresh();
 }
