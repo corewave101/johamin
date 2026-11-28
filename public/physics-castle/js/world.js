@@ -116,7 +116,7 @@ function setOperator(T, s){
   if (s){ T.opMesh = soldierMesh(s);T.opMesh.position.set(-.75, 0, .35); T.mesh.add(T.opMesh); }
 }
 function placeTower(so, item, auto){
-  const mesh = towerMesh(item.design); if (item.design.kind === 'siege') mesh.scale.setScalar(1.25 + .1*modsOf(item.design)); mesh.position.set(so.x, so.y, so.z); mesh.userData.sock = so; wScene.add(mesh);
+  const mesh = towerMesh(item.design); if (item.design.kind === 'siege' && !item.design.special) mesh.scale.setScalar(1.25 + .1*modsOf(item.design)); mesh.position.set(so.x, so.y, so.z); mesh.userData.sock = so; wScene.add(mesh);
   so.tower = {design:item.design, uid:item.uid, mesh, auto:false, autoOn:true, soldier:null, beam:beamMesh(beamColor(item.design))};
   wScene.add(so.tower.beam);
   if (auto){ so.tower.auto = true; addAutoMesh(so.tower); }

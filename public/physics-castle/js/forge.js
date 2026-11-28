@@ -205,9 +205,10 @@ function benchLamp(src, ls, cs, RS){
 /* 7.0 집광 부품 모형: 반사갓 = 램프를 감싸는 포물면 거울 그릇, 집광 렌즈 = 램프 바로 앞 두꺼운 볼록 렌즈 (램프 앞면 0 cm ~ 입구 z₀) */
 function benchCond(d, RS){
   const g = new THREE.Group(), cs = fCS(), o = lampOptics(d), r0 = Math.max(.08, o.ls*RS*.7), r1 = o.rc*RS, x0 = bToW(0), dz = o.z0*cs, zb = -lampBack(d)*cs;
-  if (d.cond === 'refl'){   // 반사갓: 램프 뒷면에서 시작해 입구(z₀)까지 벌어지는 포물면
-    const pts = []; for (let i = 0; i <= 16; i++){ const t = i/16, r = r0 + (r1 - r0)*Math.sqrt(t); pts.push(new THREE.Vector2(r, zb + (dz - zb)*t)); }
-    const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), std(0xe8eef6, {metalness:.95, roughness:.1, transparent:true, opacity:.55, side:THREE.DoubleSide, depthWrite:false}));
+  if (d.cond === 'refl'){   // 반사갓: 램프 뒷면에서 시작해 입구(z₀)까지 벌어지는 포물면. 램프를 뚫지 않게 램프 겉면보다 늘 바깥
+    const half = z => { const zc = z/cs; return d.source === 'bulb' ? Math.sqrt(Math.max(0, o.ls*o.ls - zc*zc)) : zc >= -lampBack(d) && zc <= lampFront(d) ? o.ls : 0; };
+    const pts = []; for (let i = 0; i <= 24; i++){ const t = i/24, z = zb + (dz - zb)*t, r = Math.min(r1, Math.max(r0 + (r1 - r0)*Math.sqrt(t), half(z)*RS*1.07 + .02)); pts.push(new THREE.Vector2(r, z)); }
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), std(0xe8eef6, {metalness:.35, roughness:.2, emissive:0x3a4656, emissiveIntensity:.5, transparent:true, opacity:.32, side:THREE.DoubleSide, depthWrite:false}));
     bowl.rotation.z = -Math.PI/2; bowl.position.set(x0, BEAM_Y, 0); g.add(bowl);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r1, .03, 8, 40), std(0xb9c3cf, {metalness:.8, roughness:.25})); rim.rotation.y = Math.PI/2; rim.position.set(x0 + dz, BEAM_Y, 0); g.add(rim);
   } else {
@@ -215,8 +216,9 @@ function benchCond(d, RS){
     lens.scale.set(r1, th, r1); lens.rotation.z = -Math.PI/2; lens.position.set(x0 + dz - th, BEAM_Y, 0); g.add(lens);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r1, .03, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; rim.position.set(x0 + dz - th, BEAM_Y, 0); g.add(rim);
   }
-  const lab = label([`${o.cond.name} · ${fmtLen(o.z0)}`, `입구 r ${o.rc.toFixed(1)} cm · 빛 ${Math.round(o.cond.frac*100)}% 모음`], {size:18, color:'#ffe2b8', sub:'#ffc98a', h:.018});
-  lab.position.set(x0 + dz*.5, .2, -(BAR_R + 1.3)); g.add(lab);
+  // 이름표: 경통 이름표와 안 겹치게 경통 왼쪽 위 (램프 칸 위)
+  const deg = Math.round(Math.atan(o.uo)*180/Math.PI), lab = label([`${o.cond.name} · 0 ~ ${fmtLen(o.z0)}`, `입구 r ${o.rc.toFixed(1)} cm · ${Math.round(o.cond.frac*100)}% 모아 ±${deg}°로`], {size:20, color:'#ffe2b8', sub:o.uo > .35 ? '#ffb4a6' : '#ffd8a8', bg:'rgba(10,30,58,.72)', h:.019});
+  lab.position.set(x0 - 1.7, .2, -(BAR_R + 2.0)); g.add(lab);
   return g;
 }
 function fDrawRays(d, RS){

@@ -427,11 +427,12 @@ function barHtml(){
 }
 /* 7.0 집광 부품 (램프에 붙임): 없음 · 반사갓 · 집광 렌즈 + 입구 반지름 */
 function condHtml(){
-  const d = fDesign(), C = condOf(d), a = apR(d), lo = Math.min(a, lampR(d)*1.05);
-  return `<h2>집광 부품 <span class="muted">램프에 붙여 비스듬한 빛까지 모아요</span></h2><div class="seg">${[['', '없음', ''], ...Object.entries(CONDS).map(([k, c]) => [k, c.name, `+${c.price}G`])].map(([k, n, p]) => `<button type="button" aria-pressed="${(F.cond || '') === k}" data-fcond="${k}">${n}</button>`).join('')}</div>` +
+  const d = fDesign(), C = condOf(d), a = apR(d), lo = Math.min(a, lampR(d)*COND_FIT), fit = condFits(d), why = `램프가 커서 안 들어가요 · 램프 반지름을 ${(a/COND_FIT).toFixed(1)} cm 아래로`;
+  return `<h2>집광 부품 <span class="muted">램프에 붙여 비스듬한 빛까지 모아요</span></h2><div class="seg">${[['', '없음', ''], ...Object.entries(CONDS).map(([k, c]) => [k, c.name, `+${c.price}G`])].map(([k, n, p]) => `<button type="button" aria-pressed="${(C ? F.cond : '') === k || (!k && !C)}" data-fcond="${k}" ${k && !fit ? `disabled data-why="${why}"` : ''}>${n}</button>`).join('')}</div>` +
+    (!fit ? `<p class="muted">${why}. 반사갓 · 집광 렌즈는 램프를 감싸야 해서 입구가 램프 반지름의 ${COND_FIT}배는 돼야 해요.</p>` : '') +
     (C ? `<div class="range"><label for="sCr">입구 반지름 <b id="vCr">${condR(d).toFixed(1)} cm</b></label><span class="rng"><input id="sCr" type="range" min="${lo.toFixed(2)}" max="${a.toFixed(2)}" step="0.1" value="${condR(d)}"><span class="rng-e"><i>좁게 · 넓게 퍼짐</i><i>넓게 · 덜 퍼짐</i></span></span></div><p class="muted" id="crInfo">${condInfo(d)}</p>` : '');
 }
-const condInfo = d => { const o = lampOptics(d); return o.cond ? `${o.cond.name} ${o.cond.price}G · ${o.cond === CONDS.refl ? '45° ~ 90°로 나가는 빛을 거울로 꺾어요(45° 안쪽은 그대로 퍼짐)' : '50° 안쪽 빛을 받아 앞으로 모아요'} → 램프 빛의 <b>${Math.round(o.cond.frac*100)}%</b>를 모아서 반지름 ${o.rc.toFixed(1)} cm · 퍼짐 기울기 <b>${o.uo.toFixed(3)}</b>로 내보내요. 입구 × 퍼짐 = 램프 반지름 × sinθ라서 입구를 넓혀야 덜 퍼져요(에텐듀 보존).` : ''; };
+const condInfo = d => { const o = lampOptics(d), deg = o.cond ? Math.round(Math.atan(o.uo)*180/Math.PI) : 0; return o.cond ? `${o.uo > .35 ? `<b>램프(${o.ls.toFixed(1)} cm)가 입구(${o.rc.toFixed(1)} cm)만큼 커서 빛이 ±${deg}°로 나가요 → 거의 다 경통 벽에 먹혀요.</b> 램프를 줄이거나 입구를 넓혀야 좁혀져요. ` : `나가는 각 ±${deg}°. `}${o.cond.name} ${o.cond.price}G · ${o.cond === CONDS.refl ? '45° ~ 90°로 나가는 빛을 거울로 꺾어요(45° 안쪽은 그대로 퍼짐)' : '50° 안쪽 빛을 받아 앞으로 모아요'} → 램프 빛의 <b>${Math.round(o.cond.frac*100)}%</b>를 모아서 반지름 ${o.rc.toFixed(1)} cm · 퍼짐 기울기 <b>${o.uo.toFixed(3)}</b>로 내보내요. 입구 × 퍼짐 = 램프 반지름 × sinθ라서 입구를 넓혀야 덜 퍼져요(에텐듀 보존).` : ''; };
 function lampSizeHtml(){
   const a = apR(fDesign());
   return `<div class="range"><label for="sLs">램프 반지름 <b id="vLs">${F.ls.toFixed(1)} cm</b></label><span class="rng"><input id="sLs" type="range" min="${LS_MIN}" max="${a.toFixed(2)}" step="0.1" value="${F.ls}"><span class="rng-e"><i>${LS_MIN} cm</i><i>${a.toFixed(1)} cm · 경통</i></span></span></div><p class="muted" id="lsInfo">${lampSizeInfo(fDesign())}</p>`;

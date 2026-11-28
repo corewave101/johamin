@@ -23,24 +23,23 @@ function specialHtml(k){
   if (k === 'log') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 형광등 ${X.tubes}개를 통나무처럼 묶어 렌즈 없이 사방으로 빛을 내요.</p>
     <p class="muted">몸에 닿는 빛 = 전체 빛 × (몸 넓이 πr²) ÷ (구 겉넓이 4πD²) → 거리가 2배면 ¼ (역제곱 법칙). 대신 ${X.range} m 안의 적이 <b>전부 한꺼번에</b> 맞아요.</p>
     <div class="rows">${[3, 6, 10, 15].map(m => row(`${f.short} · ${m} m`, `${hitIso(d, f, m).v.toFixed(1)}/초 · 몸에 ${(100*Math.min(1, (f.rb/(m*100))**2/4)).toFixed(3)}%`)).join('')}${row('전기', `${drawOf(d).toFixed(1)} ⚡/초`)}</div>`;
-  if (k === 'house') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 24″ 프레넬 렌즈로 모은 백열 빔이 ${X.arc}° 부채꼴을 ${X.period}초마다 쓸어요.</p>
-    <p class="muted">빔이 지나가는 순간만 맞아요 → 평균 = 최대 × (빔 폭 ÷ 쓰는 호 길이). 대신 부채꼴 안의 적을 <b>돌아가며 다</b> 맞혀요.</p>
-    <div class="rows">${[10, 20, 40].map(m => { const h = hitD(d, f, m, null), du = houseDuty(d, m, f.rb); return row(`${f.short} · ${m} m`, `최대 ${h.v.toFixed(1)} × ${(du*100).toFixed(1)}% = ${(h.v*du).toFixed(2)}/초`); }).join('')}${row('전기', `${drawOf(d).toFixed(2)} ⚡/초`)}</div>`;
+  if (k === 'house') return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 램프 하나를 1.84 m(72″) 프레넬 렌즈 ${X.panels}면이 둘러싸고 ${X.period}초에 한 바퀴 돌아요.</p>
+    <p class="muted">램프는 사방으로 빛을 내니 면마다 자기 쪽 빛을 모아 빔 ${X.panels}개가 돼요. 빔 하나의 세기는 렌즈 넓이로 정해져요(휘도 보존). 빔이 지나가는 순간만 맞아서 평균 = 최대 × 면 ${X.panels}개 × (빔 폭 ÷ 한 바퀴). 대신 앞쪽 적을 <b>돌아가며 다</b> 맞혀요.</p>
+    <div class="rows">${[10, 20, 40].map(m => { const h = hitD(d, f, m, null), du = houseDuty(d, m, f.rb); return row(`${f.short} · ${m} m`, `최대 ${h.v.toFixed(1)} × ${(du*100).toFixed(1)}% = ${(h.v*du).toFixed(1)}/초`); }).join('')}${row('전기', `램프 하나 · ${drawOf(d).toFixed(1)} ⚡/초`)}</div>`;
   const r = railShot();
   return `<p class="sg-v"><b>${X.icon} ${X.name}</b> · 낮에 광전지로 모은 배터리 전기를 콘덴서에 ${X.shot} ⚡ 모았다가 레일에 한 번에 흘려요.</p>
     <p class="muted">레일 전류 I가 자기장 B 안에서 받는 힘 F = BIL → 탄이 레일 길이 s를 지나며 얻는 운동 에너지 ½mv² = F·s. 빛이 아니라 탄이라 <b>일함수 · 편광과 상관없이</b> 줄 선 적을 다 꿰뚫어요.</p>
-    <div class="rows">${row('한 발 전기', `${X.shot} ⚡ (${X.shot} kJ)`)}${row('효율', `${X.eff*100}% → ${(r.KE/1000).toFixed(0)} kJ`)}${row('탄 속도', `√(2E/m) = ${Math.round(r.v)} m/s`)}${row('힘 F = E/s', `${(r.F/1000).toFixed(0)} kN`)}${row('전류 I = F/BL', `${(r.I/1000).toFixed(0)} kA`)}${row('한 발 데미지', `${r.dmg.toFixed(0)} · ${(X.shot/X.rate).toFixed(0)}초마다`)}</div>
+    <div class="rows">${row('한 발 전기', `${X.shot} ⚡ (${X.shot} kJ)`)}${row('효율', `${X.eff*100}% → ${(r.KE/1000).toFixed(0)} kJ`)}${row('탄 속도', `√(2E/m) = ${Math.round(r.v)} m/s`)}${row('힘 F = E/s', `${(r.F/1000).toFixed(0)} kN`)}${row('전류 I = F/BL', `${(r.I/1000).toFixed(0)} kA`)}${row('한 발 데미지', `E ÷ ${X.perDmg} J = ${r.dmg.toFixed(0)} · ${(X.shot/X.rate).toFixed(1)}초마다`)}</div>
     <p class="muted">탄 ${X.mass} kg · 레일 ${X.len} m · 간격 L ${X.gap} m · 자기장 B ${X.B} T</p>`;
 }
 UI.lake = {th:20, found:null};
 UI.mt = {fo:100, fe:5, L:60, done:false};
 const MOUNT_BUILD = 150, LAKE_P = .8, SCOUT_M = 50;
 
-/* 대형 무기는 옥상에만, 한 대만 */
+/* 대형 무기는 옥상에만 (7.0: 한 대만 → 옥상 자리 수만큼. 사용자: "왜 하나가 최대임") */
 function siegeBlock(so){
   if (so.floor !== 4) return '옥상에만 · 대형 무기는 무거워서 옥상(4층)에만 올려요';
-  const other = SOCKETS.find(q => q !== so && q.tower && q.tower.design.kind === 'siege');
-  return other ? `하나만 · 대형 무기는 성벽에 한 대만 · 지금 ${sockName(other)}에 있어요` : '';
+  return '';
 }
 
 /* ── 지도 그림 ── */
@@ -104,7 +103,7 @@ function siegeChart(pts, sel){
 }
 function siegeHtml(){
   const S = G.sites, head = `<div class="ed-head"><h3>대형 무기 공방</h3>${cGold()}</div>`;
-  if (!S.siege) return `${head}<p>탑 설계 하나를 골라 <b>같은 경통 여러 개</b>를 한 포가에 묶거나, 통째로 <b>큰 구경</b>으로 키우는 곳이에요. 옥상에 한 대만 올리고, 굵은 빔이 줄 선 적을 꿰뚫어요.</p>
+  if (!S.siege) return `${head}<p>탑 설계 하나를 골라 <b>같은 경통 여러 개</b>를 한 포가에 묶거나, 통째로 <b>큰 구경</b>으로 키우는 곳이에요. 옥상 자리마다 올릴 수 있고, 굵은 빔이 줄 선 적을 꿰뚫어요.</p>
     <p class="muted">광원 N개 = 세기 N배 → 광전류 N배. 그런데 데미지도 N배일까요? 지어 보면 알 수 있어요.</p>
     <button class="btn primary" type="button" data-sx="siegeBuild" ${G.gold >= SIEGE_BUILD ? '' : `disabled data-why="골드 부족 · ${SIEGE_BUILD}G가 필요해요"`}>${G.gold >= SIEGE_BUILD ? `공방 짓기 · ${SIEGE_BUILD}G` : `골드 부족 · ${SIEGE_BUILD}G`}</button>`;
   const towers = G.designs.filter(d => d.kind === 'tower');

@@ -119,16 +119,18 @@ function gSync(force){
   }
   if (!P){ GS.len = 4; GS.axis = 1.2; GS.top = 1.6; gHero.position.set(7.5, 0, .2); return; }
   const n = P.q.n || 1, big = P.q.sp ? gSpecial(P.q.sp) : gBundle(P.sd, n), L = big.L, r = big.r, axis = G_BENCH + r + .16, x0 = 3 - L/2, lk = Math.max(1, (Math.max(L, 2.4)*1.2 + 3.6)/6);   // 카메라가 멀어지면 이름표도 키운다
-  big.g.position.set(x0, axis, 0); gDyn.add(big.g); GS.picks.push(big.g);
-  for (const f of [.18, .82]) gDyn.add(gCradle(x0 + L*f, r, axis, G_BENCH));
+  if (big.stand) big.g.position.set(3.2, 0, -.9); else big.g.position.set(x0, axis, 0);   // 등대 렌즈는 작업대 뒤 바닥에 세움
+  gDyn.add(big.g); GS.picks.push(big.g);
+  if (!big.stand) for (const f of [.18, .82]) gDyn.add(gCradle(x0 + L*f, r, axis, G_BENCH));
   // 원래 탑 (받침 위) · 주인공 (앞)
-  const one = gCannon(P.base), oy = G_BENCH + one.r + .12;   // (특수 무기도 비교용으로 고른 탑을 그대로 둔다) one.g.position.set(1 - one.L/2, oy, 1.9); gDyn.add(one.g);
+  const one = gCannon(P.base), oy = G_BENCH + one.r + .12;   // (특수 무기도 비교용으로 고른 탑을 그대로 둔다)
+  one.g.position.set(1 - one.L/2, oy, 1.9); gDyn.add(one.g);
   for (const f of [.2, .8]){ const c = gCradle(1 - one.L/2 + one.L*f, one.r, oy, G_BENCH); c.position.z = 1.9; gDyn.add(c); }
   const ol = label([`원래 탑 · ${inchOf(P.base)}″`, `경통 ${barrelOf(P.base)} cm`], {size:18, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.8)', h:.0055*lk}); ol.position.set(1, oy + one.r + .35, 1.9); gDyn.add(ol);
   gHero.position.set(7.5, 0, .2); gHero.rotation.y = -1.1;   // 작업대 오른쪽 끝 옆 (포를 안 가리게)
   const sub = P.q.sp ? SPECIALS[P.q.sp].sub : isLaser(P.sd) ? `경통 ${fmtLen(barrelOf(P.sd))} · ${inchOf(P.sd)}″` : `지름 ${fmtLen(r*200)} · 경통 ${fmtLen(barrelOf(P.sd))} · 램프 r ${lampR(P.sd).toFixed(1)} cm${n > 1 ? ` · 경통 ${n}개` : ''}`;
-  const tl = label([P.sd.name, sub], {size:22, bold:true, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.85)', h:.0075*lk}); tl.position.set(3, axis + r + .55, 0); gDyn.add(tl);
-  GS.len = Math.max(L, 2.4); GS.axis = axis; GS.top = axis + r;
+  const tl = label([P.sd.name, sub], {size:22, bold:true, color:'#fff6e6', sub:'#ffd9b8', bg:'rgba(43,33,24,.85)', h:.0075*lk}); tl.position.set(3, big.stand ? big.top + .45 : axis + r + .55, big.stand ? -.9 : 0); gDyn.add(tl);
+  GS.len = Math.max(L, 2.4); GS.axis = big.stand ? big.top/2 : axis; GS.top = big.stand ? big.top : axis + r;
 }
 function enterSiege(){
   G.mode = 'siege'; G.showSettings = false; UI.site = null; GS.open = true; gSync(true); renderAll();

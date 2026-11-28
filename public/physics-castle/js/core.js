@@ -126,8 +126,10 @@ const CONDS = {
   refl:{name:'반사갓', price:30, frac:(1 - Math.sin(rad(45))**2)*.9, sinC:1, spill:Math.sin(rad(45))**2, depth:.8},
   asph:{name:'집광 렌즈', price:45, frac:Math.sin(rad(50))**2*.92, sinC:Math.sin(rad(50)), spill:0, depth:.9},
 };
-const condOf = d => (!isLaser(d) && d.cond && CONDS[d.cond]) || null;
-const condR = d => { const a = apR(d), ls = lampR(d); return clamp(d.cr ?? Math.max(ls*1.5, a*.8), Math.min(a, ls*1.05), a); };   // 입구 반지름 (램프보다 조금 크고 경통 이하)
+const COND_FIT = 1.15;   // 집광 부품 입구는 램프 반지름의 1.15배 이상이어야 램프를 감쌀 수 있다
+const condFits = d => apR(d) >= COND_FIT*lampR(d);
+const condOf = d => (!isLaser(d) && d.cond && condFits(d) && CONDS[d.cond]) || null;   // 7.0: 램프가 경통만큼 크면 부품이 안 들어감
+const condR = d => { const a = apR(d), ls = lampR(d); return clamp(d.cr ?? Math.max(ls*1.5, a*.8), Math.min(a, ls*COND_FIT), a); };   // 입구 반지름 (램프의 1.15배 이상 · 경통 이하)
 /* 7.0 램프는 경통 안에 들어 있다 (사용자: "램프를 경통 안에다 집어넣어주셈"). 광학 0 cm = 램프 가운데(필라멘트 · 칩 면).
    램프 앞면 lampFront · 뒷면 lampBack (cm): 백열 = 구 반지름, 형광 = 눕힌 관 반지름(0.225 r), LED류 = 돔 반지름 · 칩 뒤 기판 0.4 cm. 경통은 뒷면 뒤에서 닫힌다 */
 const lampFront = d => isLaser(d) ? 0 : d.source === 'fluo' ? .225*lampR(d) : lampR(d);
@@ -325,19 +327,21 @@ function hitD(d, foe, dist, armor, polTheta, scaleOverride){
   return {v:DMG_K*P*scale, why:'', w:tr.w, I:c.I, Itot:c.Itot, V0:c.V0, u:c.u, sat:c.sat, P, Ph, frac, t, scale, rb, abs};
 }
 /* ═════════ 7.0 대형 무기 공방 · 특수 무기 (사용자: "빛의 레일건(50000G), 형광등 통나무(5000G) 등등 창의적인 무기") ═════════
-   형광등 통나무: 형광등 여러 개를 통나무처럼 묶어 사방으로 빛을 낸다(렌즈 없음). 적 몸에 닿는 빛 = 전체 × πrb² ÷ 4πD² (역제곱 법칙) → 가까운 적 전부를 한꺼번에
-   회전 등대: 큰 프레넬 렌즈(24″)로 모은 백열 빔이 120° 부채꼴을 쓸고 다닌다. 빔이 지나갈 때만 맞는다 → 평균 세기 = 최대 세기 × (빔 폭 ÷ 쓰는 호 길이)
+   형광등 통나무: 형광등 40개를 통나무처럼 묶어 사방으로 빛을 낸다(렌즈 없음). 적 몸에 닿는 빛 = 전체 × πrb² ÷ 4πD² (역제곱 법칙) → 가까운 적 전부를 한꺼번에
+   회전 등대: 진짜 등대처럼 램프 하나를 1등급 프레넬 렌즈 4면(한 면 1.84 m = 72″, 초점 거리 92 cm)이 둘러싸고 통째로 돈다.
+              램프는 사방으로 빛을 내니 면마다 자기 몫을 모아 빔 4개가 된다(휘도 보존: 빔 하나의 세기 = 램프 휘도 × 렌즈 넓이).
+              빔이 지나갈 때만 맞는다 → 평균 = 최대 × 면 수 × (빔 폭 ÷ 한 바퀴 360°)
    빛의 레일건: 태양광 배터리(광전지로 모은 전기)를 콘덴서에 모았다가 레일에 흘린다. 레일 전류 I가 자기장 B 안에서 받는 힘 F = BIL로
                탄을 쏜다(운동 에너지 = 효율 × 전기 에너지). 빛이 아니라 탄이라 일함수와 상관없이 줄 선 적을 다 꿰뚫는다 */
 const SPECIALS = {
-  log:{name:'형광등 통나무', price:5000, work:2, tubes:12, range:18, icon:'🪵', sub:'형광등 12개를 묶어 사방으로 · 역제곱 법칙으로 가까운 적 전부'},
-  house:{name:'회전 등대', price:8000, work:3, period:2.4, arc:120, range:70, icon:'🗼', sub:'24″ 프레넬 렌즈 빔이 120° 부채꼴을 쓸어요 · 지나갈 때만 맞아요'},
-  rail:{name:'빛의 레일건', price:50000, work:6, shot:600, rate:150, eff:.3, mass:2, B:5, gap:.2, len:4, lane:.9, icon:'⚡', sub:'태양광 배터리 → 콘덴서 → F = BIL로 탄을 쏴요 · 일함수 무시 · 일렬 관통'},
+  log:{name:'형광등 통나무', price:5000, work:2, tubes:40, rings:[1, 6, 13, 20], range:25, icon:'🪵', sub:'형광등 40개를 묶어 사방으로 · 역제곱 법칙으로 25 m 안 적 전부'},
+  house:{name:'회전 등대', price:3000, work:3, period:4, panels:4, f:92, inch:72, ls:7, range:70, icon:'🗼', sub:'램프 하나 + 1.84 m 프레넬 렌즈 4면이 돌아요 · 빔 4개가 한 바퀴 쓸어요'},
+  rail:{name:'빛의 레일건', price:50000, work:6, shot:120, rate:80, eff:.35, mass:2, B:5, gap:.2, len:4, lane:.9, perDmg:100, icon:'⚡', sub:'태양광 배터리 → 콘덴서 → F = BIL로 탄을 쏴요 · 일함수 무시 · 일렬 관통'},
 };
 function specialDesign(k){
   const S = SPECIALS[k];
   if (k === 'log') return {kind:'siege', special:k, name:S.name, source:'fluo', barrel:20, inch:2, ls:LS_REF, wall:'black', els:[], mods:S.tubes};
-  if (k === 'house') return {kind:'siege', special:k, name:S.name, source:'bulb', barrel:100, inch:24, ls:LS_REF, wall:'black', els:[{type:'convex', x:99, f:r1(lensFor(99, 60))}], mods:1};
+  if (k === 'house') return {kind:'siege', special:k, name:S.name, source:'bulb', barrel:S.f + 1, inch:S.inch, ls:S.ls, wall:'black', els:[{type:'convex', x:S.f, f:S.f}], mods:1};   // 렌즈 면 하나(초점에 램프 → 거의 나란한 빔)
   return {kind:'siege', special:k, name:S.name, source:'bulb', barrel:400, inch:4, ls:LS_REF, wall:'black', els:[], mods:1};
 }
 /* 빛 Ph(mW)가 몸에 들어갔을 때 광전 회로 → 데미지 (hitD 뒤쪽과 같은 계산) */
@@ -354,12 +358,12 @@ function hitIso(d, foe, dist, scale){
   const D = Math.max(50, dist*100), rb = foe.rb || BODY_REF, Ph = logLight(d)*Math.min(1, rb*rb/(4*D*D));
   return Object.assign(photoDamage(d, foe, Ph, scale), {w:D});
 }
-/* 회전 등대: 빔이 적을 지나가는 시간 몫 = (빔 반지름 + 몸 반지름) × 2 ÷ (쓰는 각 × 거리) */
-const houseDuty = (d, dist, rb) => Math.min(1, 2*(traceD(d, dist).w + rb)/(rad(SPECIALS.house.arc)*dist*100));
+/* 회전 등대: 빔 하나가 적을 지나가는 시간 몫 = 2(빔 반지름 + 몸 반지름) ÷ (2π × 거리), 면이 4개라 한 바퀴에 4번 */
+const houseDuty = (d, dist, rb) => Math.min(1, SPECIALS.house.panels*2*(traceD(d, dist).w + rb)/(2*Math.PI*dist*100));
 /* 레일건 한 발: 전기 E(⚡ = kJ로 셈) × 효율 → 운동 에너지 → 속도 · 필요한 전류 */
 function railShot(){
   const R = SPECIALS.rail, KE = R.shot*1000*R.eff, v = Math.sqrt(2*KE/R.mass), F = KE/R.len, I = F/(R.B*R.gap);
-  return {KE, v, F, I, dmg:KE/1000};
+  return {KE, v, F, I, dmg:KE/R.perDmg};   // 운동 에너지 100 J = 데미지 1
 }
 const fracAt = (d, dist, rb = BODY_REF) => { const tr = traceD(d, Math.max(.01, dist)); const fc = tr.core == null ? Math.min(1, (rb/Math.max(tr.w, minWOf(d)))**2) : lampOnBody(d, Math.max(.01, dist)*100, rb);
   if (tr.core == null) return fc; const p = (tr.core/Math.max(tr.vig, 1e-9)) + tr.halo; return p > 0 ? (tr.core*fc + (tr.halo ? tr.halo*tr.hv*Math.min(1, (rb/tr.hw)**2) : 0))/p : 0; };

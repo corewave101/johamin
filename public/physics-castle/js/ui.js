@@ -358,7 +358,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'sR') F.R = +t.value/100;
   else if (t.id === 'sX' && e) e.x = clamp(+t.value, fMinX(), F.barrel - 1);
   else if (t.id === 'sCr'){ F.cr = clamp(+t.value, .1, apR(fDesign())); fPushOut(); }   // 7.0 집광 부품 입구 반지름
-  else if (t.id === 'sLs'){ F.ls = clamp(+t.value, LS_MIN, apR(fDesign())); fPushOut(); }   // 7.0 램프 반지름
+  else if (t.id === 'sLs'){ const was = condFits(fDesign()); F.ls = clamp(+t.value, LS_MIN, apR(fDesign())); fPushOut(); if (F.cond && was !== condFits(fDesign())){ fChangedSoon(); renderAll(); return; } }   // 7.0 램프 반지름 (부품이 들어가고 말고가 바뀌면 카드 다시)
   else if (t.id === 'nF' && e){ if (t.value === '' || isNaN(+t.value) || +t.value <= 0) return; e.f = clamp(r1(+t.value), 1, 9999); }
   else if (t.id === 'sFl' && e) e.f = clamp(r1(Math.pow(10, +t.value/1000)), 1, 9999);
   else if (t.id === 'sT' && e) e.theta = +t.value;

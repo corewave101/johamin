@@ -202,13 +202,17 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(worst <= (4/Math.PI)**2 + .05, `램프 300개 설계 중 휘도 한계를 넘는 게 없어야 해요 (가장 큰 것 ×${worst.toFixed(2)})`);
   }
   // 7.0 특수 무기: 형광등 통나무는 역제곱 · 레일건은 ½mv² = F·s = 효율 × 전기 · 값 · 작업량은 정해진 대로
-  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitIso, specialDesign, railShot, SPECIALS, costOf, workOf, drawOf, houseDuty, FOES};')(ctx); const f = ctx.f;
+  { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitIso, specialDesign, railShot, SPECIALS, costOf, workOf, drawOf, houseDuty, FOES, traceD};')(ctx); const f = ctx.f;
     const log = f.specialDesign('log'), a = f.hitIso(log, f.FOES.cs, 8), b = f.hitIso(log, f.FOES.cs, 16);
     check(Math.abs(b.Ph/a.Ph - .25) < 1e-9, `형광등 통나무: 거리 2배면 몸에 닿는 빛 ¼ (${(b.Ph/a.Ph).toFixed(3)})`);
     const r = f.railShot(), R = f.SPECIALS.rail;
     check(Math.abs(.5*R.mass*r.v**2 - r.KE) < 1e-6 && Math.abs(r.F*R.len - r.KE) < 1e-6 && Math.abs(r.I*R.B*R.gap - r.F) < 1e-6 && Math.abs(r.KE - R.shot*1000*R.eff) < 1e-6, '레일건: ½mv² = F·s = 효율 × 전기 · F = BIL');
     check(f.costOf(f.specialDesign('rail')) === 50000 && f.costOf(log) === 5000 && f.drawOf(f.specialDesign('rail')) === 0, '레일건 50000G · 형광등 통나무 5000G · 레일건은 한 발씩 전기를 써요');
     const h = f.specialDesign('house'); check(f.houseDuty(h, 20, 30) > 0 && f.houseDuty(h, 20, 30) < f.houseDuty(h, 10, 30), '회전 등대: 멀수록 빔이 지나가는 시간 몫이 작아요');
+    { const H = f.SPECIALS.house, w = f.traceD(h, 10).w, want = Math.min(1, H.panels*2*(w + 30)/(2*Math.PI*1000));
+      check(H.panels === 4 && Math.abs(f.houseDuty(h, 10, 30) - want) < 1e-12, '회전 등대: 시간 몫 = 면 4개 × 2(빔 반지름 + 몸 반지름) ÷ (2π × 거리)'); }
+    check(f.SPECIALS.log.rings.reduce((a, b) => a + b, 0) === f.SPECIALS.log.tubes, '형광등 통나무: 묶음 그림의 관 수 = 계산에 쓰는 관 수');
+    check(Math.abs(r.dmg*R.perDmg - r.KE) < 1e-6, '레일건 데미지 = 운동 에너지 ÷ 100 J');
   }
   // 6.4 몸 전체 판정: 빛이 몸 반지름 안에 다 들어가면 100%, 상이 커도 몸에 걸친 만큼 맞는다
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, siegeDesign, srcPower, drawOf, BODY_REF, fracAt, lampOnBody};')(ctx); const f = ctx.f;
@@ -303,6 +307,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
 }
 // 6.5: 마을 3D · 성주관 걷기 파일은 town.js 다음에 · 업그레이드 상한이 표 길이를 넘지 않는다 · 성벽 수리는 낮에만
 check(scripts.includes('js/town3d.js') && scripts.indexOf('js/town3d.js') > scripts.indexOf('js/town.js'), 'town3d.js는 town.js 다음에 불러야 해요');
+check(scripts.includes('js/special3d.js') && scripts.indexOf('js/special3d.js') > scripts.indexOf('js/siege3d.js'), 'special3d.js는 siege3d.js 다음에 불러야 해요');
 check(scripts.includes('js/siege3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/town3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/sites.js'), 'siege3d.js는 sites.js · town3d.js 다음에 불러야 해요');
 { const csrc65 = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8'), sp = csrc65.match(/speed:\s*\{[^\n]*max:(\d+)/), cs = csrc65.match(/const CRAFT_SPD = \[([^\]]*)\]/);
   check(sp && cs && +sp[1] < cs[1].split(',').length, '제작 속도 상한이 CRAFT_SPD 칸 수를 넘으면 안 돼요');
