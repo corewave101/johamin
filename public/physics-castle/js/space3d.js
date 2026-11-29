@@ -188,17 +188,18 @@ function predict(s0, maxT = 30*86400, N = 5000){
   const s = {x:s0.x, y:s0.y, vx:s0.vx, vy:s0.vy, t:s0.t, th:s0.th, parts:s0.parts.map(q => ({...q, p:0})), landed:null, lit:false};
   if (s0.landed) return {pts:[], hit:null, dom:'earth'};
   const o0 = orbitOf(s0), dom = o0.b, pts = [], t0 = s0.t, [m0x, m0y] = moonPos(t0);
-  let hit = null, ang = 0, last = null;
+  let hit = null, ang = 0, last = null, near = null;
   for (let i = 0; i < N && s.t - t0 < maxT; i++){
     const h = stepSize(s, false); sfsStep(s, {thr:0, turn:0, sas:'off'}, h);
     const [mx, my] = moonPos(s.t), px = dom === 'moon' ? s.x - mx + m0x : s.x, py = dom === 'moon' ? s.y - my + m0y : s.y;
     if (i % 3 === 0) pts.push([px, py]);
+    if (dom === 'earth'){ const dm = Math.hypot(s.x - mx, s.y - my); if (dm < SP.SOI_M*1.5 && (!near || dm < near.d)) near = {d:dm, x:mx, y:my, t:s.t - t0}; }   // 달과 가장 가까울 때 달 자리
     if (s.dead || s.landed){ hit = {x:px, y:py, b:(s.dead || s.touch).b}; pts.push([px, py]); break; }
     const cx = dom === 'moon' ? m0x : 0, cy = dom === 'moon' ? m0y : 0, a = Math.atan2(py - cy, px - cx);
     if (last !== null){ let d = a - last; d = Math.atan2(Math.sin(d), Math.cos(d)); ang += d; } last = a;
     if (Math.abs(ang) > 2*Math.PI + .05 && orbitOf(s).b === dom) break;   // 한 바퀴 돌았으면 그만
   }
-  return {pts, hit, dom};
+  return {pts, hit, dom, near};
 }
 /* PHYS-END */
 
@@ -235,7 +236,7 @@ let xFlames = [], xOrbitLine = null, xMoonLine = null, xStars = null, xPadDisc =
     const land = (cx, cy, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); x.fill(); };
     seed = 41; for (let i = 0; i < 90; i++){ const cx = srand()*w, cy = h*(.18 + .64*srand()); land(cx, cy, 30 + srand()*170, 20 + srand()*90, srand() < .25 ? '#b39a62' : '#4f8a3c'); }
     land(w*.25, h*.5, 160, 60, '#4f8a3c');   // 발사장 땅 (적도 위, 경도 90°)
-    x.fillStyle = '#eef4fa'; x.fillRect(0, 0, w, h*.07); x.fillRect(0, h*.93, w, h*.07);
+    x.fillStyle = '#e4eef8'; x.fillRect(0, 0, w, h*.012); x.fillRect(0, h*.988, w, h*.012);   // (지도는 북극 위에서 내려다봐서 극 얼음을 작게)
   });
   const geo = new THREE.SphereGeometry(SP.RE - 40, 512, 96); geo.rotateX(Math.PI/2);
   const earth = new THREE.Mesh(geo, std(0xffffff, {map:tex, roughness:.9})); xEarth.add(earth);
@@ -501,11 +502,11 @@ function xMapPlace(ox, oy){
   const map = SPX.view === 'map' && SPX.sub === 'flight', P = SPX.pred;
   if (!xMoonLine){ const pts = []; for (let i = 0; i <= 256; i++){ const a = i/256*Math.PI*2; pts.push(new THREE.Vector3(SP.DM*Math.cos(a), SP.DM*Math.sin(a), 0)); } xMoonLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0x8a94a8, transparent:true, opacity:.5})); xMoonLine.frustumCulled = false; xMap.add(xMoonLine); }
   xMoonLine.visible = map; xMoonLine.position.set(-ox, -oy, 0);
-  if (!xOrbitLine){ xOrbitLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:0x7fe0ff, side:THREE.DoubleSide, depthWrite:false})); xOrbitLine.frustumCulled = false; xOrbitLine.renderOrder = 5; xMap.add(xOrbitLine); }
+  if (!xOrbitLine){ xOrbitLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:0x8af0ff, side:THREE.DoubleSide, depthWrite:false, depthTest:false})); xOrbitLine.frustumCulled = false; xOrbitLine.renderOrder = 20; xMap.add(xOrbitLine); }
   const show = !!(P && P.pts.length > 1) && map;
   xOrbitLine.visible = show;
   if (show){   // 띠(리본)로 그린다: 화면에서 약 2.5픽셀 굵기
-    const w = camera.position.z*Math.tan(rad(camera.fov/2))*2/stage.clientHeight*1.4, n = P.pts.length, pos = new Float32Array(n*6), idx = [];
+    const w = camera.position.z*Math.tan(rad(camera.fov/2))*2/stage.clientHeight*1.8, n = P.pts.length, pos = new Float32Array(n*6), idx = [];
     for (let i = 0; i < n; i++){ const a0 = P.pts[Math.max(0, i - 1)], a1 = P.pts[Math.min(n - 1, i + 1)], dx = a1[0] - a0[0], dy = a1[1] - a0[1], l = Math.hypot(dx, dy) || 1, nx = -dy/l*w, ny = dx/l*w, x = P.pts[i][0] - ox, y = P.pts[i][1] - oy;
       pos.set([x + nx, y + ny, 0, x - nx, y - ny, 0], i*6); if (i < n - 1) idx.push(2*i, 2*i + 1, 2*i + 2, 2*i + 1, 2*i + 3, 2*i + 2); }
     xOrbitLine.geometry.dispose(); xOrbitLine.geometry = new THREE.BufferGeometry(); xOrbitLine.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); xOrbitLine.geometry.setIndex(idx);
@@ -520,7 +521,7 @@ window.camGoal = function(){
   if (SPX.sub === 'flight' && s && SPX.view === 'map'){
     const o = orbitOf(s), R = o.b === 'moon' ? SP.RM : SP.RE; let ext = R*2.4;
     if (SPX.pred) for (const p of SPX.pred.pts){ const [cx, cy] = o.b === 'moon' ? xFocus() : [0, 0]; ext = Math.max(ext, Math.hypot(p[0] - cx, p[1] - cy)*1.25); }
-    ext = Math.min(ext, SP.DM*1.25); const dist = ext/Math.tan(fov)/SPX.mzoom;
+    ext = Math.min(ext, SP.DM*1.25)*1.15; const dist = ext/(Math.tan(fov)*Math.min(1, camera.aspect))/SPX.mzoom;   // 세로 폰에서도 다 들어오게
     goalPos.set(0, 0, dist); goalLook.set(0, 0, 0); camera.up.set(0, 1, 0); xCam(dist/2000, dist*4); return 1;
   }
   if (SPX.sub === 'flight' && s){
@@ -564,7 +565,7 @@ function xZoom(f){ if (SPX.view === 'map' && SPX.sub === 'flight') SPX.mzoom = c
 
 /* ═════════ 비행 화면 (HUD · 조종) ═════════ */
 const sfHud = document.createElement('div'); sfHud.id = 'sfHud'; sfHud.hidden = true;
-sfHud.innerHTML = `<div class="sf-tel" id="sfTel"></div><div class="sf-msg" id="sfMsg" hidden></div><div id="sfMarks"></div>
+sfHud.innerHTML = `<div class="sf-tel" id="sfTel"></div><div class="sf-msg" id="sfMsg" hidden></div><div id="sfMarks"></div><div class="sf-zoom" id="sfZoom" hidden><button type="button" data-sf="zin" aria-label="확대">＋</button><button type="button" data-sf="zout" aria-label="축소">－</button></div>
   <div class="sf-thr"><b id="sfThrV">0%</b><input id="sfThr" type="range" min="0" max="100" step="1" value="0" aria-label="추력"><span>추력</span></div>
   <div class="sf-ctl">
     <div class="sf-row"><button type="button" data-sf="left" aria-label="왼쪽으로 돌기">⟲</button><button type="button" data-sf="right" aria-label="오른쪽으로 돌기">⟳</button>
@@ -590,6 +591,8 @@ function sfAct(a){
   else if (a === 'warpUp') SPX.warp = Math.min(WARPS.length - 1, SPX.warp + 1);
   else if (a === 'warpDown') SPX.warp = Math.max(0, SPX.warp - 1);
   else if (a === 'map'){ SPX.view = SPX.view === 'map' ? 'near' : 'map'; SPX.predT = 0; }
+  else if (a === 'zin') xZoom(1.5);
+  else if (a === 'zout') xZoom(1/1.5);
   else if (a === 'full') setThr(1);
   else if (a === 'cut') setThr(0);
   xHud();
@@ -611,7 +614,7 @@ function xHud(){
     ${row('추력비', m ? (T.F/(m*g)).toFixed(2) : '0')}${row('남은 Δv', fmtV(dv))}${row('이 단 연료', `${Math.round(fuelSt*100)}%`)}${row('비행', fmtT(s.t))}`;
   const d = deployInfo(s), dep = $('sfDep'); dep.hidden = !d; if (d){ dep.disabled = !d.ok; dep.textContent = d.ok ? `${d.P.name} 배치!` : `배치: ${d.P.name}`; if (!d.ok) dep.dataset.why = d.why; else delete dep.dataset.why; }
   $('sfStage').disabled = lastDec(s.parts) < 0 || !!s.dead; $('sfFair').hidden = !(s.parts.length && s.parts[0].k === 'fair') || !!s.dead; $('sfSas').textContent = `자세 · ${SAS_NAME[SPX.c.sas]}`; $('sfSas').setAttribute('aria-pressed', SPX.c.sas !== 'off');
-  $('sfWarp').textContent = `×${WARPS[SPX.warp].toLocaleString()}`; $('sfMap').setAttribute('aria-pressed', SPX.view === 'map'); $('sfEnd').textContent = s.dead ? '발사장으로' : '끝내기';
+  $('sfWarp').textContent = `×${WARPS[SPX.warp].toLocaleString()}`; $('sfMap').setAttribute('aria-pressed', SPX.view === 'map'); $('sfZoom').hidden = false; $('sfEnd').textContent = s.dead ? '발사장으로' : '끝내기';
   const mg = $('sfMsg'), msg = SPX.msg; mg.hidden = !msg; if (msg){ mg.textContent = msg.t; mg.classList.toggle('bad', !!msg.bad); }
   setThr(SPX.c.thr);
 }
@@ -628,11 +631,14 @@ function xMarks(){
     const [cx, cy] = o.b === 'moon' ? moonPos(s.t) : [0, 0]; let mx = null, mn = null;
     for (const p of SPX.pred.pts){ const r = Math.hypot(p[0] - cx, p[1] - cy); if (!mx || r > mx.r) mx = {p, r}; if (!mn || r < mn.r) mn = {p, r}; }
     const R = o.b === 'moon' ? SP.RM : SP.RE;
-    if (o.ap !== Infinity && mx){ const [x, y] = at(mx.p[0], mx.p[1]); items.push(`<i class="sf-ap" style="left:${x}px;top:${y}px">원 ${fmtKm(mx.r - R)}</i>`); }
+    const hitMoon = SPX.pred.hit && SPX.pred.hit.b === 'moon';
+    if (o.ap !== Infinity && mx && !hitMoon){ const [x, y] = at(mx.p[0], mx.p[1]); items.push(`<i class="sf-ap" style="left:${x}px;top:${y}px">원 ${fmtKm(mx.r - R)}</i>`); }
     if (mn && o.pe > -R*.9){ const [x, y] = at(mn.p[0], mn.p[1]); items.push(`<i class="sf-pe" style="left:${x}px;top:${y}px">근 ${fmtKm(mn.r - R)}</i>`); }
-    if (SPX.pred.hit){ const [x, y] = at(SPX.pred.hit.x, SPX.pred.hit.y); items.push(`<i class="sf-hit" style="left:${x}px;top:${y}px">✕ 충돌</i>`); }
+    if (SPX.pred.hit && !hitMoon){ const [x, y] = at(SPX.pred.hit.x, SPX.pred.hit.y); items.push(`<i class="sf-hit" style="left:${x}px;top:${y}px">✕ 충돌</i>`); }
   }
-  const [mx2, my2] = moonPos(s.t), [lx, ly] = at(mx2, my2); items.push(`<i class="sf-moon" style="left:${lx}px;top:${ly}px">달</i>`);
+  if (SPX.pred && SPX.pred.near){ const n = SPX.pred.near, [gx, gy] = at(n.x, n.y); items.push(`<i class="sf-moon ghost" style="left:${gx}px;top:${gy}px"><b></b>${fmtT(n.t)} 뒤 달${SPX.pred.hit && SPX.pred.hit.b === 'moon' ? '에 닿아요' : ` · ${fmtKm(Math.max(0, n.d - SP.RM))} 옆`}</i>`); }
+  const [mx2, my2] = moonPos(s.t), [lx, ly] = at(mx2, my2); items.push(`<i class="sf-moon" style="left:${lx}px;top:${ly}px"><b></b>달</i>`);
+  { const [ex, ey] = at(0, 0); items.push(`<i class="sf-earth" style="left:${ex}px;top:${ey}px">지구</i>`); }
   box.innerHTML = items.join('');
 }
 
@@ -782,8 +788,14 @@ window.addEventListener('resize', () => { if (G && G.mode === 'space') xHud(); }
 #sfMarks .sf-me{color:#ffb347;font-size:16px}
 #sfMarks .sf-ap,#sfMarks .sf-pe{transform:translate(-50%,-140%);background:rgba(10,14,24,.75);padding:1px 5px;border-radius:5px}
 #sfMarks .sf-ap{color:#7fe0ff}#sfMarks .sf-pe{color:#ffd166}#sfMarks .sf-hit{color:#ff6b6b;transform:translate(-50%,-50%)}
-#sfMarks .sf-moon{color:#c9d3e6;transform:translate(-50%,-160%)}
-@media (max-width:620px){ .sf-grid{grid-template-columns:minmax(0,1fr)} .sf-tel{min-width:0;width:calc(100% - 90px);grid-template-columns:repeat(2,minmax(0,1fr));font-size:10.5px} .sf-msg{top:auto;bottom:130px;max-width:calc(100% - 90px);left:10px;transform:none} .sf-thr{top:56px;bottom:130px} .sf-row button{padding:8px 9px;font-size:12px} }`;
+#sfMarks .sf-moon{color:#e8ecf4;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;font-weight:700;text-shadow:0 1px 3px #000}
+#sfMarks .sf-moon.ghost{opacity:.75;color:#ffd166}#sfMarks .sf-moon.ghost b{border-style:dashed;border-color:#ffd166;background:none}
+#sfMarks .sf-moon b{width:14px;height:14px;border-radius:50%;border:2px solid #e8ecf4;background:rgba(200,200,200,.35)}
+#sfMarks .sf-earth{color:#bfe3ff;font-weight:700;transform:translate(-50%,-50%);text-shadow:0 1px 3px #000;font-size:12px}
+#sfMarks .sf-me{text-shadow:0 0 6px #000,0 0 2px #000}
+.sf-zoom{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));bottom:140px;display:grid;gap:6px}
+.sf-zoom button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(10,14,24,.8);color:#fff;font-size:20px;font-weight:700}
+@media (max-width:620px){ .sf-grid{grid-template-columns:minmax(0,1fr)} .sf-tel{min-width:0;width:calc(100% - 90px);grid-template-columns:repeat(2,minmax(0,1fr));font-size:10.5px} .sf-msg{top:auto;bottom:130px;max-width:calc(100% - 90px);left:10px;transform:none} .sf-thr{top:56px;bottom:130px} .sf-row button{padding:8px 8px;font-size:12px;min-width:40px} .sf-row{gap:4px} .sf-zoom{bottom:auto;top:50%} }`;
   document.head.appendChild(c);
 })();
 /* 다른 장면으로 가면 비행 화면을 숨긴다 */
