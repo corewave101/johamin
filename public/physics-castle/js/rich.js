@@ -4,14 +4,13 @@
            항구도 만들어서 걍 부자놀이 하게 해 · 특이 물품 사게 하고 특산품"
    남는 골드를 쓰는 곳이라 성 방어(화력)에는 거의 도움이 안 되게 만든다. 처음 열면 경고문부터.
    · 항구: 특산품 시세(날마다 바뀜 · 평균으로 돌아가는 무작위 걸음, 팔 때 12% 수수료) · 특이 물품(하루 3개씩 들어옴, 진열만)
-   · 우주 발사장: 로켓을 단마다 설계 → 치올콥스키 Δv = Isp·g₀·ln(m₀/m₁), 목적지 Δv(위키 Delta-v budget 기준) 넘으면 발사
-     성공하면 기지가 생기고 밤마다 우주 사업 수입이 조금 들어온다. 발사 실패 3%(보험 들면 80% 돌려받음)
+   · 우주 발사장: 7.2부터 3D(space3d.js) · 부품을 쌓아 로켓을 직접 날려 기지를 세운다. 여기엔 기지 · 탐사대 목록(DEST)과 수입만
    이 파일은 special3d.js 다음에 불러온다(sites · town의 같은 이름 함수를 감싼다). 최상위에서 G를 만지지 않는다. */
 SITE_KEYS.push('port', 'space');
 UI.rx = {port:'market', space:'build', msg:null};
-const PORT_BUILD = 3000, PAD_BUILD = 20000, SELL_CUT = .88, LAUNCH_FAIL = .03, INSURE = .1, INSURE_BACK = .8;
+const PORT_BUILD = 3000, PAD_BUILD = 20000, SELL_CUT = .88;
 const HOLD_CAP = [20, 50, 120], HOLD_UP = [5000, 20000];
-function richNew(){ return {warned:false, port:false, lv:0, hold:{}, curios:{}, pad:false, rk:{dest:'sat', st:[{e:'ker', f:100}, {e:'ker', f:15}], ins:false}, flights:[], col:{}, launches:0}; }
+function richNew(){ return {warned:false, port:false, lv:0, hold:{}, curios:{}, pad:false, flights:[], col:{}, launches:0}; }
 const RC = () => (G.rich = G.rich || richNew());
 const gfmt = v => `${Math.round(v).toLocaleString()}G`;
 const rxHash = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 13), 0x297a2d39); return ((h ^ (h >>> 16)) >>> 0)/4294967296; };
@@ -58,37 +57,18 @@ function curioOffers(d = G.wave){
 }
 const PARROT = ['밤이다! 밤이다! 렌즈 닦아!', '부자! 부자! 금괴 부자!', '사프란 사! 사프란 사!', '빛은 직진! 빛은 직진!', '슬라임 싫어! 슬라임 싫어!', '세금 올리지 마!'];
 
-/* ── 로켓: 단마다 연료 질량 · 엔진. Δv = Isp · g₀ · ln(m₀/m₁)  (위 단부터 쌓아 내려온다)
-   1단은 대기 속이라 해면 Isp, 위 단은 진공 Isp (케로신 300/345 s · 액체수소 390/450 s, 팰컨 9 · 새턴 V 무렵 값)
-   빈 무게(탱크 · 엔진) = 연료의 5% (케로신) · 10% (수소: 밀도가 낮아 탱크가 크다)
-   목적지 Δv(지표에서, 위키 Delta-v budget): 저궤도 9.4 · 정지궤도 +3.9 · 달 표면 +5.9 · 화성은 전이 4.3 + 대기 제동 뒤 착륙 약 1 ── */
-const G0 = 9.81, DRY_COST = 500, LAUNCH_FEE = 2000, STAGE_MAX = 3, FUEL_MAX = 2500;
-const ENG = {
-  ker:{name:'케로신', isp:[300, 345], price:20, dry:.05, col:'#d9c7a0'},
-  hyd:{name:'액체수소', isp:[390, 450], price:60, dry:.1, col:'#bfe3ff'},
-};
+/* ── 우주: 기지 · 탐사대 (7.2부터 로켓은 3D 발사장 space3d.js에서 실제로 날려 보낸다)
+   dv = 지표에서 필요한 Δv(위키 Delta-v budget) · 탐사대는 정거장에서 출발(dvSt = 저궤도에서) · payCost = 탐사대 비용 · inc = 밤마다 수입 ── */
 const DEST = {
-  sat:{name:'첫 인공위성', ic:'🛰', where:'저궤도 400 km', dv:9.4, pay:1, payCost:5000, days:0, need:null, inc:60, note:'지구를 90분에 한 바퀴'},
-  geo:{name:'통신위성', ic:'📡', where:'정지궤도 35,786 km', dv:13.3, pay:3, payCost:20000, days:0, need:'sat', inc:200, note:'하루에 한 바퀴 → 하늘에 멈춰 보여요'},
-  iss:{name:'우주 정거장', ic:'🛸', where:'저궤도 400 km', dv:9.4, pay:20, payCost:80000, days:0, need:'sat', inc:500, note:'무거운 짐을 낮은 궤도로'},
-  moon:{name:'달 기지', ic:'🌕', where:'달 표면', dv:15.3, pay:10, payCost:200000, days:3, need:'iss', inc:1500, note:'공기가 없어 착륙도 엔진으로'},
-  mars:{name:'화성 기지', ic:'🔴', where:'화성 표면', dv:14.7, pay:25, payCost:600000, days:7, need:'moon', inc:4000, note:'대기 제동 덕분에 달보다 Δv는 덜 들지만 짐이 무거워요'},
+  sat:{name:'첫 인공위성', ic:'🛰', where:'저궤도 · 근지점 140 km 위', dv:9.4, inc:60, note:'지구를 90분에 한 바퀴'},
+  geo:{name:'통신위성', ic:'📡', where:'정지궤도 35,786 km', dv:13.3, need:'sat', inc:200, note:'하루에 한 바퀴 → 하늘에 멈춰 보여요'},
+  iss:{name:'우주 정거장', ic:'🛸', where:'저궤도 300–500 km', dv:9.4, need:'sat', inc:500, note:'모듈을 하나씩 올려 붙여요'},
+  moon:{name:'달 기지', ic:'🌕', where:'달 표면', dv:15.3, need:'iss', inc:1500, note:'공기가 없어 착륙도 엔진으로'},
+  mars:{name:'화성 탐사대', ic:'🔴', where:'화성 표면', dvSt:5.7, mods:3, payCost:600000, days:7, need:'moon', inc:4000, exp:true, note:'전이 4.3 + 대기 제동 · 착륙'},
+  ceres:{name:'세레스 채굴단', ic:'🪨', where:'소행성대 세레스', dvSt:9.5, mods:2, payCost:250000, days:5, need:'iss', inc:1200, exp:true, note:'얼음 · 금속이 많은 왜소행성'},
+  europa:{name:'유로파 탐사대', ic:'🧊', where:'목성 위성 유로파', dvSt:12, mods:4, payCost:1500000, days:12, need:'mars', inc:9000, exp:true, note:'얼음 아래 바다를 찾아요'},
 };
 const DEST_KEYS = Object.keys(DEST);
-const fuelToS = f => Math.round(60*Math.log10(Math.max(1, f)));
-const sToFuel = s => Math.max(1, Math.round(10**(s/60)));
-function rocketCalc(rk = RC().rk){
-  const D = DEST[rk.dest]; let above = D.pay; const per = [];
-  for (let i = rk.st.length - 1; i >= 0; i--){
-    const s = rk.st[i], E = ENG[s.e], dry = s.f*E.dry, m0 = above + s.f + dry, m1 = above + dry, isp = E.isp[i === 0 ? 0 : 1];
-    per[i] = {dv:isp*G0*Math.log(m0/m1)/1000, m0, isp, dry};
-    above = m0;
-  }
-  const dv = per.reduce((t, p) => t + p.dv, 0);
-  const fuelCost = rk.st.reduce((t, s) => t + s.f*ENG[s.e].price, 0), dryCost = per.reduce((t, p) => t + p.dry*DRY_COST, 0);
-  const base = Math.round(fuelCost + dryCost + D.payCost + LAUNCH_FEE), cost = Math.round(base*(rk.ins ? 1 + INSURE : 1));
-  return {per, dv, m0:above, base, cost, need:D.dv, ok:dv >= D.dv};
-}
 const destOpen = k => !DEST[k].need || !!RC().col[DEST[k].need];
 const flying = k => RC().flights.some(f => f.d === k);
 
@@ -181,52 +161,14 @@ function shelfHtml(){
 function spaceHtml(){
   const R = RC(), head = `<div class="ed-head"><h3>🚀 동쪽 우주 발사장</h3><span>부자 놀이 · 💰 ${gfmt(G.gold)}</span></div>`;
   if (!R.warned) return warnGate(head);
-  if (!R.pad) return `${head}${warnLine}<p>바위산 너머 평지에 발사대를 세우면 <b>로켓</b>을 설계해 인공위성부터 달 · 화성 기지까지 보낼 수 있어요. 기지가 생기면 밤마다 우주 사업 수입이 조금 들어와요.</p>${goldBtn('padBuild', `발사장 짓기 · ${gfmt(PAD_BUILD)}`, PAD_BUILD, 'primary')}`;
-  return `${head}${warnLine}${rxTabs('space', [['build', '로켓 설계'], ['base', `기지 ${DEST_KEYS.filter(k => R.col[k]).length}/${DEST_KEYS.length}`]])}${rxMsg()}${UI.rx.space === 'build' ? rocketHtml() : basesHtml()}`;
-}
-function rocketHtml(){
-  const R = RC(), rk = R.rk, D = DEST[rk.dest];
-  const dests = `<div class="chips">${DEST_KEYS.map(k => { const X = DEST[k], open = destOpen(k), done = R.col[k];
-    return `<button type="button" data-rx="dest" data-v="${k}" aria-pressed="${rk.dest === k}" ${open ? '' : `disabled data-why="먼저: ${DEST[X.need].name}"`}>${X.ic} ${X.name}${done ? ' ✓' : ''}</button>`; }).join('')}</div>`;
-  const stages = rk.st.map((s, i) => `<div class="rx-stage"><div class="rx-sh"><b>${i + 1}단</b><span class="muted">${i === 0 ? '해면 Isp (대기 속)' : '진공 Isp'}</span></div>
-      <div class="chips">${Object.entries(ENG).map(([k, E]) => `<button type="button" data-rx="eng" data-i="${i}" data-v="${k}" aria-pressed="${s.e === k}"><i style="background:${E.col}"></i>${E.name} ${E.isp[i === 0 ? 0 : 1]} s</button>`).join('')}</div>
-      <label class="lk-row"><span>연료</span><b id="rxFV${i}">${s.f.toLocaleString()} t</b></label>
-      <input class="rxF" data-i="${i}" type="range" min="0" max="${fuelToS(FUEL_MAX)}" step="1" value="${fuelToS(s.f)}" aria-label="${i + 1}단 연료 질량"></div>`).join('');
-  return `<div class="sg-lab">목적지</div>${dests}<p class="muted">${D.ic} <b>${D.name}</b> · ${D.where} · 필요 Δv ${D.dv} km/s · 짐 ${D.pay} t · ${D.note}${D.days ? ` · 가는 데 ${D.days}밤` : ''}</p>
-    <div class="st-grid"><div><div id="rxPic">${rocketPic()}</div></div><div>
-      ${stages}
-      <div class="chips"><button type="button" data-rx="stAdd" ${rk.st.length < STAGE_MAX ? '' : 'disabled data-why="3단까지예요"'}>＋ 위에 단 얹기</button><button type="button" data-rx="stDel" ${rk.st.length > 1 ? '' : 'disabled data-why="한 단은 있어야 해요"'}>－ 맨 위 단 빼기</button></div>
-    </div></div>
-    <div id="rxLive">${rocketLive()}</div>`;
-}
-function rocketPic(){
-  const rk = RC().rk, c = rocketCalc(rk), W = 120, H = 230, ink = '#5a3e28';
-  const len = rk.st.map(s => 10 + 22*Math.cbrt(s.f)), wid = rk.st.map((s, i) => 10 + 4.2*Math.cbrt(s.f) - 2*i), tot = len.reduce((a, b) => a + b, 0) + 26, k = Math.min(1, (H - 16)/tot);
-  let y = H - 8, out = '';
-  rk.st.forEach((s, i) => { const h = len[i]*k, w = Math.max(10, wid[i]*k); y -= h; out += `<rect x="${W/2 - w/2}" y="${y}" width="${w}" height="${h}" rx="2" fill="${ENG[s.e].col}" stroke="${ink}" stroke-width="1.5"/><text x="${W/2}" y="${y + h/2 + 4}" font-size="10" text-anchor="middle" fill="${ink}">${i + 1}</text>`;
-    if (i === 0) out += `<path d="M${W/2 - w/2} ${y + h} l-7 8 h${w + 14} l-7 -8" fill="#d24a3a" stroke="${ink}" stroke-width="1.4"/>`; });
-  const fw = Math.max(10, wid[rk.st.length - 1]*k), fh = 22*k + 8; y -= fh;
-  out += `<path d="M${W/2 - fw/2} ${y + fh} V${y + fh*.45} Q${W/2} ${y - 4} ${W/2 + fw/2} ${y + fh*.45} V${y + fh} Z" fill="#fff6e0" stroke="${ink}" stroke-width="1.5"/>`;
-  return `<svg class="rx-pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="로켓 모양 · 높이 ${Math.round(c.m0)} t"><path d="M4 ${H - 4} H${W - 4}" stroke="${ink}" stroke-width="2"/>${out}</svg>
-    <p class="muted" style="text-align:center">이륙 무게 ${Math.round(c.m0).toLocaleString()} t</p>`;
-}
-function rocketLive(){
-  const R = RC(), rk = R.rk, D = DEST[rk.dest], c = rocketCalc(rk), max = Math.max(c.need*1.25, c.dv), bw = 300;
-  let x = 0; const segs = c.per.map((p, i) => { const w = bw*p.dv/max, r = `<rect x="${x}" y="6" width="${w}" height="16" fill="${ENG[rk.st[i].e].col}" stroke="#5a3e28" stroke-width="1"/><text x="${x + w/2}" y="18" font-size="10" text-anchor="middle" fill="#3a2a1c">${w > 26 ? `${i + 1}단` : ''}</text>`; x += w; return r; }).join('');
-  const nx = bw*c.need/max;
-  const eq = c.per.map((p, i) => `${i + 1}단 ${p.isp}·${G0}·ln(${Math.round(p.m0).toLocaleString()}/${Math.round(p.m0 - rk.st[i].f).toLocaleString()}) = <b>${p.dv.toFixed(2)}</b>`).join('<br>');
-  const done = R.col[rk.dest], fly = flying(rk.dest), why = done ? '이미 기지가 있어요' : fly ? '벌써 가는 중이에요' : !c.ok ? `Δv가 ${(c.need - c.dv).toFixed(2)} km/s 모자라요 · 연료를 늘리거나 단을 얹어요` : '';
-  return `<svg class="rx-dv" viewBox="-4 0 ${bw + 8} 40" role="img" aria-label="Δv ${c.dv.toFixed(2)} / 필요 ${c.need} km/s">${segs}<path d="M${nx} 2 V28" stroke="#d24a3a" stroke-width="2.5"/><text x="${Math.min(bw - 30, nx)}" y="38" font-size="10" fill="#d24a3a" text-anchor="middle">필요 ${c.need}</text></svg>
-    <p class="eq">Δv = Isp · g₀ · ln(m₀/m₁) (km/s)<br>${eq}<br>합계 <b class="${c.ok ? 'ok' : 'warn'}">${c.dv.toFixed(2)} km/s</b> / 필요 ${c.need} km/s</p>
-    <label class="rx-ins"><input type="checkbox" data-rx="ins" ${rk.ins ? 'checked' : ''}> 보험 (+10% · 터지면 ${INSURE_BACK*100}% 돌려받음)</label>
-    <p class="muted">연료 · 기체 ${gfmt(c.base - D.payCost - LAUNCH_FEE)} + ${D.name} ${gfmt(D.payCost)} + 발사비 ${gfmt(LAUNCH_FEE)}${rk.ins ? ' + 보험 10%' : ''} · 기지가 생기면 밤마다 +${D.inc.toLocaleString()}G</p>
-    ${goldBtn('launch', `발사! · ${gfmt(c.cost)}`, c.cost, 'primary', !why, why)}`;
+  if (!R.pad) return `${head}${warnLine}<p>바위산 너머 평지에 발사대를 세우면 부품을 쌓아 <b>로켓</b>을 만들고 직접 날려요. 인공위성 · 정거장 · 달 기지를 세우고, 정거장에서 탐사대를 보내요. 기지가 생기면 밤마다 우주 사업 수입이 조금 들어와요.</p>${goldBtn('padBuild', `발사장 짓기 · ${gfmt(PAD_BUILD)}`, PAD_BUILD, 'primary')}`;
+  return `${head}${warnLine}${rxMsg()}<button class="btn primary" type="button" data-rx="enterSpace">🚀 발사장 들어가기 (3D)</button>${basesHtml()}`;
 }
 function basesHtml(){
   const R = RC(), inc = DEST_KEYS.filter(k => R.col[k]).reduce((t, k) => t + DEST[k].inc, 0);
   return `<p class="muted">기지가 있으면 밤을 넘길 때마다 우주 사업 수입이 들어와요 · 지금 밤마다 +${inc.toLocaleString()}G · 발사 ${R.launches}번</p>
     <div class="rx-tbl">${DEST_KEYS.map(k => { const X = DEST[k], f = R.flights.find(q => q.d === k);
-      return `<div class="rx-row rx-base"><div class="rx-g"><b>${X.ic} ${X.name}</b><small>${X.where} · Δv ${X.dv} km/s</small></div>
+      return `<div class="rx-row rx-base"><div class="rx-g"><b>${X.ic} ${X.name}</b><small>${X.where} · ${X.exp ? `탐사대 · 정거장에서 Δv ${X.dvSt} km/s` : `Δv ${X.dv} km/s`}</small></div>
         <div class="rx-h">${R.col[k] ? `<b class="ok">세웠어요</b><small>밤마다 +${X.inc.toLocaleString()}G</small>` : f ? `<b>가는 중</b><small>${Math.max(0, f.at - G.wave)}밤 뒤 도착</small>` : destOpen(k) ? '<small class="muted">아직</small>' : `<small class="muted">먼저: ${DEST[X.need].name}</small>`}</div></div>`; }).join('')}</div>`;
 }
 
@@ -244,35 +186,11 @@ $('cards').addEventListener('click', ev => {
     UI.rx.msg = {t:`${GOODS[v].name} ${h.n}상자를 ${gfmt(got)}에 팔았어요 · ${pl >= 0 ? `이익 +${gfmt(pl)}` : `손해 ${gfmt(pl)}`}`, bad:pl < 0}; delete R.hold[v]; }
   else if (a === 'curio'){ const c = CURIOS[v]; if (!c || R.curios[v] || G.gold < c.price || !curioOffers().includes(v)) return; G.gold -= c.price; R.curios[v] = G.wave;
     UI.rx.msg = {t:`${c.ic} ${c.name}을(를) 샀어요 · 진열장에 놓았어요`}; }
-  else if (a === 'padBuild'){ if (R.pad || G.gold < PAD_BUILD) return; G.gold -= PAD_BUILD; R.pad = true; hint('발사장을 세웠어요 · 첫 인공위성부터 쏘아 봐요'); }
-  else if (a === 'dest') R.rk.dest = v;
-  else if (a === 'eng') R.rk.st[+b.dataset.i].e = v;
-  else if (a === 'stAdd'){ if (R.rk.st.length >= STAGE_MAX) return; const top = R.rk.st[R.rk.st.length - 1]; R.rk.st.push({e:'hyd', f:Math.max(1, Math.round(top.f/5))}); }
-  else if (a === 'stDel'){ if (R.rk.st.length > 1) R.rk.st.pop(); }
-  else if (a === 'launch') launch();
+  else if (a === 'padBuild'){ if (R.pad || G.gold < PAD_BUILD) return; G.gold -= PAD_BUILD; R.pad = true; hint('발사장을 세웠어요 · 들어가서 첫 인공위성부터 쏘아 봐요'); }
+  else if (a === 'enterSpace'){ enterSpace(); return; }
   else return;
   renderAll();
 });
-$('cards').addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.rx === 'ins'){ RC().rk.ins = el.checked; const L = document.getElementById('rxLive'); if (L) L.innerHTML = rocketLive(); } });
-document.addEventListener('input', ev => {
-  const el = ev.target; if (!el.classList || !el.classList.contains('rxF')) return;
-  const i = +el.dataset.i, s = RC().rk.st[i]; if (!s) return; s.f = Math.min(FUEL_MAX, sToFuel(+el.value));
-  const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
-  set(`rxFV${i}`, `${s.f.toLocaleString()} t`); set('rxPic', rocketPic()); set('rxLive', rocketLive());
-});
-const FAIL_WHY = ['1단 엔진 하나가 꺼졌어요', '단 분리가 안 됐어요', '연료 밸브가 얼었어요', '페어링이 안 열렸어요', '자세 제어 컴퓨터가 멈췄어요'];
-function launch(){
-  const R = RC(), rk = R.rk, D = DEST[rk.dest], c = rocketCalc(rk);
-  if (!c.ok || R.col[rk.dest] || flying(rk.dest) || !destOpen(rk.dest) || G.gold < c.cost) return;
-  G.gold -= c.cost; R.launches++;
-  if (rxHash(G.wave*131 + R.launches, 977) < LAUNCH_FAIL){
-    const back = rk.ins ? Math.round(c.base*INSURE_BACK) : 0; G.gold += back;
-    UI.rx.msg = {t:`💥 발사 실패! ${FAIL_WHY[R.launches % FAIL_WHY.length]}. ${back ? `보험으로 ${gfmt(back)} 돌려받았어요` : '보험이 없어서 다 날렸어요'}`, bad:true}; return;
-  }
-  if (!D.days){ R.col[rk.dest] = G.wave; UI.rx.msg = {t:`🚀 발사 성공! ${D.ic} ${D.name}이(가) ${D.where}에 올라갔어요 · 밤마다 +${D.inc.toLocaleString()}G`}; }
-  else { R.flights.push({d:rk.dest, at:G.wave + D.days}); UI.rx.msg = {t:`🚀 발사 성공! ${D.name}으로 가는 중 · ${D.days}밤 뒤 도착해요`}; }
-}
-
 /* ── 날이 밝으면: 우주 사업 수입 · 도착 ── */
 const _waveCleared71 = window.waveCleared;
 window.waveCleared = function(){
@@ -300,7 +218,7 @@ window.startWave = function(){
 const _applySave71 = window.applySave;
 window.applySave = function(o){
   const r = _applySave71.apply(this, arguments);
-  if (G.rich){ const N = richNew(); G.rich = Object.assign(N, G.rich); G.rich.rk = Object.assign(N.rk, G.rich.rk || {}); if (!DEST[G.rich.rk.dest]) G.rich.rk.dest = 'sat'; }
+  if (G.rich){ const N = richNew(); G.rich = Object.assign(N, G.rich); delete G.rich.rk; }
   return r;
 };
 
@@ -332,12 +250,6 @@ window.applySave = function(o){
 .rx-slot{border:1px solid var(--gold);border-radius:9px;padding:6px 4px;text-align:center;display:grid;gap:2px;background:rgba(255,209,102,.08)}
 .rx-slot span{font-size:24px}.rx-slot small{font-size:10px;color:var(--muted)}
 .rx-slot.empty{border:1px dashed var(--line);background:none;color:var(--muted)}
-.rx-stage{border:1px solid var(--line);border-radius:9px;padding:7px 8px;display:grid;gap:5px}
-.rx-sh{display:flex;justify-content:space-between;align-items:baseline;font-size:12px}
-.rx-pic{width:100%;max-width:120px;height:auto;display:block;margin:0 auto;background:#f3e2bd;border-radius:10px}
-.rx-dv{width:100%;max-width:420px;height:auto;display:block;margin-top:6px}
-.rx-ins{display:flex;gap:6px;align-items:center;font-size:12px;margin:4px 0}
-#rxLive .btn{width:100%}
 @media (max-width:620px){ .rx-cur{grid-template-columns:minmax(0,1fr)} .rx-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .rx-b{grid-column:1 / -1;justify-content:flex-end} .rx-h:empty{display:none} .rx-shelf{grid-template-columns:repeat(4,minmax(0,1fr))} }`;
   document.head.appendChild(c);
 })();

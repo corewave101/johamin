@@ -244,7 +244,8 @@ function frame(){
     if (fAnim.ring) fAnim.ring.scale.setScalar(1 + .04*Math.sin(time*4));
     fFlowArrows(time);
     if (fAnim.body) fAnim.body.material.emissiveIntensity = fAnim.hit ? .25 + .35*Math.abs(Math.sin(time*14)) : .1;
-  } else if (G.mode === 'town' || G.mode === 'keep') roamTick(dt, time);   // 6.5 마을 · 성주관 걷기 (town3d.js)
+  } else if (MODE3D[G.mode]) MODE3D[G.mode].tick(dt, time);   // 7.2 등록된 3D 장면 (우주 발사장 …)
+  else if (G.mode === 'town' || G.mode === 'keep') roamTick(dt, time);   // 6.5 마을 · 성주관 걷기 (town3d.js)
   else if (G.mode === 'train' || G.mode === 'solar' || G.mode === 'dress'){ if (G.mode === 'solar') updateLab(dt); if (G.mode === 'dress'){ if (!dDrag) dSpin += dt*.4; dHero.rotation.y = dSpin; } }
   else if (G.mode !== 'map'){
     const h = H();
@@ -276,9 +277,11 @@ function frame(){
     if (lastMode !== key){ const snap = G.mode === 'forge' || key.endsWith('r') || lastMode === 'map' || lastMode === null; lastMode = key; if (snap){ camPos.copy(goalPos); camLook.copy(goalLook); } }
     camPos.lerp(goalPos, k); camLook.lerp(goalLook, k);
     camera.position.copy(camPos); camera.lookAt(camLook);
-    const sc = G.mode === 'forge' ? fScene : G.mode === 'train' ? tScene : G.mode === 'solar' ? sScene : G.mode === 'dress' ? dScene : G.mode === 'keep' ? kScene : G.mode === 'town' ? nScene : G.mode === 'siege' ? gScene : wScene;
+    const X3 = MODE3D[G.mode];
+    if (!X3 && (camera.far !== 400 || camera.near !== .1)){ camera.near = .1; camera.far = 400; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); }   // 우주 장면이 바꾼 시야를 되돌린다
+    const sc = X3 ? X3.scene : G.mode === 'forge' ? fScene : G.mode === 'train' ? tScene : G.mode === 'solar' ? sScene : G.mode === 'dress' ? dScene : G.mode === 'keep' ? kScene : G.mode === 'town' ? nScene : G.mode === 'siege' ? gScene : wScene;
     if (sc === wScene){ applySky(['wave', 'sortie', 'over'].includes(G.mode)); wAnimate(time); gfxSample(rawDt); }
-    renderer.setClearColor(G.mode === 'siege' ? 0x2b2118 : G.mode === 'forge' ? 0x0f355e : G.mode === 'train' ? 0x9fc7e8 : G.mode === 'solar' ? 0xa8d8f0 : 0x0b1220);
+    renderer.setClearColor(X3 ? X3.clear() : G.mode === 'siege' ? 0x2b2118 : G.mode === 'forge' ? 0x0f355e : G.mode === 'train' ? 0x9fc7e8 : G.mode === 'solar' ? 0xa8d8f0 : 0x0b1220);
     renderer.render(sc, camera);
   } else lastMode = 'map';
   if (bestDirty && G.mode !== 'wave' && G.mode !== 'sortie'){ bestDirty = false; saveBest(); }

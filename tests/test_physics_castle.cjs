@@ -322,16 +322,47 @@ check(scripts.includes('js/rich.js') && scripts.indexOf('js/rich.js') > scripts.
   check(f.SAVE_FIELDS.includes('rich') && f.DAY_CHARGE === 5, '부자 놀이 저장 · 하루 충전 5배'); }
 { const rs = fs.readFileSync(path.join(dir, 'js/rich.js'), 'utf8');
   check(/광학이랑 상관없는/.test(rs) && /data-rx="warnOk"/.test(rs), '항구 · 발사장은 처음에 경고문부터 보여요');
-  const blk = rs.slice(rs.indexOf('const G0'), rs.indexOf('const destOpen'));
-  const st = {G:null}; const env2 = new Function('RC', `${blk}; return {rocketCalc, DEST, ENG, G0};`)(() => ({rk:{dest:'sat', st:[], ins:false}}));
-  // 팰컨 9 비슷한 2단 케로신(연료 400 t + 107 t, 짐 22 t)은 저궤도(9.4 km/s) 근처
-  const f9 = env2.rocketCalc({dest:'iss', st:[{e:'ker', f:400}, {e:'ker', f:107}], ins:false});
-  const want = 300*9.81*Math.log((400*1.05 + 107*1.05 + 20)/(400*.05 + 107*1.05 + 20))/1000 + 345*9.81*Math.log((107*1.05 + 20)/(107*.05 + 20))/1000;
-  check(Math.abs(f9.dv - want) < 1e-9, `로켓 Δv가 치올콥스키 식과 달라요 (${f9.dv} vs ${want})`);
-  check(f9.dv > 8 && f9.dv < 10, `팰컨 9 비슷한 로켓의 Δv ${f9.dv.toFixed(2)} km/s가 8–10 밖이에요`);
-  check(env2.DEST.moon.dv > env2.DEST.mars.dv && env2.DEST.geo.dv > env2.DEST.sat.dv, '달 표면이 화성(대기 제동)보다 Δv가 더 들어요');
-  for (const [k, D] of Object.entries(env2.DEST)){ let ok = false; for (const a of [100, 400, 1000, 2500]) for (const b of [20, 100, 400]) for (const c of [5, 20, 80]){ if (env2.rocketCalc({dest:k, st:[{e:'ker', f:a}, {e:'hyd', f:b}, {e:'hyd', f:c}], ins:false}).ok) ok = true; } check(ok, `${D.name}: 3단 로켓으로 갈 수 있는 설계가 있어야 해요`); }
+  check(scripts.includes('js/space3d.js') && scripts.indexOf('js/space3d.js') > scripts.indexOf('js/rich.js'), 'space3d.js(3D 발사장)는 rich.js 다음에 불러야 해요');
 }
+// 7.2 우주 발사장 물리 (space3d.js의 PHYS 블록을 그대로 떼어 돌린다)
+{ const src = fs.readFileSync(path.join(dir, 'js/space3d.js'), 'utf8'), blk = src.slice(src.indexOf('/* PHYS-BEGIN */'), src.indexOf('/* PHYS-END */'));
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const E = new Function('clamp', `${blk}; return {SP, SPARTS, vesselOf, vMass, deltaV, sfsStep, orbitOf, stepSize, thrustOf, moonPos, landedFollow};`)(cl), SP = E.SP;
+  // 치올콥스키: 한 단(케로신 탱크 M + 진공 엔진, 짐 1 t)의 진공 Δv = Isp·g₀·ln(m₀/m₁)
+  const one = E.vesselOf([{k:'probe'}, {k:'kt2'}, {k:'kvac'}]), d1 = E.deltaV(one, 0).dv, m0 = (.1 + 4.5 + 100 + .5)*1000, m1 = m0 - 100000;
+  check(Math.abs(d1 - 348*SP.G0*Math.log(m0/m1)) < 1e-6, `한 단 Δv ${d1}가 치올콥스키 식과 달라요`);
+  // 실제로 태워 보면(빈 우주, 중력 무시할 만큼 먼 곳) 속도 변화가 Δv와 같다
+  { const s = {x:3e9, y:0, vx:0, vy:0, t:0, th:Math.PI/2, parts:E.vesselOf([{k:'probe'}, {k:'kt2'}, {k:'kvac'}]), landed:null, lit:false};
+    for (let i = 0; i < 20000 && E.thrustOf(s.parts, 1, 0, true).F > 0; i++) E.sfsStep(s, {thr:1, turn:0, sas:'off'}, .05);
+    check(Math.abs(Math.hypot(s.vx, s.vy) - d1)/d1 < .01, `태운 뒤 속도 ${Math.hypot(s.vx, s.vy).toFixed(0)} m/s ≠ Δv ${d1.toFixed(0)}`); }
+  // 원 궤도 10바퀴: 에너지가 거의 그대로 (시간 가속 걸음)
+  { const r = SP.RE + 400e3, s = {x:0, y:r, vx:Math.sqrt(SP.MU/r), vy:0, t:0, th:0, parts:E.vesselOf([{k:'probe'}]), landed:null, lit:false}, o0 = E.orbitOf(s);
+    while (s.t < 10*o0.T) E.sfsStep(s, {thr:0, turn:0, sas:'off'}, E.stepSize(s, false));
+    const o1 = E.orbitOf(s); check(Math.abs((o1.E - o0.E)/o0.E) < 1e-4 && Math.abs(o1.pe - 400e3) < 5e3, `10바퀴 뒤 에너지 ${((o1.E - o0.E)/o0.E*100).toFixed(4)}% · 근지점 ${(o1.pe/1e3).toFixed(1)} km`); }
+  // 저궤도에서 3.14 km/s 가속하면 사흘쯤 뒤 달에 닿는다 (지구 + 달 중력을 같이 계산)
+  { const r = SP.RE + 200e3, v = Math.sqrt(SP.MU/r) + 3140, a = 255*Math.PI/180, s = {x:r*Math.cos(a), y:r*Math.sin(a), vx:v*Math.sin(a), vy:-v*Math.cos(a), t:0, th:0, parts:E.vesselOf([{k:'probe'}]), landed:null, lit:false};
+    let near = 1e12; for (let i = 0; i < 20000 && s.t < 8*86400 && !s.dead && !s.landed; i++){ E.sfsStep(s, {thr:0, turn:0, sas:'off'}, E.stepSize(s, false)); const [mx, my] = E.moonPos(s.t); near = Math.min(near, Math.hypot(s.x - mx, s.y - my)); }
+    check(near < SP.SOI_M && s.t > 2*86400 && s.t < 6*86400, `달 전이: 가장 가까이 ${(near/1e3).toFixed(0)} km · ${(s.t/86400).toFixed(1)}일`); }
+  // 미리 만든 로켓: 이륙 추력비 > 1, 간단한 자동 조종으로 저궤도(근지점 150 km 위)에 올라간다
+  const pre = eval('(' + src.slice(src.indexOf('const PRESETS_SP = [') + 19, src.indexOf('];', src.indexOf('const PRESETS_SP = [')) + 1).replace(/STARTER/g, src.match(/const STARTER = (\[[^;]*\]);/)[1]) + ')');
+  const fly = (stack, AP, KICK) => {
+    const s = {x:0, y:SP.RE, vx:0, vy:0, t:0, th:Math.PI/2, parts:E.vesselOf(stack), landed:{b:'earth', a:Math.PI/2}, lit:false}; E.landedFollow(s, 0); let ph = 'up';
+    for (let i = 0; i < 60000; i++){
+      const o = E.orbitOf(s), alt = o.alt, up = Math.atan2(s.y, s.x), c = {thr:1, turn:0, sas:'off'};
+      if (ph === 'up' && alt > 500) ph = 'kick';
+      if (ph === 'kick'){ c.turn = -.25; if (Math.abs(Math.atan2(Math.sin(s.th - up), Math.cos(s.th - up))) > KICK) ph = 'grav'; }
+      if (ph === 'grav'){ c.sas = 'pro'; if (alt > 40e3 && o.vr < 150){ c.sas = 'off'; s.th = up - Math.PI/2 + cl((150 - o.vr)/400, 0, .7); } if (o.ap > AP) ph = 'coast'; }
+      if (ph === 'coast'){ c.thr = 0; c.sas = 'pro'; if ((alt > AP - 60e3 && o.vr/9.5 < 60) || (o.vr < 0 && alt < AP - 60e3)) ph = 'circ'; }
+      if (ph === 'circ'){ s.th = up - Math.PI/2 + cl(-o.vr/300, -.3, .6); if (o.pe > 150e3) return true; }
+      if (E.thrustOf(s.parts, 1, 0, true).F === 0 && c.thr > 0){ const k = s.parts.map(q => q.k).lastIndexOf('dec'); if (k < 0) return false; s.parts = s.parts.slice(0, k); s.lit = false; }
+      E.sfsStep(s, c, E.stepSize(s, c.thr > 0)); if (s.dead) return false;
+    }
+    return false;
+  };
+  for (const p of pre){ const v = E.vesselOf(p.stack); check(E.deltaV(v, 1).st[0].twr > 1.2, `${p.name}: 이륙 추력비가 1.2보다 작아요`);
+    check([.2, .3, .4].some(k => fly(p.stack.map(q => ({...q})), p.stack[0].k === 'mod' ? 420e3 : 220e3, k)), `${p.name}: 저궤도에 못 올라가요`); }
+}
+
 check(scripts.includes('js/siege3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/town3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/sites.js'), 'siege3d.js는 sites.js · town3d.js 다음에 불러야 해요');
 { const csrc65 = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8'), sp = csrc65.match(/speed:\s*\{[^\n]*max:(\d+)/), cs = csrc65.match(/const CRAFT_SPD = \[([^\]]*)\]/);
   check(sp && cs && +sp[1] < cs[1].split(',').length, '제작 속도 상한이 CRAFT_SPD 칸 수를 넘으면 안 돼요');

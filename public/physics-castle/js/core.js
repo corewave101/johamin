@@ -665,6 +665,8 @@ const bumpBest = v => { if (v > G.best.dps){ G.best.dps = v; bestDirty = true; }
 
 /* ═════════ 자동 저장 (낮 상태만 저장 · 밤 도중에 꺼지면 그날 낮으로) ═════════ */
 const SAVE_KEY = 'johamin-castle-save-v1';
+/* 7.2 뒤에 붙는 3D 장면(우주 발사장 · 항구 …)은 여기에 등록한다: {scene, clear, tick(dt, t), panel(), save:true} → ui.js frame · hud.js renderAll이 찾아 쓴다 */
+const MODE3D = {};
 const SAVE_FIELDS = ['inchV', 'wave', 'gold', 'wallHp', 'designs', 'weapon', 'nextDesign', 'inventory', 'craft', 'soldiers', 'nextSoldier', 'energy', 'research', 'up', 'floors', 'laserExam', 'exams', 'learn', 'ptype', 'solved', 'autoSortie', 'panelMetal', 'metals', 'lab', 'chargeU', 'look', 'sites', 'bosses', 'bossDown', 'which', 'dg', 'town', 'rich'];
 function snapshot(){
   const o = {v:6, at:Date.now(), nextUid};
@@ -674,7 +676,7 @@ function snapshot(){
 }
 let lastSaveStr = '';
 function saveGame(){
-  if (!G || !['map', 'forge', 'place', 'cleared', 'train', 'solar', 'dress', 'town', 'keep'].includes(G.mode)) return false;
+  if (!G || !(['map', 'forge', 'place', 'cleared', 'train', 'solar', 'dress', 'town', 'keep'].includes(G.mode) || (MODE3D[G.mode] && MODE3D[G.mode].save))) return false;
   try { const s = JSON.stringify(snapshot()); if (s !== lastSaveStr){ localStorage.setItem(SAVE_KEY, s); lastSaveStr = s; } return true; } catch(e){ return false; }
 }
 function readSave(){ try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 6 ? o : null; } catch(e){ return null; } }
