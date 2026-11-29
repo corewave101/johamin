@@ -122,7 +122,7 @@ function portHtml(){
   if (!R.warned) return warnGate(head);
   if (!R.port) return `${head}${warnLine}<p>강 하구에 부두와 창고를 지으면 먼 나라 배들이 <b>특산품</b>과 <b>특이 물품</b>을 싣고 들어와요.</p>${goldBtn('portBuild', `항구 짓기 · ${gfmt(PORT_BUILD)}`, PORT_BUILD, 'primary')}`;
   const tab = UI.rx.port;
-  return `${head}${warnLine}${rxTabs('port', [['market', '특산품 시세'], ['curio', '특이 물품'], ['shelf', `진열장 ${Object.keys(R.curios).length}/${CURIO_KEYS.length}`]])}${rxMsg()}${tab === 'market' ? marketHtml() : tab === 'curio' ? curioHtml() : shelfHtml()}`;
+  return `${head}${warnLine}${rxTabs('port', [['market', '특산품 시세'], ['curio', '특이 물품'], ['shelf', `진열장 ${Object.keys(R.curios).length}/${CURIO_KEYS.length}`], ['lux', '💎 사치']])}${rxMsg()}${tab === 'market' ? marketHtml() : tab === 'curio' ? curioHtml() : tab === 'lux' ? luxHtml() : shelfHtml()}`;
 }
 function marketHtml(){
   const R = RC(), d = G.wave, full = holdN() >= holdCap();

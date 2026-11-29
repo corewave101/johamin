@@ -323,6 +323,10 @@ check(scripts.includes('js/rich.js') && scripts.indexOf('js/rich.js') > scripts.
 { const rs = fs.readFileSync(path.join(dir, 'js/rich.js'), 'utf8');
   check(/광학이랑 상관없는/.test(rs) && /data-rx="warnOk"/.test(rs), '항구 · 발사장은 처음에 경고문부터 보여요');
   check(scripts.includes('js/space3d.js') && scripts.indexOf('js/space3d.js') > scripts.indexOf('js/rich.js'), 'space3d.js(3D 발사장)는 rich.js 다음에 불러야 해요');
+  check(scripts.includes('js/luxury.js') && scripts.indexOf('js/luxury.js') > scripts.indexOf('js/space3d.js'), 'luxury.js(사치)는 space3d.js 다음에 불러야 해요');
+  const lx = fs.readFileSync(path.join(dir, 'js/luxury.js'), 'utf8'), fw = eval('(' + lx.match(/const FW_EL = (\[[\s\S]*?\]);/)[1] + ')');
+  const nm = Object.fromEntries(fw.map(e => [e.el, e.nm]));   // 불꽃 반응 대표 파장: Na 589 노랑 · Li 671 빨강 · Ba 524 초록 · Cu 청록
+  check(nm.Na === 589 && nm.Li > 640 && nm.Ba > 500 && nm.Ba < 560 && nm.Cu > 490 && nm.Cu < 540, '불꽃놀이 원소 파장이 불꽃 반응과 달라요');
 }
 // 7.2 우주 발사장 물리 (space3d.js의 PHYS 블록을 그대로 떼어 돌린다)
 { const src = fs.readFileSync(path.join(dir, 'js/space3d.js'), 'utf8'), blk = src.slice(src.indexOf('/* PHYS-BEGIN */'), src.indexOf('/* PHYS-END */'));
