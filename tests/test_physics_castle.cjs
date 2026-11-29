@@ -107,17 +107,14 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     for (const [r, F, D, x] of Q.beam) check(D > F && Math.abs(r*(D - F)/F - x) < 1e-9, `빔 반지름 문제 r=${r} F=${F} D=${D} → ${x}가 닮음과 달라요`);
     for (const ans of [1, 2, 5, 18, 60]){ const w = wrongs(ans, [ans, ans + 1, ans + 1, -3]); check(w.length === 3 && !w.includes(ans) && new Set(w).size === 3, `오답 고르기(${ans})가 3개 · 서로 다름 · 정답 아님이어야 해요`); }
   }
-  // 웨이브 곡선: 첫 밤 4, 계속 오른다, 5의 배수 근처가 더 가파르다, 마리 수 상한
+  // 웨이브 곡선 (7.0.1 사용자가 만든 곡선): x = n − 1, B = 10 + 0.1x·ln(1+x)² + 0.1x·(sin x + 1) · 마리 수 상한
+  //   (6.5의 '느는 양이 줄어든다 · 밤마다 는다' 검사는 뺐다: 사인파라서 쉬운 밤이 끼어드는 게 곡선의 뜻이다)
   const csrc = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8');
   const blk = csrc.slice(csrc.indexOf('const WAVE_CAP'), csrc.indexOf('function waveList'));
   const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveSize, baseSize, waveEvent, WAVE_EVENTS, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
-  check(Math.abs(env.waveB(1) - 4) < 1e-9, '웨이브 1의 총 체력은 4 (예전과 같게)');
-  let mono = true; for (let n = 2; n <= 80; n++) if (env.waveB(n) <= env.waveB(n - 1)) mono = false;
-  check(mono, '총 체력은 밤마다 늘어야 해요');
-  // 6.5: 6.3.1 곡선으로 되돌림(사용자: "난이도 넘 어려움, 기존으로") — 마리 수 4 + 2.2√(n−1), 한 마리 1 + 0.5√(n−1)
-  //      그래서 6.4의 '삼차식 · 느는 양이 계속 커진다' 검사를 '예전 곡선과 같다 · 느는 양은 줄어든다'로 바꿨다
-  for (const n of [2, 5, 10, 20, 30, 60]){ const s = Math.sqrt(n - 1); check(Math.abs(env.waveB(n) - (4 + 2.2*s)*(1 + .5*s)) < 1e-9, `밤 ${n}: 6.3.1 곡선과 달라요`); }
-  for (let n = 4; n <= 80; n++) check(env.waveB(n) - env.waveB(n - 1) <= env.waveB(n - 1) - env.waveB(n - 2) + 1e-9, `밤 ${n}: 느는 양이 앞 밤보다 커지면 안 돼요(되돌린 곡선)`);
+  check(Math.abs(env.waveB(1) - 10) < 1e-9, '웨이브 1의 총 체력은 10 (슬라임 10마리 몫)');
+  for (const n of [2, 5, 10, 20, 30, 60, 100, 200]){ const x = n - 1, l = Math.log(1 + x); check(Math.abs(env.waveB(n) - (10 + .1*x*l*l + .1*x*(Math.sin(x) + 1))) < 1e-9, `밤 ${n}: 사용자 곡선과 달라요`); }
+  for (let n = 11; n <= 200; n++) check(env.waveB(n) > env.waveB(n - 10), `밤 ${n}: 10밤 전보다는 세야 해요`);
   // 실제 밤: 뽑힌 몬스터 몫을 다 더하면 총 체력 B(n) (거인 4.5마리 몫 · 박쥐 0.5 · 정예 ×4)
   { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme, waveEvent, WAVE_EVENTS}; ');
     try { run(ctx); } catch(e){ /* 브라우저 전용 코드가 섞여 있으면 건너뜀 */ }
@@ -172,7 +169,8 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   }
   // 7.0 집광 부품(반사갓 · 집광 렌즈): 에텐듀 보존 · 다발은 부품 출구 상자에서 시작 · 직접 쏜 광선과 같음 · 배터리 10배
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampOptics, condR, condZ, apR, lampR, traceD, batteryCap, CONDS, hitD, FOES};')(ctx); const f = ctx.f;
-    check(f.batteryCap() === 2000, `배터리 기본 용량은 2000 ⚡ (지금 ${f.batteryCap()})`);   // 7.0 2000 + 1500l
+    check(f.batteryCap() === 2000, `배터리 기본 용량은 2000 ⚡ (지금 ${f.batteryCap()})`);   // 7.0.1 2000 + 1000l + 100l(l+1)
+    { const B = csrc.match(/const batteryAt = (l => [^;]+);/); const at = eval(B[1]); check(at(1) - at(0) === 1200 && at(2) - at(1) === 1400 && at(20) === 64000, '배터리: 단계마다 +1,200 · +1,400 … · 20단계 64,000 ⚡'); }
     for (const cond of ['refl', 'asph']) for (const [inch, ls, cr] of [[2, .5, 2.54], [10, 2.5, 8], [4, 1, null]]){
       const d = {kind:'tower', source:'bulb', barrel:80, inch, ls, wall:'black', cond, cr, els:[{type:'convex', x:60, f:50}, {type:'concave', x:70, f:40}]};
       const o = f.lampOptics(d), b = f.lampBundle(d), C = f.CONDS[cond];
@@ -296,7 +294,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(Math.abs(e/k - .25) < .02 && e2 === 0, `광자 통신: 도적이 있으면 남긴 비트의 25%가 틀려요 (${(e/k*100).toFixed(1)}%) · 없으면 0`);
     for (let d = 0; d < 40; d++) f.townTick(); check(t.pop >= 1 && t.food >= 0 && t.happy >= 0 && t.happy <= 100, '40일 돌려도 값이 망가지지 않아요');
   }
-  check(env.waveB(30)/env.waveB(10) > 2 && env.waveB(30) < 80, '30밤은 10밤보다 세지만 6.4처럼 폭주하지 않아요');
+  check(env.waveB(30)/env.waveB(10) > 2 && env.waveB(30) < 80 && env.waveB(200) < 1000, '30밤은 10밤보다 세지만 6.4처럼 폭주하지 않아요');
   for (let n = 1; n <= 80; n++){ const c = env.baseSize(n);   // 보통 밤 기준 (이상한 밤은 아래서 따로)
  check(c >= 3 && c <= env.WAVE_CAP, `밤 ${n}의 마리 수 ${c}가 3~${env.WAVE_CAP} 밖이에요`); check(Math.abs((c + env.ELITE_HP*env.eliteCount(n))*env.hpMul(n) - env.waveB(n)) < 1e-6, `밤 ${n}: 마리 수 × 체력 ≠ 총 체력`); }
 // 7.0 이상한 밤: 8밤부터 · 보스(10의 배수) · 정예(5의 배수) 밤이 아닐 때만 · 그 종류가 나온 뒤 · 마리 수는 정해진 만큼
