@@ -172,7 +172,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   }
   // 7.0 집광 부품(반사갓 · 집광 렌즈): 에텐듀 보존 · 다발은 부품 출구 상자에서 시작 · 직접 쏜 광선과 같음 · 배터리 10배
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {lampBundle, lampW, lampOptics, condR, condZ, apR, lampR, traceD, batteryCap, CONDS, hitD, FOES};')(ctx); const f = ctx.f;
-    check(f.batteryCap() === 5000, `배터리 기본 용량은 5000 ⚡ (지금 ${f.batteryCap()})`);   // 7.0 사용자: 전기 한도 더 늘리기
+    check(f.batteryCap() === 2000, `배터리 기본 용량은 2000 ⚡ (지금 ${f.batteryCap()})`);   // 7.0 이차함수 2000 + 1000l + 250l²
     for (const cond of ['refl', 'asph']) for (const [inch, ls, cr] of [[2, .5, 2.54], [10, 2.5, 8], [4, 1, null]]){
       const d = {kind:'tower', source:'bulb', barrel:80, inch, ls, wall:'black', cond, cr, els:[{type:'convex', x:60, f:50}, {type:'concave', x:70, f:40}]};
       const o = f.lampOptics(d), b = f.lampBundle(d), C = f.CONDS[cond];
