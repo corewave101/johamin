@@ -411,8 +411,8 @@ const SOLDIER_GUN = {id:'sgun', kind:'soldier', name:'LED 소총', source:'led',
 /* ═════════ 업그레이드 ═════════ */
 /* 6.5 상한 늘림 (사용자: "최대 웨이브에 맞게 업그레이드 상한도") — 보스 다섯이 50밤까지 나오니 60밤 근처까지 올릴 거리가 있게 */
 const UPG = {
-  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => panelsAt(l)*(10 + 3*panelsAt(l)), eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값 = 지금 패널 수 × 장당 값(10 + 3 × 패널 수) → 완만한 이차함수 (사용자: "패널 개수 곱하기로")
-  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 80 + 30*l + 4*l*l, eff:l => `${batteryAt(l).toLocaleString()} → ${batteryAt(l + 1).toLocaleString()} ⚡`},   // 7.0 사용자: "전기 한도 더더더더더더" · 값은 이차함수
+  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => panelCost(l), eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값 = 패널 수 × 장당 값(패널 수에 일차) → 마지막 한 장 5,000G (사용자)
+  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => batteryCost(l), eff:l => `${batteryAt(l).toLocaleString()} → ${batteryAt(l + 1).toLocaleString()} ⚡`},   // 7.0 사용자: "전기 한도 더더더더더더" · 값은 이차함수
   slots:   {b:'craft', name:'제작 칸', max:3, cost:l => 160*(l + 1), eff:l => `${1+l}칸 → ${2+l}칸`},
   speed:   {b:'craft', name:'제작 속도', max:5, cost:l => 130*(l + 1), eff:l => `밤마다 작업량 ${CRAFT_SPD[l]} → ${CRAFT_SPD[l+1]}`},
   lowPower:{b:'craft', req:'sensor', name:'자동 조준 절전', max:4, cost:l => 100*(l + 1), eff:l => `유지비 ${autoUpkeep(l).toFixed(2)} → ${autoUpkeep(l+1).toFixed(2)} ⚡/초`},
@@ -462,7 +462,12 @@ function panelPower(metal = G.panelMetal, U = chargeU()){
 }
 function bestU(metal = G.panelMetal){ let b = 0, bu = 0; for (let U = 0; U <= 3.2; U += .01){ const p = panelPower(metal, U); if (p > b){ b = p; bu = U; } } return {U:bu, P:b}; }
 const dayCharge = () => panelsN()*panelPower();   // 충전량 ∝ 패널 수 ("75에서 1500은 좀" → 처음은 예전 그대로, 늘어나는 건 업그레이드로)
-const batteryAt = l => 2000 + 1500*l;   // 한 단계에 +1,500 ⚡ (2,000 → 20단계 32,000). 늘어나는 건 비용(완만한 이차함수)
+const batteryAt = l => 2000 + 1000*l + 50*l*(l + 1);   // 7.0 단계마다 느는 양이 일차(+1,100 · +1,200 · … · +2,000, 사용자: "느는 양도 일차로") → 20단계 43,000 ⚡
+/* 값: 마지막 한 번이 5,000G가 되게 맞춘 이차함수 (사용자: "마지막 장 사는 게 5000g 되도록 · 배터리도")
+   패널 = 지금 패널 수 n × 장당 값, 장당 값은 3장일 때 20G에서 23장(마지막 구매)일 때 5000/23G까지 일차로 */
+const PANEL_LAST = 20, BAT_LAST = 19;
+const panelCost = l => { const n = panelsAt(l), n0 = panelsAt(0), n1 = panelsAt(PANEL_LAST), u = 20 + (5000/n1 - 20)*(n - n0)/(n1 - n0); return Math.round(n*u/5)*5; };
+const batteryCost = l => Math.round((80 + 30*l + (5000 - 80 - 30*BAT_LAST)*(l/BAT_LAST)**2)/5)*5;
 const batteryCap = () => batteryAt(up('battery'));
 const craftSlots = () => 1 + up('slots');
 const craftSpeed = () => CRAFT_SPD[up('speed')];
@@ -558,17 +563,23 @@ const WAVE_EVENTS = {
   swarm:{name:'박쥐 폭풍', type:'bt', count:200, from:FOE_FROM.bt + 4, gap:.1, hp:1.4, tip:'작고 빠른 박쥐 200마리 · 빛을 작게 모아야 다 맞아요'},
   charge:{name:'기사단 돌격', type:'kn', count:80, from:FOE_FROM.kn + 4, gap:.25, hp:1.4, tip:'방패 각도가 제각각인 기사 80명 · 편광된 빛은 cos²로 깎여요'},
   titans:{name:'거인의 밤', type:'gt', count:8, from:FOE_FROM.gt + 4, gap:3, hp:1.5, tip:'바륨 거인 8명이 줄지어 와요 · 진동수 높은 빛으로'},
+  // 사용자 아이디어: "한마리만 조지기, 보름달"
+  lone:{name:'외톨이 왕', lone:true, count:1, from:15, gap:1, hp:1.5, spd:.6, tip:'그 밤 체력을 전부 가진 한 마리가 천천히 와요 · 넓게 뿌리지 말고 한 점에 모아요'},
+  moon:{name:'보름달', moon:true, from:8, hp:1, spd:1.5, pay:1.3, tip:'달빛에 들떠서 모든 적이 1.5배 빨라요 · 달빛으로 패널은 거의 안 차요(햇빛의 약 40만분의 1)'},
 };
+const LONE_PICK = ['gt', 'ca', 'kn', 'na', 'cs'];   // 외톨이 왕: 이미 나온 몬스터 중 큰 놈
+const loneType = n => LONE_PICK.find(k => FOE_FROM[k] <= n) || 'cs';
 const hash32 = n => { let x = Math.imul(n | 0, 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0; };
 function waveEvent(n){
   if (n < 8 || n % 5 === 0 || Object.values(FOE_FROM).includes(n) || hash32(n) % 100 >= 20) return null;
   const ok = Object.keys(WAVE_EVENTS).filter(k => n >= WAVE_EVENTS[k].from);
   return ok.length ? ok[hash32(n + 977) % ok.length] : null;
 }
-const waveSize = n => { const e = waveEvent(n); return e ? WAVE_EVENTS[e].count : baseSize(n); };
-const spawnGap = n => { const e = waveEvent(n); return e ? WAVE_EVENTS[e].gap : Math.max(.5, 1.1 - .04*sq(n)); };
+const waveSize = n => { const e = waveEvent(n); return e && WAVE_EVENTS[e].count ? WAVE_EVENTS[e].count : baseSize(n); };
+const spawnGap = n => { const e = waveEvent(n); return e && WAVE_EVENTS[e].gap ? WAVE_EVENTS[e].gap : Math.max(.5, 1.1 - .04*sq(n)); };
+const eventSpd = n => { const e = waveEvent(n); return e && WAVE_EVENTS[e].spd && !WAVE_EVENTS[e].lone ? WAVE_EVENTS[e].spd : 1; };   // 밤 전체 속도 배율(보름달)
 /* 이상한 밤 한 마리 상금 배율: 그 밤 전체 상금이 보통 밤의 2배쯤 되게 */
-const eventPay = n => { const e = waveEvent(n); return e ? 2*baseSize(n)/(WAVE_EVENTS[e].count*(FOES[WAVE_EVENTS[e].type].unit || 1)) : 1; };
+const eventPay = n => { const e = waveEvent(n); if (!e) return 1; const E = WAVE_EVENTS[e]; if (E.pay) return E.pay; const t = E.lone ? loneType(n) : E.type; return 2*baseSize(n)/(E.count*(FOES[t].unit || 1)); };
 /* 한 마리 체력 배율(보상 계산용 어림값) = 총 체력 ÷ (마리 수 + 정예 몫). 정예 한 마리는 보통 ELITE_HP마리 몫 */
 const hpMul = n => waveB(n)/(baseSize(n) + ELITE_HP*eliteCount(n));   // (상금 계산용이라 이상한 밤도 보통 밤 기준)
 /* 실제 밤의 체력 배율: 뽑힌 몬스터들의 몫(unit · 정예 ×ELITE_HP · 보스는 자기 unit)을 다 더해서 총 체력이 꼭 B(n)이 되게 */
@@ -578,7 +589,8 @@ const spdMul = n => 1 + .04*sq(n);
 const rewardMul = n => Math.pow(hpMul(n), .9);
 function waveList(n){
   const ev = waveEvent(n);
-  if (ev){ const E = WAVE_EVENTS[ev]; return Array.from({length:E.count}, () => ({type:E.type, armor:E.type === 'kn' ? rnd([0, 45, 90, 135]) : null})); }
+  if (ev && WAVE_EVENTS[ev].lone){ const t = loneType(n); return [{type:t, armor:t === 'kn' ? rnd([0, 45, 90, 135]) : null, lone:true}]; }
+  if (ev && WAVE_EVENTS[ev].type){ const E = WAVE_EVENTS[ev]; return Array.from({length:E.count}, () => ({type:E.type, armor:E.type === 'kn' ? rnd([0, 45, 90, 135]) : null})); }
   const count = waveSize(n), th = WAVE_THEMES[waveTheme(n)], out = [];
   for (let i = 0; i < count; i++){
     const w = Object.keys(WAVE_W).filter(k => n >= FOE_FROM[k]).map(k => [k, WAVE_W[k](n)]);

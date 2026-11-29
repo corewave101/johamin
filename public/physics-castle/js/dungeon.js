@@ -16,7 +16,7 @@ const DG_CH = {
   4:{name:'어둠의 미궁', boss:'Bd', foes:['sh', 'bt', 'sh'], floor:0x17151f, wall:0x221f2c, light:0x8a7cff, deco:0x4a4466, puzzle:'lens', metal:'na', unit:'20번 렌즈'},
   5:{name:'간섭의 방', boss:'Bq', foes:['qg', 'ne', 'qg'], floor:0x1b2a35, wall:0x283a49, light:0x7fe0ff, deco:0xa8ecff, puzzle:'slit', metal:'cs', unit:'24번 이중 슬릿'},
 };
-const chOpen = c => !!G.bosses[DG_CH[c].boss];
+const chOpen = c => !!G.bosses[DG_CH[c].boss] || G.wave > 10*c;   // 그 장 보스를 잡았거나, 그 보스가 처음 오는 밤(10·c)을 넘겼으면 (보스가 생기기 전에 멀리 간 저장도 열리게)
 const chState = c => (G.dg.ch[c] = G.dg.ch[c] || {room:0, done:false});
 SITE_KEYS.push('lair'); SHEET_KEYS.add('dgpz');
 UI.pz = null;
@@ -43,7 +43,7 @@ function lairHtml(){
   const rows = [1, 2, 3, 4, 5].map(c => {
     const C = DG_CH[c], B = FOES[C.boss], st = chState(c), open = chOpen(c);
     const prog = st.done ? `<span class="ok">완료 · 유물</span>` : open ? `방 ${st.room}/5` : `잠김`;
-    const btn = !open ? `<button class="btn" type="button" disabled data-why="${josa(B.name, '을', '를')} 잡으면 열려요 · 보스는 10밤마다 와요">${josa(B.name, '을', '를')} 잡으면</button>`
+    const btn = !open ? `<button class="btn" type="button" disabled data-why="${josa(B.name, '을', '를')} 잡거나 ${10*c}밤을 넘기면 열려요">${josa(B.name, '을', '를')} 잡거나 ${10*c}밤 넘기면</button>`
       : used ? `<button class="btn" type="button" disabled data-why="던전은 하루 한 번 · 밤을 보내고 와요">오늘은 다녀왔어요</button>`
       : `<button class="btn primary" type="button" data-dz="enter" data-v="${c}">${st.done ? '다시 돌기' : st.room ? `방 ${st.room + 1}부터` : '들어가기'}</button>`;
     return `<div class="dg-ch ${open ? '' : 'locked'}"><div><b>${c}장 · ${C.name}</b><small>${C.unit} · 우두머리 ${B.name}</small></div><span class="dg-p">${prog}</span>${btn}</div>`; }).join('');

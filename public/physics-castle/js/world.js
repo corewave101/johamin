@@ -178,16 +178,19 @@ function startWave(){
   heroBeam.material.color.set(beamColor(G.weapon));
   const fresh = Object.keys(FOE_FROM).filter(k => FOE_FROM[k] === G.wave);
   hint(fresh.length ? `밤 ${G.wave} · 새 몬스터! ${fresh.map(k => FOE_TIP[k]).join(' / ')}` : `밤 ${G.wave} · 적이 온다! 화면을 누르면 그 지점으로 쏴요`);
-  const ev = waveEvent(G.wave); if (ev){ if (typeof mapBannerHide === 'function') mapBannerHide(); const E = WAVE_EVENTS[ev], b = $('banner'); if (b){ b.innerHTML = `<b>이상한 밤 · ${E.name}</b><span>${E.tip}<br>한 마리는 약하지만 상금은 두 배쯤</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 4200); } }
+  const ev = waveEvent(G.wave), full = ev === 'moon';
+  moon.scale.setScalar(full ? 2.6 : 1); moon.material.color.set(full ? 0xfff8e0 : 0xf3f0d8);   // 보름달 밤엔 달이 크고 밝게
+  if (ev){ if (typeof mapBannerHide === 'function') mapBannerHide(); const E = WAVE_EVENTS[ev], b = $('banner'); if (b){ b.innerHTML = `<b>이상한 밤 · ${E.name}</b><span>${E.tip}<br>${E.lone ? '잡으면 그 밤 상금 두 배를 한 번에' : E.moon ? '상금 1.3배' : '한 마리는 약하지만 상금은 두 배쯤'}</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 4200); } }
   renderAll();
 }
 function spawnFoe(spec){
   const f = FOES[spec.type], hp = Math.round(f.hp*(spec.boss && !G.dgRun ? BOSS_MUL(G.wave) : (G.waveMul || hpMul(G.wave)))*(spec.elite ? ELITE_HP : 1)), mesh = foeMesh(spec.type, spec.armor, spec.elite ? 1.45 : 1), x = f.quantum ? 0 : -15 + Math.random()*30;
   mesh.position.set(x, 0, dToZ(100)); wScene.add(mesh);
   if (!G.dgRun && waveSize(G.wave) > 60) mesh.traverse(o => { o.castShadow = false; });   // 이상한 밤 떼거리: 그림자는 빼서 가볍게
+  if (spec.lone){ mesh.scale.multiplyScalar(2.2); const l = label('외톨이 왕', {size:22, color:'#1a0d04', bg:'rgba(255,209,102,.95)', h:.03, bold:true}); l.position.set(0, 3.4, 0); mesh.add(l); }   // 외톨이 왕: 몸집만 크게(맞는 몸 반지름은 그대로)
   if (f.boss){ const l = label(f.name, {size:22, color:'#1a0d04', bg:'rgba(255,140,80,.95)', h:.03, bold:true}); l.position.set(0, 1.9*f.scale + 1.1, 0); mesh.add(l); showBossBanner(f); }
   if (spec.elite){ const l = label('정예', {size:18, color:'#1a0d04', bg:'rgba(255,209,102,.95)', h:.022, bold:true}); l.position.set(0, 3.1, 0); mesh.add(l); hint(`정예 ${josa(f.short, '이', '가')} 나타났어요 · 체력 ×${ELITE_HP} · 몸 ×1.45`); }
-  G.enemies.push({type:spec.type, armor:spec.armor, mesh, x, d:100, hp, max:hp, hitT:0, elite:!!spec.elite, boss:!!f.boss, sum:0});
+  G.enemies.push({type:spec.type, armor:spec.armor, mesh, x, d:100, hp, max:hp, hitT:0, elite:!!spec.elite, boss:!!f.boss, sum:0, spd:spec.lone ? WAVE_EVENTS.lone.spd : 1});
 }
 function killFoe(e, list){ wScene.remove(e.mesh); dispose(e.mesh); list.splice(list.indexOf(e), 1); }
 function floatText(text, pos, bad){
@@ -342,9 +345,9 @@ function updateWave(dt){
   G.waveT = (G.waveT || 0) + dt;
   if (G.queue.length){ G.spawnT -= dt; if (G.spawnT <= 0){ G.spawnT = spawnGap(G.wave); spawnFoe(G.queue.shift()); } }
   if (S) sortieMove(dt);
-  const sm = spdMul(G.wave);
+  const sm = spdMul(G.wave)*(G.dgRun ? 1 : eventSpd(G.wave));
   for (const e of G.enemies){
-    const slow = !FOES[e.type].fly && e.d <= RIVER[1] && e.d >= RIVER[0] ? .35 : 1, sp = FOES[e.type].speed*slow*sm;
+    const slow = !FOES[e.type].fly && e.d <= RIVER[1] && e.d >= RIVER[0] ? .35 : 1, sp = FOES[e.type].speed*slow*sm*(e.spd || 1);
     e.hitT = Math.max(0, e.hitT - dt);
     let chased = false;
     if (S){

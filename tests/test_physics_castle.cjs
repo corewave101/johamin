@@ -121,7 +121,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   // 실제 밤: 뽑힌 몬스터 몫을 다 더하면 총 체력 B(n) (거인 4.5마리 몫 · 박쥐 0.5 · 정예 ×4)
   { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme, waveEvent, WAVE_EVENTS}; ');
     try { run(ctx); } catch(e){ /* 브라우저 전용 코드가 섞여 있으면 건너뜀 */ }
-    if (ctx.f){ for (let n = 1; n <= 40; n++){ const L = ctx.f.waveList(n), m = ctx.f.waveHpMul(L, n), tot = L.reduce((s, q) => s + (q.boss ? 0 : ctx.f.unitOf(q)*m), 0), ev = ctx.f.waveEvent(n); check(Math.abs(tot - ctx.f.waveB(n)*(ev ? ctx.f.WAVE_EVENTS[ev].hp : 1)) < 1e-6, `밤 ${n}: 몬스터 몫 × 배율 ≠ 총 체력(보스 빼고)`); check(L.length >= 3, `밤 ${n}: 너무 적어요`); } }
+    if (ctx.f){ for (let n = 1; n <= 40; n++){ const L = ctx.f.waveList(n), m = ctx.f.waveHpMul(L, n), tot = L.reduce((s, q) => s + (q.boss ? 0 : ctx.f.unitOf(q)*m), 0), ev = ctx.f.waveEvent(n); check(Math.abs(tot - ctx.f.waveB(n)*(ev ? ctx.f.WAVE_EVENTS[ev].hp : 1)) < 1e-6, `밤 ${n}: 몬스터 몫 × 배율 ≠ 총 체력(보스 빼고)`); check(L.length >= 3 || (ev && ctx.f.WAVE_EVENTS[ev].lone && L.length === 1), `밤 ${n}: 너무 적어요`); /* 외톨이 왕 밤은 한 마리 */ } }
   }
   // 7.0 경통 구경 · 램프 크기 · 벽: 휘도 보존(멀리서 몸에 맞는 빛은 램프 크기와 상관없고 구경 넓이에 비례) · 전기 ∝ 램프 넓이 · 큰 구경 포 = 빛 k²배
   { const ctx = {}; new Function('ctx', csrc.replace(/^'use strict';/, '') + '; newGame(); ctx.f = {hitD, traceD, FOES, PRESETS, srcPower, drawOf, lampOptics, siegeBig, lampR, apR, lensFor, LS_REF, fracAt, lampWaist};')(ctx); const f = ctx.f;
@@ -301,7 +301,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
  check(c >= 3 && c <= env.WAVE_CAP, `밤 ${n}의 마리 수 ${c}가 3~${env.WAVE_CAP} 밖이에요`); check(Math.abs((c + env.ELITE_HP*env.eliteCount(n))*env.hpMul(n) - env.waveB(n)) < 1e-6, `밤 ${n}: 마리 수 × 체력 ≠ 총 체력`); }
 // 7.0 이상한 밤: 8밤부터 · 보스(10의 배수) · 정예(5의 배수) 밤이 아닐 때만 · 그 종류가 나온 뒤 · 마리 수는 정해진 만큼
 { let cnt = 0; for (let n = 1; n <= 200; n++){ const e = env.waveEvent(n); if (!e) continue; cnt++; const E = env.WAVE_EVENTS[e];
-    check(n >= 8 && n % 5 !== 0 && n >= E.from && env.waveSize(n) === E.count, `밤 ${n}: 이상한 밤(${e}) 조건이 틀려요`); }
+    check(n >= 8 && n % 5 !== 0 && n >= E.from && env.waveSize(n) === (E.count || env.baseSize(n)), `밤 ${n}: 이상한 밤(${e}) 조건이 틀려요`); }
   check(cnt >= 20 && cnt <= 60, `200밤 중 이상한 밤이 ${cnt}번 (20~60번이어야 재밌어요)`); }
   // 탑 광전관: solveCircuit이 u = R·I(u)를 풀었는지
   const sc = csrc.match(/function solveCircuit\(lines, R\)\{[\s\S]*?\n\}/), pf = csrc.match(/const panelFrac = ([^\n]*);/);

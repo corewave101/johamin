@@ -1172,7 +1172,7 @@ window.fUp = function(ev){
    1단계: 3층 증축 또는 4일째 → 남쪽 빈 터 · 서쪽 호수 · 동쪽 바위산이 보이고 끌어서 둘러봄. 북쪽은 안개(적의 소굴)
    2단계: 보스를 쓰러뜨리면(G.bossDown) 북쪽 안개가 걷히고 위로 끌어 올려 소굴로 */
 const MW = {x0:-220, y0:-380, w:1440, h:1170}, CORE = {x0:8, y0:12, x1:992, y1:590};
-const mapStage = () => G.bossDown ? 2 : (built(3) || G.wave >= 4) ? 1 : 0;
+const mapStage = () => (G.bossDown || G.wave > 10) ? 2 : (built(3) || G.wave >= 4) ? 1 : 0;   // 7.0: 10밤을 넘긴 저장도 소굴까지
 const MSEEN = 'johamin-castle-mapseen-v1';
 let mSeen = (() => { try { return +(localStorage.getItem(MSEEN) || 0); } catch(e){ return 0; } })();
 function homeView(){
