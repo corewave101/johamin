@@ -206,7 +206,7 @@ function predict(s0, maxT = 30*86400, N = 5000){
 /* ═════════ 게임 상태 ═════════ */
 const STARTER = [{k:'fair'}, {k:'sat'}, {k:'kt1'}, {k:'kvac'}, {k:'dec'}, {k:'kt2'}, {k:'kero', n:3}];
 const SPS = () => { const R = RC(); R.sp = R.sp || {}; const S = R.sp; if (!Array.isArray(S.stack) || !S.stack.length) S.stack = STARTER.map(q => ({...q})); S.station = S.station || []; S.best = S.best || 0; return S; };
-const SPX = {sub:'build', sel:null, s:null, c:{thr:0, turn:0, sas:'off'}, warp:0, view:'near', az:-.5, el:.12, zoom:1, mzoom:1, pred:null, predT:0, debris:[], boom:null, msg:null, cat:'top', key:'', t0:0, max:{alt:0, v:0}, shake:0};
+const SPX = {pan:[0, 0], mpp:1, sub:'build', sel:null, s:null, c:{thr:0, turn:0, sas:'off'}, warp:0, view:'near', az:-.5, el:.12, zoom:1, mzoom:1, pred:null, predT:0, debris:[], boom:null, msg:null, cat:'top', key:'', t0:0, max:{alt:0, v:0}, shake:0};
 const stackCost = st => st.reduce((t, q) => t + SPARTS[q.k].cost*(SPARTS[q.k].cat === 'eng' ? (q.n || 1) : 1), 0);
 const hasCtl = parts => parts.some(q => SPARTS[q.k].ctl);
 const fmtKm = m => Math.abs(m) >= 1e6 ? `${(m/1000).toLocaleString(undefined, {maximumFractionDigits:0})} km` : Math.abs(m) >= 1e4 ? `${(m/1000).toFixed(1)} km` : `${Math.round(m)} m`;
@@ -519,10 +519,16 @@ window.camGoal = function(){
   if (G.mode !== 'space') return _camGoal72();
   const s = SPX.s, fov = rad(camera.fov/2);
   if (SPX.sub === 'flight' && s && SPX.view === 'map'){
-    const o = orbitOf(s), R = o.b === 'moon' ? SP.RM : SP.RE; let ext = R*2.4;
-    if (SPX.pred) for (const p of SPX.pred.pts){ const [cx, cy] = o.b === 'moon' ? xFocus() : [0, 0]; ext = Math.max(ext, Math.hypot(p[0] - cx, p[1] - cy)*1.25); }
-    ext = Math.min(ext, SP.DM*1.25)*1.15; const dist = ext/(Math.tan(fov)*Math.min(1, camera.aspect))/SPX.mzoom;   // 세로 폰에서도 다 들어오게
-    goalPos.set(0, 0, dist); goalLook.set(0, 0, 0); camera.up.set(0, 1, 0); xCam(dist/2000, dist*4); return 1;
+    // 앞으로의 길(+ 로켓)에 맞춰 화면을 잡는다: 닫힌 궤도면 천체가 통째로, 준궤도 · 포물선이면 그 호만 크게. 끌면 옮기고(SPX.pan) ◎로 돌아온다
+    const [fx, fy] = xFocus(), o = orbitOf(s), R = o.b === 'moon' ? SP.RM : SP.RE;
+    let x0 = s.x - fx, x1 = x0, y0 = s.y - fy, y1 = y0;
+    if (SPX.pred) for (const p of SPX.pred.pts){ const px = p[0] - fx, py = p[1] - fy; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+    // 계기판(위) · 버튼(아래) · 확대 · 추력 막대(양옆)를 빼고 남는 칸에 맞춘다
+    const W = stage.clientWidth, H = stage.clientHeight, top = 160, bot = W < 600 ? 200 : 125, aw = Math.max(120, W - 150), ah = Math.max(120, H - top - bot);
+    const mpp0 = Math.min(SP.DM*2.6/H, Math.max(50000/ah, (x1 - x0)/aw, (y1 - y0)/ah)*1.12), half = mpp0*H/2;
+    const dist = half/Math.tan(fov)/SPX.mzoom, cx = (x0 + x1)/2 + SPX.pan[0], cy = (y0 + y1)/2 + SPX.pan[1] - (bot - top)/2*mpp0/SPX.mzoom;
+    SPX.mpp = 2*dist*Math.tan(fov)/stage.clientHeight; void R;
+    goalPos.set(cx, cy, dist); goalLook.set(cx, cy, 0); camera.up.set(0, 1, 0); xCam(dist/2000, dist*4); return 1;
   }
   if (SPX.sub === 'flight' && s){
     const h = xRocket.userData.h || 30, up = V(Math.cos(s.th), Math.sin(s.th), 0), rad0 = V(s.x, s.y, 0).normalize(), dist = Math.max(28, h*1.7)*(camera.aspect < 1 ? 1.7 : 1)/SPX.zoom;
@@ -558,6 +564,7 @@ stage.addEventListener('pointermove', ev => {
   ev.stopPropagation(); const p = xPtr.get(ev.pointerId), dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
   if (xPtr.size === 2){ const [a, b] = [...xPtr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (xPinch > 0) xZoom(d/xPinch); xPinch = d; return; }
   if (SPX.sub !== 'flight'){ SPX.az -= dx*.007; SPX.el = clamp(SPX.el + dy*.004, -.1, 1.2); }
+  else if (SPX.view === 'map'){ SPX.pan[0] -= dx*SPX.mpp; SPX.pan[1] += dy*SPX.mpp; }   // 지도: 한 손가락으로 끌어 옮기기
 }, true);
 for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, ev => { if (G.mode !== 'space' || !xPtr.has(ev.pointerId)) return; ev.stopPropagation(); xPtr.delete(ev.pointerId); if (xPtr.size < 2) xPinch = 0; }, true);
 stage.addEventListener('wheel', ev => { if (G.mode !== 'space') return; ev.preventDefault(); xZoom(ev.deltaY > 0 ? .88 : 1.14); }, {passive:false});
@@ -565,7 +572,7 @@ function xZoom(f){ if (SPX.view === 'map' && SPX.sub === 'flight') SPX.mzoom = c
 
 /* ═════════ 비행 화면 (HUD · 조종) ═════════ */
 const sfHud = document.createElement('div'); sfHud.id = 'sfHud'; sfHud.hidden = true;
-sfHud.innerHTML = `<div class="sf-tel" id="sfTel"></div><div class="sf-msg" id="sfMsg" hidden></div><div id="sfMarks"></div><div class="sf-zoom" id="sfZoom" hidden><button type="button" data-sf="zin" aria-label="확대">＋</button><button type="button" data-sf="zout" aria-label="축소">－</button></div>
+sfHud.innerHTML = `<div class="sf-tel" id="sfTel"></div><div class="sf-msg" id="sfMsg" hidden></div><div id="sfMarks"></div><div class="sf-zoom" id="sfZoom" hidden><button type="button" data-sf="zin" aria-label="확대">＋</button><button type="button" data-sf="zout" aria-label="축소">－</button><button type="button" data-sf="center" id="sfCenter" aria-label="다시 맞추기">◎</button></div>
   <div class="sf-thr"><b id="sfThrV">0%</b><input id="sfThr" type="range" min="0" max="100" step="1" value="0" aria-label="추력"><span>추력</span></div>
   <div class="sf-ctl">
     <div class="sf-row"><button type="button" data-sf="left" aria-label="왼쪽으로 돌기">⟲</button><button type="button" data-sf="right" aria-label="오른쪽으로 돌기">⟳</button>
@@ -590,7 +597,8 @@ function sfAct(a){
   else if (a === 'deploy') deploy();
   else if (a === 'warpUp') SPX.warp = Math.min(WARPS.length - 1, SPX.warp + 1);
   else if (a === 'warpDown') SPX.warp = Math.max(0, SPX.warp - 1);
-  else if (a === 'map'){ SPX.view = SPX.view === 'map' ? 'near' : 'map'; SPX.predT = 0; }
+  else if (a === 'map'){ SPX.view = SPX.view === 'map' ? 'near' : 'map'; SPX.predT = 0; SPX.pan = [0, 0]; SPX.mzoom = 1; }
+  else if (a === 'center'){ SPX.pan = [0, 0]; SPX.mzoom = 1; }
   else if (a === 'zin') xZoom(1.5);
   else if (a === 'zout') xZoom(1/1.5);
   else if (a === 'full') setThr(1);
@@ -614,7 +622,7 @@ function xHud(){
     ${row('추력비', m ? (T.F/(m*g)).toFixed(2) : '0')}${row('남은 Δv', fmtV(dv))}${row('이 단 연료', `${Math.round(fuelSt*100)}%`)}${row('비행', fmtT(s.t))}`;
   const d = deployInfo(s), dep = $('sfDep'); dep.hidden = !d; if (d){ dep.disabled = !d.ok; dep.textContent = d.ok ? `${d.P.name} 배치!` : `배치: ${d.P.name}`; if (!d.ok) dep.dataset.why = d.why; else delete dep.dataset.why; }
   $('sfStage').disabled = lastDec(s.parts) < 0 || !!s.dead; $('sfFair').hidden = !(s.parts.length && s.parts[0].k === 'fair') || !!s.dead; $('sfSas').textContent = `자세 · ${SAS_NAME[SPX.c.sas]}`; $('sfSas').setAttribute('aria-pressed', SPX.c.sas !== 'off');
-  $('sfWarp').textContent = `×${WARPS[SPX.warp].toLocaleString()}`; $('sfMap').setAttribute('aria-pressed', SPX.view === 'map'); $('sfZoom').hidden = false; $('sfEnd').textContent = s.dead ? '발사장으로' : '끝내기';
+  $('sfWarp').textContent = `×${WARPS[SPX.warp].toLocaleString()}`; $('sfMap').setAttribute('aria-pressed', SPX.view === 'map'); $('sfZoom').hidden = false; $('sfCenter').hidden = SPX.view !== 'map'; $('sfEnd').textContent = s.dead ? '발사장으로' : '끝내기';
   const mg = $('sfMsg'), msg = SPX.msg; mg.hidden = !msg; if (msg){ mg.textContent = msg.t; mg.classList.toggle('bad', !!msg.bad); }
   setThr(SPX.c.thr);
 }
