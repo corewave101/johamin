@@ -411,8 +411,8 @@ const SOLDIER_GUN = {id:'sgun', kind:'soldier', name:'LED 소총', source:'led',
 /* ═════════ 업그레이드 ═════════ */
 /* 6.5 상한 늘림 (사용자: "최대 웨이브에 맞게 업그레이드 상한도") — 보스 다섯이 50밤까지 나오니 60밤 근처까지 올릴 거리가 있게 */
 const UPG = {
-  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => 50 + 25*l + 15*l*l, eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값은 이차함수로 (사용자: "업글 할때마다 돈 이차함수로")
-  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 80 + 30*l + 25*l*l, eff:l => `${batteryAt(l).toLocaleString()} → ${batteryAt(l + 1).toLocaleString()} ⚡`},   // 7.0 사용자: "전기 한도 더더더더더더" · 값은 이차함수
+  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => 50 + 20*l + 3*l*l, eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값은 완만한 이차함수 (사용자: "비용은 완만한 이차함수")
+  battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 80 + 30*l + 4*l*l, eff:l => `${batteryAt(l).toLocaleString()} → ${batteryAt(l + 1).toLocaleString()} ⚡`},   // 7.0 사용자: "전기 한도 더더더더더더" · 값은 이차함수
   slots:   {b:'craft', name:'제작 칸', max:3, cost:l => 160*(l + 1), eff:l => `${1+l}칸 → ${2+l}칸`},
   speed:   {b:'craft', name:'제작 속도', max:5, cost:l => 130*(l + 1), eff:l => `밤마다 작업량 ${CRAFT_SPD[l]} → ${CRAFT_SPD[l+1]}`},
   lowPower:{b:'craft', req:'sensor', name:'자동 조준 절전', max:4, cost:l => 100*(l + 1), eff:l => `유지비 ${autoUpkeep(l).toFixed(2)} → ${autoUpkeep(l+1).toFixed(2)} ⚡/초`},
@@ -427,7 +427,7 @@ const UPG = {
 };
 const CRAFT_SPD = [1, 1.5, 2, 3, 4, 5];   // 6.5 상한 늘림(60밤까지 가니까)
 const up = id => G.up[id] || 0;
-const panelsAt = l => 3 + l + Math.round(.4*l*l);   // 7.0 이차함수 (사용자: "일차함수 말고 이차함수로"): 단계가 오를수록 한 번에 더 많이 깜 · 0단계 3장(하루 75 ⚡ 그대로) → 10단계 53장 → 21단계 200장
+const panelsAt = l => 3 + l;   // 한 단계에 한 장 (사용자: "비용이 그런식으로 증가해야지" → 늘어나는 건 비용, 패널은 그대로 한 장씩)
 const panelsN = () => panelsAt(up('panels'));
 /* ═════════ 광전 패널 (22번): 금속판 → 광전자 → 검출판. 충전 전압 U에서 전류 = 각 파장 광전류 × panelFrac (아래) ═════════ */
 const SUN = (() => { const o = []; for (let nm = 300; nm <= 2500; nm += 5) o.push([nm, 1/(Math.pow(nm, 5)*(Math.exp(1.4388e7/(nm*5800)) - 1))]); return normSpec(o); })();
@@ -462,7 +462,7 @@ function panelPower(metal = G.panelMetal, U = chargeU()){
 }
 function bestU(metal = G.panelMetal){ let b = 0, bu = 0; for (let U = 0; U <= 3.2; U += .01){ const p = panelPower(metal, U); if (p > b){ b = p; bu = U; } } return {U:bu, P:b}; }
 const dayCharge = () => panelsN()*panelPower();   // 충전량 ∝ 패널 수 ("75에서 1500은 좀" → 처음은 예전 그대로, 늘어나는 건 업그레이드로)
-const batteryAt = l => 2000 + 1000*l + 250*l*l;   // 7.0 이차함수: 2,000 ⚡ → 10단계 37,000 → 20단계 122,000
+const batteryAt = l => 2000 + 1500*l;   // 한 단계에 +1,500 ⚡ (2,000 → 20단계 32,000). 늘어나는 건 비용(완만한 이차함수)
 const batteryCap = () => batteryAt(up('battery'));
 const craftSlots = () => 1 + up('slots');
 const craftSpeed = () => CRAFT_SPD[up('speed')];
