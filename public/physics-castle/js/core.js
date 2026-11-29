@@ -411,7 +411,7 @@ const SOLDIER_GUN = {id:'sgun', kind:'soldier', name:'LED 소총', source:'led',
 /* ═════════ 업그레이드 ═════════ */
 /* 6.5 상한 늘림 (사용자: "최대 웨이브에 맞게 업그레이드 상한도") — 보스 다섯이 50밤까지 나오니 60밤 근처까지 올릴 거리가 있게 */
 const UPG = {
-  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => 50 + 20*l + 3*l*l, eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값은 완만한 이차함수 (사용자: "비용은 완만한 이차함수")
+  panels:  {b:'solar', req:'A', name:'태양광 패널 추가', max:21, cost:l => panelsAt(l)*(10 + 3*panelsAt(l)), eff:l => `패널 ${panelsAt(l)}장 → ${panelsAt(l + 1)}장`},   // 7.0 값 = 지금 패널 수 × 장당 값(10 + 3 × 패널 수) → 완만한 이차함수 (사용자: "패널 개수 곱하기로")
   battery: {b:'solar', req:'C', name:'배터리 용량', max:20, cost:l => 80 + 30*l + 4*l*l, eff:l => `${batteryAt(l).toLocaleString()} → ${batteryAt(l + 1).toLocaleString()} ⚡`},   // 7.0 사용자: "전기 한도 더더더더더더" · 값은 이차함수
   slots:   {b:'craft', name:'제작 칸', max:3, cost:l => 160*(l + 1), eff:l => `${1+l}칸 → ${2+l}칸`},
   speed:   {b:'craft', name:'제작 속도', max:5, cost:l => 130*(l + 1), eff:l => `밤마다 작업량 ${CRAFT_SPD[l]} → ${CRAFT_SPD[l+1]}`},
