@@ -113,7 +113,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
   const blk = csrc.slice(csrc.indexOf('const WAVE_CAP'), csrc.indexOf('function waveList'));
   const env = new Function('sq', 'clamp', `${blk}; return {waveB, waveSize, baseSize, waveEvent, WAVE_EVENTS, hpMul, eliteCount, ELITE_HP, WAVE_CAP};`)(n => Math.sqrt(Math.max(0, n - 1)), (v, a, b) => Math.max(a, Math.min(b, v)));
   check(Math.abs(env.waveB(1) - 10) < 1e-9, '웨이브 1의 총 체력은 10 (슬라임 10마리 몫)');
-  for (const n of [2, 5, 10, 20, 30, 60, 100, 200]){ const x = n - 1, l = Math.log(1 + x); check(Math.abs(env.waveB(n) - (10 + .1*x*l*l + .1*x*(Math.sin(x) + 1))) < 1e-9, `밤 ${n}: 사용자 곡선과 달라요`); }
+  for (const n of [2, 5, 10, 20, 30, 50, 60, 100, 200]){ const x = n - 1, l = Math.log(1 + x); check(Math.abs(env.waveB(n) - (10 + .1*x*l*l + .1*x*(Math.sin(x) + 1))*1.01**Math.max(0, n - 50)) < 1e-9, `밤 ${n}: 사용자 곡선(50밤부터 ×1.01씩)과 달라요`); }
   for (let n = 11; n <= 200; n++) check(env.waveB(n) > env.waveB(n - 10), `밤 ${n}: 10밤 전보다는 세야 해요`);
   // 실제 밤: 뽑힌 몬스터 몫을 다 더하면 총 체력 B(n) (거인 4.5마리 몫 · 박쥐 0.5 · 정예 ×4)
   { const ctx = {}; const run = new Function('ctx', csrc.replace(/^'use strict';/, '') + '; ctx.f = {waveList, waveHpMul, waveB, unitOf, FOES, waveTheme, waveEvent, WAVE_EVENTS}; ');
@@ -294,7 +294,7 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
     check(Math.abs(e/k - .25) < .02 && e2 === 0, `광자 통신: 도적이 있으면 남긴 비트의 25%가 틀려요 (${(e/k*100).toFixed(1)}%) · 없으면 0`);
     for (let d = 0; d < 40; d++) f.townTick(); check(t.pop >= 1 && t.food >= 0 && t.happy >= 0 && t.happy <= 100, '40일 돌려도 값이 망가지지 않아요');
   }
-  check(env.waveB(30)/env.waveB(10) > 2 && env.waveB(30) < 80 && env.waveB(200) < 1000, '30밤은 10밤보다 세지만 6.4처럼 폭주하지 않아요');
+  check(env.waveB(30)/env.waveB(10) > 2 && env.waveB(30) < 80, '30밤은 10밤보다 세지만 6.4처럼 폭주하지 않아요');
   for (let n = 1; n <= 80; n++){ const c = env.baseSize(n);   // 보통 밤 기준 (이상한 밤은 아래서 따로)
  check(c >= 3 && c <= env.WAVE_CAP, `밤 ${n}의 마리 수 ${c}가 3~${env.WAVE_CAP} 밖이에요`); check(Math.abs((c + env.ELITE_HP*env.eliteCount(n))*env.hpMul(n) - env.waveB(n)) < 1e-6, `밤 ${n}: 마리 수 × 체력 ≠ 총 체력`); }
 // 7.0 이상한 밤: 8밤부터 · 보스(10의 배수) · 정예(5의 배수) 밤이 아닐 때만 · 그 종류가 나온 뒤 · 마리 수는 정해진 만큼
@@ -315,6 +315,23 @@ check(/피직스 캐슬|랭킹/.test(read('public/privacy.html')) , '개인정�
 // 6.5: 마을 3D · 성주관 걷기 파일은 town.js 다음에 · 업그레이드 상한이 표 길이를 넘지 않는다 · 성벽 수리는 낮에만
 check(scripts.includes('js/town3d.js') && scripts.indexOf('js/town3d.js') > scripts.indexOf('js/town.js'), 'town3d.js는 town.js 다음에 불러야 해요');
 check(scripts.includes('js/special3d.js') && scripts.indexOf('js/special3d.js') > scripts.indexOf('js/siege3d.js'), 'special3d.js는 siege3d.js 다음에 불러야 해요');
+check(scripts.includes('js/rich.js') && scripts.indexOf('js/rich.js') > scripts.indexOf('js/special3d.js'), 'rich.js(항구 · 우주)는 special3d.js 다음에 불러야 해요');
+// 7.1 수입 ∝ √(총 체력): 상금 배율 × 마리 몫이 √(B/10)에 비례 · 부자 놀이(로켓 Δv · 시세)
+{ const ctx = {}; new Function('ctx', fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8').replace(/^'use strict';/, '') + '; ctx.f = {waveB, hpMul, rewardMul, baseSize, eliteCount, ELITE_HP, SAVE_FIELDS, dayCharge, DAY_CHARGE};')(ctx); const f = ctx.f;
+  for (const n of [1, 10, 30, 60, 100, 177]){ const u = f.waveB(n)/f.hpMul(n); check(Math.abs(u*f.rewardMul(n) - 10*Math.sqrt(f.waveB(n)/10)) < 1e-6, `밤 ${n}: 수입이 √(총 체력)에 비례하지 않아요`); }
+  check(f.SAVE_FIELDS.includes('rich') && f.DAY_CHARGE === 5, '부자 놀이 저장 · 하루 충전 5배'); }
+{ const rs = fs.readFileSync(path.join(dir, 'js/rich.js'), 'utf8');
+  check(/광학이랑 상관없는/.test(rs) && /data-rx="warnOk"/.test(rs), '항구 · 발사장은 처음에 경고문부터 보여요');
+  const blk = rs.slice(rs.indexOf('const G0'), rs.indexOf('const destOpen'));
+  const st = {G:null}; const env2 = new Function('RC', `${blk}; return {rocketCalc, DEST, ENG, G0};`)(() => ({rk:{dest:'sat', st:[], ins:false}}));
+  // 팰컨 9 비슷한 2단 케로신(연료 400 t + 107 t, 짐 22 t)은 저궤도(9.4 km/s) 근처
+  const f9 = env2.rocketCalc({dest:'iss', st:[{e:'ker', f:400}, {e:'ker', f:107}], ins:false});
+  const want = 300*9.81*Math.log((400*1.05 + 107*1.05 + 20)/(400*.05 + 107*1.05 + 20))/1000 + 345*9.81*Math.log((107*1.05 + 20)/(107*.05 + 20))/1000;
+  check(Math.abs(f9.dv - want) < 1e-9, `로켓 Δv가 치올콥스키 식과 달라요 (${f9.dv} vs ${want})`);
+  check(f9.dv > 8 && f9.dv < 10, `팰컨 9 비슷한 로켓의 Δv ${f9.dv.toFixed(2)} km/s가 8–10 밖이에요`);
+  check(env2.DEST.moon.dv > env2.DEST.mars.dv && env2.DEST.geo.dv > env2.DEST.sat.dv, '달 표면이 화성(대기 제동)보다 Δv가 더 들어요');
+  for (const [k, D] of Object.entries(env2.DEST)){ let ok = false; for (const a of [100, 400, 1000, 2500]) for (const b of [20, 100, 400]) for (const c of [5, 20, 80]){ if (env2.rocketCalc({dest:k, st:[{e:'ker', f:a}, {e:'hyd', f:b}, {e:'hyd', f:c}], ins:false}).ok) ok = true; } check(ok, `${D.name}: 3단 로켓으로 갈 수 있는 설계가 있어야 해요`); }
+}
 check(scripts.includes('js/siege3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/town3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/sites.js'), 'siege3d.js는 sites.js · town3d.js 다음에 불러야 해요');
 { const csrc65 = fs.readFileSync(path.join(dir, 'js/core.js'), 'utf8'), sp = csrc65.match(/speed:\s*\{[^\n]*max:(\d+)/), cs = csrc65.match(/const CRAFT_SPD = \[([^\]]*)\]/);
   check(sp && cs && +sp[1] < cs[1].split(',').length, '제작 속도 상한이 CRAFT_SPD 칸 수를 넘으면 안 돼요');

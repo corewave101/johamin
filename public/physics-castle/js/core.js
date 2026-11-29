@@ -461,7 +461,8 @@ function panelPower(metal = G.panelMetal, U = chargeU()){
   return PANEL_KM*U*currentAt(sunLines(METALS[metal].W), U);
 }
 function bestU(metal = G.panelMetal){ let b = 0, bu = 0; for (let U = 0; U <= 3.2; U += .01){ const p = panelPower(metal, U); if (p > b){ b = p; bu = U; } } return {U:bu, P:b}; }
-const dayCharge = () => panelsN()*panelPower();   // 충전량 ∝ 패널 수 ("75에서 1500은 좀" → 처음은 예전 그대로, 늘어나는 건 업그레이드로)
+const DAY_CHARGE = 5;   // 7.1 하루 충전 5배 (사용자: "하루 전력 생산 지금의 5배")
+const dayCharge = () => DAY_CHARGE*panelsN()*panelPower();   // 충전량 ∝ 패널 수
 const batteryAt = l => 2000 + 1000*l + 100*l*(l + 1);   // 7.0.1 단계마다 +1,200 · +1,400 · … · +5,000 (사용자: "1200 1400 이렇게 100씩더") → 20단계 64,000 ⚡
 /* 값: 마지막 한 번이 5,000G가 되게 맞춘 이차함수 (사용자: "마지막 장 사는 게 5000g 되도록 · 배터리도")
    패널 = 지금 패널 수 n × 장당 값, 장당 값은 3장일 때 20G에서 23장(마지막 구매)일 때 5000/23G까지 일차로 */
@@ -516,7 +517,9 @@ const sq = n => Math.sqrt(Math.max(0, n - 1));
    마리 수와 한 마리 체력은 같이 큰다: 한 마리 배율 √(B/10), 마리 수 ≈ 10·√(B/10)
    보스는 이 예산 밖에서 따로(BOSS_MUL) · 밤마다 테마 · 5밤마다 정예(체력 ×4, 몸 ×1.45) ═════════ */
 const WAVE_CAP = 40, ELITE_HP = 4;
-const waveB = n => { const x = Math.max(0, n - 1), l = Math.log(1 + x); return 10 + .1*x*l*l + .1*x*(Math.sin(x) + 1); };
+/* 7.1 50밤 뒤로는 밤마다 ×1.01 (사용자: "1.01에 루트") — 번 돈이 쌓여 화력이 다항식 곡선을 언젠가 넘어서니, 끝에는 지수로 벽을 둔다 */
+const WAVE_TAIL = 1.01, WAVE_TAIL_FROM = 50;
+const waveB = n => { const x = Math.max(0, n - 1), l = Math.log(1 + x); return (10 + .1*x*l*l + .1*x*(Math.sin(x) + 1))*WAVE_TAIL**Math.max(0, n - WAVE_TAIL_FROM); };
 const hpBase = n => Math.sqrt(waveB(n)/10);   // 한 마리 체력 배율(마리 수 나누기용)
 const BOSS_MUL = n => .6*(1 + .5*sq(n));   // 보스 체력 배율(웨이브 곡선과 따로): 10밤 1.5 · 20밤 1.9 · 30밤 2.3
 const eliteCount = n => n % 5 === 0 && n % 10 !== 0 ? Math.min(3, 1 + Math.floor(n/20)) : 0;   // 5 · 15 · 25…밤에 1마리, 20밤부터 2 · 40밤부터 3 (10의 배수는 보스 밤)
@@ -587,7 +590,9 @@ const hpMul = n => waveB(n)/(baseSize(n) + ELITE_HP*eliteCount(n));   // (상금
 const unitOf = q => (FOES[q.type].unit || 1)*(q.elite ? ELITE_HP : 1);
 const waveHpMul = (list, n) => waveB(n)*(waveEvent(n) ? WAVE_EVENTS[waveEvent(n)].hp : 1)/Math.max(1e-9, list.reduce((s, q) => s + (q.boss ? 0 : unitOf(q)), 0));   // 보스는 빼고(보스는 BOSS_MUL)
 const spdMul = n => 1 + .04*sq(n);
-const rewardMul = n => Math.pow(hpMul(n), .9);
+/* 7.1 수입은 그 밤 총 체력의 √에 비례 (사용자: "루트"): 한 밤 상금 ∝ 마리 몫 × rm ∝ √(B/10)
+   (예전 hpMul^0.9는 수입 ∝ B^0.95라서 모은 돈 = 체력의 합만큼 쌓여 화력이 곡선을 이겼다) */
+const rewardMul = n => hpMul(n)*Math.sqrt(10/waveB(n));
 function waveList(n){
   const ev = waveEvent(n);
   if (ev && WAVE_EVENTS[ev].lone){ const t = loneType(n); return [{type:t, armor:t === 'kn' ? rnd([0, 45, 90, 135]) : null, lone:true}]; }
@@ -660,7 +665,7 @@ const bumpBest = v => { if (v > G.best.dps){ G.best.dps = v; bestDirty = true; }
 
 /* ═════════ 자동 저장 (낮 상태만 저장 · 밤 도중에 꺼지면 그날 낮으로) ═════════ */
 const SAVE_KEY = 'johamin-castle-save-v1';
-const SAVE_FIELDS = ['inchV', 'wave', 'gold', 'wallHp', 'designs', 'weapon', 'nextDesign', 'inventory', 'craft', 'soldiers', 'nextSoldier', 'energy', 'research', 'up', 'floors', 'laserExam', 'exams', 'learn', 'ptype', 'solved', 'autoSortie', 'panelMetal', 'metals', 'lab', 'chargeU', 'look', 'sites', 'bosses', 'bossDown', 'which', 'dg', 'town'];
+const SAVE_FIELDS = ['inchV', 'wave', 'gold', 'wallHp', 'designs', 'weapon', 'nextDesign', 'inventory', 'craft', 'soldiers', 'nextSoldier', 'energy', 'research', 'up', 'floors', 'laserExam', 'exams', 'learn', 'ptype', 'solved', 'autoSortie', 'panelMetal', 'metals', 'lab', 'chargeU', 'look', 'sites', 'bosses', 'bossDown', 'which', 'dg', 'town', 'rich'];
 function snapshot(){
   const o = {v:6, at:Date.now(), nextUid};
   for (const k of SAVE_FIELDS) o[k] = G[k];

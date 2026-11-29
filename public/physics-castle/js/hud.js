@@ -1194,7 +1194,7 @@ function landsSVG(){
   // 북쪽 숲 (소굴 앞 길은 비운다)
   for (let i = 0; i < 46; i++){ const x = -200 + (i*97) % 1400, y = -60 - ((i*53) % 230); if (Math.abs(x - 500) < 110 && y > -260) continue; T.push(tree(x, y, .9 + (i % 3)*.15)); }
   // 서쪽 · 동쪽 숲
-  for (let i = 0; i < 26; i++){ const left = i % 2 === 0, x = left ? -200 + (i*37) % 170 : 1012 + (i*41) % 170, y = 200 + (i*67) % 520; T.push(tree(x, y, .85)); }
+  for (let i = 0; i < 26; i++){ const left = i % 2 === 0, x = left ? -200 + (i*37) % 170 : 1012 + (i*41) % 170, y = 200 + (i*67) % 520; if (left && y < 320) continue; T.push(tree(x, y, .85)); }   // 7.1 서쪽 항구 자리는 비운다
   return `<g filter="url(#wob)" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M-220 -300 L-120 -350 L-40 -310 L60 -360 L170 -300 L280 -350 L400 -290 L500 -345 L610 -295 L720 -352 L840 -300 L950 -345 L1060 -305 L1220 -350" stroke-width="2" opacity=".7"/>
     <g fill="#dcc48f" stroke-width="1.8">${T.join('')}</g>
