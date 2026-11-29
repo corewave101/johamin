@@ -466,7 +466,7 @@ function waveCleared(){
   G.gold += bonus; G.waveGold += bonus;
   G.best.wave = Math.max(G.best.wave, G.wave); bestDirty = true;
   const before = G.energy, crafted = advanceCraft();
-  G.energy = Math.min(batteryCap(), G.energy + dayCharge());
+  G.energy = Math.max(G.energy, Math.min(batteryCap(), G.energy + dayCharge()));   // 한도보다 많이 들어 있으면(배터리 공식이 바뀐 옛 저장) 깎지 않고 충전만 안 함
   for (const s of G.soldiers) s.down = false;
   G.report = {wave:G.wave, gold:G.waveGold, bonus, crafted, charged:Math.round(G.energy - before), sortie:G.sortieResult};
   G.wave++; G.mode = 'cleared'; G.winOpen = true; G.ride = null; G.aimHeld = false; G.aim = null; hideBeams(); setWallXray(false);
