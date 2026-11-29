@@ -60,24 +60,3 @@ function mapSVG(){
   <g font-family="Gaegu, 'IBM Plex Sans KR', sans-serif" fill="${ink}"><text x="40" y="56" font-size="34" font-weight="700">피직스 캐슬</text><text x="42" y="84" font-size="20">${G.wave}일째 낮 · 밤이 오면 웨이브 ${G.wave}</text></g>
 </svg>`;
 }
-function renderMap(){
-  const m = $('map'); m.hidden = G.mode !== 'map';
-  if (G.mode === 'map') m.innerHTML = mapSVG();
-}
-function mapPanel(){
-  const jobs = G.craft.map(j => `${j.design.name} (${Math.max(1, Math.ceil((j.need - j.done)/craftSpeed()))}밤)`).join(', ');
-  $('panel').innerHTML = `<div class="sec"><div class="ed-head"><h3>${G.wave}일째 낮</h3><span>지도에서 건물을 눌러요</span></div>
-    <div class="rows">
-      <div class="row"><span>오늘 밤 웨이브 ${G.wave}</span><b>${waveSummary(G.wave)}</b></div>
-      <div class="row"><span>배터리</span><b>${Math.floor(G.energy)} / ${batteryCap()} ⚡</b></div>
-      <div class="row"><span>밤이 끝나면 충전</span><b>+${dayCharge().toFixed(0)} ⚡</b></div>
-      <div class="row"><span>제작 중</span><b>${jobs || '없음'}</b></div>
-      <div class="row"><span>창고의 탑</span><b>${G.inventory.filter(i => i.design.kind === 'tower').length}개</b></div>
-      <div class="row"><span>설치한 탑</span><b>${SOCKETS.filter(s => s.tower).length}대</b></div>
-      <div class="row"><span>쫄병</span><b>${G.soldiers.length}명</b></div>
-      <div class="row"><span>금속 조각</span><b>${['na','cs','ag','ca'].map(k => `${METALS[k].name} ${G.metals[k] || 0}`).join(' · ')}</b></div>
-    </div>
-    <div class="btns"><button class="btn primary" type="button" data-act="night">밤 시작 · 웨이브 ${G.wave}</button><button class="btn" type="button" data-act="dress">캐릭터 꾸미기</button><button class="btn" type="button" data-act="rkGo">랭킹</button></div>
-    ${G.wave === 1 ? '<p class="muted">첫날은 탑이 없어요. 제작부에서 탑을 만들어 두면 첫 밤이 끝난 뒤 완성돼요. 첫 밤은 주인공 LED 랜턴으로 버텨요!</p>' : ''}
-    <p class="muted">낮마다 자동 저장돼요. 밤 도중에 꺼지면 그날 낮으로 돌아와요.</p></div>` + recordsHtml();
-}

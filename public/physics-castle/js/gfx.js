@@ -24,15 +24,29 @@ function label(lines, {size = 24, color = '#e8ecf4', sub = '#8e98b0', bg = null,
 }
 function dispose(o){ o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
 function clearGroup(g){ dispose(g); while (g.children.length) g.remove(g.children[0]); }
+/* 7.0 빔: 경통 출구 → 표적까지 실제 빔 반지름을 따라 굵어졌다 가늘어지는 로우폴리 관(고리 BEAM_RINGS개) */
+const BEAM_RINGS = 7;
 function beamMesh(color){
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.7, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  const g = new THREE.CylinderGeometry(1, 1, 1, 10, BEAM_RINGS - 1, true);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color, transparent:true, opacity:.7, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  m.userData.base = Float32Array.from(g.attributes.position.array); m.userData.prof = null;
   m.visible = false; return m;
 }
-function setBeam(m, a, b, w, op){
+/* prof: 출구(0)부터 표적(1)까지 고르게 BEAM_RINGS개의 월드 반지름. 없으면 굵기 w 하나 */
+function setBeam(m, a, b, w, op, prof){
   const len = a.distanceTo(b); if (len < .01){ m.visible = false; return; }
   m.visible = true; m.position.copy(a).add(b).multiplyScalar(.5);
   m.quaternion.setFromUnitVectors(UPV, b.clone().sub(a).normalize());
-  m.scale.set(w, len, w); m.material.opacity = op;
+  m.material.opacity = op;
+  const P = m.geometry.attributes.position, base = m.userData.base;
+  if (prof && base){
+    m.scale.set(1, len, 1);
+    for (let i = 0; i < P.count; i++){ const y = base[i*3 + 1], k = Math.round((y + .5)*(BEAM_RINGS - 1)), r = prof[clamp(k, 0, BEAM_RINGS - 1)]; P.array[i*3] = base[i*3]*r; P.array[i*3 + 2] = base[i*3 + 2]*r; }
+    P.needsUpdate = true; m.userData.prof = true;
+  } else {
+    if (m.userData.prof && base){ P.array.set(base); P.needsUpdate = true; m.userData.prof = null; }
+    m.scale.set(w, len, w);
+  }
 }
 let hintT;
 function hint(t){ const h = $('hint'); h.textContent = t; h.classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add('off'), 3800); }
@@ -48,17 +62,6 @@ function lensGeo(type, f){
   for (let i = 0; i <= N; i++){ const r = R*i/N; pts.push(new THREE.Vector2(r, -h(r))); }
   for (let i = N; i >= 0; i--){ const r = R*i/N; pts.push(new THREE.Vector2(r, h(r))); }
   return new THREE.LatheGeometry(pts, 36);
-}
-function foeBody(type, armor, mat){
-  const g = new THREE.Group(); let body;
-  if (type === 'ag'){ body = new THREE.Mesh(new THREE.SphereGeometry(.45, 16, 12), mat); body.scale.set(1, .6, 1); }
-  else if (type === 'cs'){ body = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 14), mat); body.scale.set(1, .72, 1); }
-  else if (type === 'na'){ body = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.15, 16), mat); }
-  else if (type === 'ca'){ body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat); }
-  else { body = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 14), mat);
-    const sh = new THREE.Group(); sh.position.z = .58; sh.rotation.z = rad(armor == null ? 90 : armor);
-    sh.add(new THREE.Mesh(new THREE.BoxGeometry(.42, 1.1, .1), std(0x1b2438))); g.add(sh); }
-  g.add(body); g.userData.body = body; return g;
 }
 function lampModel(src, scale = 1){
   const g = new THREE.Group(), S = SOURCES[src];
@@ -89,14 +92,17 @@ function part(type, o = {}){
     if (o.post !== false) g.add(post());
   } else if (type === 'convex' || type === 'concave'){
     const lens = new THREE.Mesh(lensGeo(type, o.f || 40), std(0xa8e6ff, {transparent:true, opacity:.55, roughness:.05, emissive:0x2a90c8, emissiveIntensity:.3, side:THREE.DoubleSide}));
-    lens.rotation.z = Math.PI/2; g.add(lens);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.92, .05, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; g.add(rim);
+    // o.R: 렌즈 반지름(그림). 대장간 작업대에서는 경통 안지름만큼 (렌즈 = 경통 구경)
+    const inner = new THREE.Group(), k = (o.R || .92)/.92; inner.scale.set(1, k, k); g.add(inner);
+    lens.rotation.z = Math.PI/2; inner.add(lens);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.92, .05/k, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; inner.add(rim);
     if (o.post !== false) g.add(post());
   } else if (type === 'pol'){
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .06, 40), std(0x27324a, {transparent:true, opacity:.65})); disc.rotation.z = Math.PI/2; g.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.82, .05, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; g.add(rim);
+    const inner = new THREE.Group(), k = (o.R || .82)/.82; inner.scale.set(1, k, k); g.add(inner);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .06, 40), std(0x27324a, {transparent:true, opacity:.65})); disc.rotation.z = Math.PI/2; inner.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.82, .05/k, 8, 40), std(0x8a99ad, {metalness:.7})); rim.rotation.y = Math.PI/2; inner.add(rim);
     const axis = new THREE.Group(); axis.rotation.x = rad(o.theta ?? 45);
-    axis.add(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.5}))); g.add(axis);
+    axis.add(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.5}))); inner.add(axis);
     if (o.post !== false) g.add(post());
   } else if (type === 'source'){
     g.add(lampModel(o.value, .9)); if (o.post !== false) g.add(post());

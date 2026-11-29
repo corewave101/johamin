@@ -26,8 +26,6 @@ function guard(d){ if ((UI.rangeEl && d.contains(UI.rangeEl)) || (UI.pressEl && 
 document.addEventListener('pointerdown', ev => { const t = ev.target.closest && ev.target.closest('#cards .pop, #note, #page, #dock'); UI.pressEl = t ? ev.target : null; }, true);
 const pressEnd = () => { if (!UI.pressEl) return; setTimeout(() => { UI.pressEl = null; if (UI.skipped){ UI.skipped = false; renderAll(); } }, 0); };
 document.addEventListener('pointerup', pressEnd, true); document.addEventListener('pointercancel', pressEnd, true);
-function paintDock(h){ const d = $('dock'); if (painted) painted.dock = !!h; if (guard(d)) return; if (d.dataset.h !== h){ d.innerHTML = h; d.dataset.h = h; } d.hidden = !h; renderHud(); requestAnimationFrame(syncDockH); }
-function syncDockH(){ const d = $('dock'); stage.style.setProperty('--dockh', `${d.hidden ? 0 : d.offsetHeight + 12}px`); }
 function paintTopc(h){ const d = $('topc'); if (painted) painted.topc = !!h; d.innerHTML = h; d.hidden = !h; }
 function paintNote(h){ const d = $('note'); if (painted) painted.note = !!h; if (guard(d)) return; const st = d.scrollTop; d.innerHTML = h; d.hidden = !h; d.scrollTop = st; }
 function paintResult(h){ const d = $('result'); if (painted) painted.result = !!h; d.innerHTML = h; d.hidden = !h; }
@@ -46,11 +44,11 @@ function paintPop(key, at, h, noX, opts = {}){
   b.innerHTML = h; b.scrollTop = st; placeCard(c);
 }
 function closePop(key){ const c = CARDS.get(key); if (c){ c.el.remove(); CARDS.delete(key); } }
-const hasPop = k => CARDS.has(k);
 const dockH = () => { const d = $('dock'); return d.hidden ? 0 : d.offsetHeight + 12; };
 /* 화면 위아래를 가리는 UI 높이(px): 3D 장면을 그 사이에 맞춘다 */
 function occ(){
   const s = stage.getBoundingClientRect(); let top = 52 + (G && G.mode === 'forge' && G.dept === 'design' && !F.learn && fView() === 'bench' ? 78 : 0);
+  if (typeof tnav !== 'undefined' && !tnav.hidden && stage.clientWidth <= 560) top = Math.max(top, tnav.getBoundingClientRect().bottom - s.top + 6);   // 7.0 폰: 부서 버튼 줄 아래부터
   for (const id of ['topc', 'note']){ const e = $(id); if (!e.hidden){ const r = e.getBoundingClientRect(); top = Math.max(top, Math.min(r.bottom - s.top + 8, s.height*.5)); } }
   return {top, bottom:dockH()};
 }
@@ -82,8 +80,12 @@ function placeCard(c){
       left = clamp(r.left - s.left + r.width/2 - pw/2, 10, W - pw - 10); top = dt - s.top - ph - 10;
       if (top < top0) top = Math.min(r.bottom - s.top + 10, Hh - ph - 10); }
   }
+  const eg = edgeGap(); if (eg && pw < W - 2*eg) left = clamp(left, eg, W - pw - eg);   // 7.0 대장간 양쪽 부서 버튼 자리는 비운다
+  p.style.maxHeight = `${Math.max(160, Math.round(Hh - top - 8))}px`;   // 7.0 화면 아래로 넘치지 않게(안은 스크롤)
   p.style.left = `${Math.round(left)}px`; p.style.top = `${Math.round(top)}px`; p.style.visibility = 'visible';
 }
+/* 7.0 대장간 3D 화면에서 양쪽 가장자리 부서 버튼이 차지하는 폭(px). 연구부 · 제작부 페이지는 머리에 탭이 있어서 버튼을 숨긴다 */
+function edgeGap(){ if (typeof tnav === 'undefined' || tnav.hidden || G.mode !== 'forge' || stage.clientWidth <= 560) return 0; const c = tnav.querySelector('.en-col'); return c ? c.offsetWidth + 16 : 0; }
 document.addEventListener('pointerdown', ev => { const t = ev.target; if (t.matches && t.matches('input[type=range]')) UI.rangeEl = t; }, true);
 const rangeEnd = () => { if (!UI.rangeEl) return; UI.rangeEl = null; if (UI.skipped){ UI.skipped = false; renderAll(); } };
 window.addEventListener('pointerup', rangeEnd); window.addEventListener('pointercancel', rangeEnd);
@@ -129,7 +131,7 @@ window.renderAll = function(){
   renderTabs(); renderMap();
   beginUI();
   if (UI.page && UI.pageMode !== G.mode) UI.page = null;
-  ({keep:keepPanel, town:() => window.townPanel && window.townPanel(), map:mapPanel, forge:forgePanel, place:placePanel, wave:wavePanel, cleared:clearedPanel, sortie:sortiePanel, over:overPanel, build:() => {}, train:trainPanel, solar:solarPanel, dress:dressPanel})[G.mode]();
+  ({keep:keepPanel, town:() => window.townPanel && window.townPanel(), siege:() => window.siegePanel && window.siegePanel(), map:mapPanel, forge:forgePanel, place:placePanel, wave:wavePanel, cleared:clearedPanel, sortie:sortiePanel, over:overPanel, build:() => {}, train:trainPanel, solar:solarPanel, dress:dressPanel})[G.mode]();
   if (G.showSettings && G.mode !== 'over' && G.mode !== 'build') paintPop('settings', {el:'[data-act="settings"]', below:true}, settingsHtml(), false, {cls:'drop'});
   endUI();
   renderHud(); renderParts();
@@ -151,7 +153,7 @@ window.renderTabs = function(){
   const m = G.mode; let h = '';
   if (m === 'map') h = IN_JOHAMIN ? `<button class="tbtn" type="button" data-act="goHome">← 조하민</button>` : '';
   else if (m === 'keep' && UI.keepFrom === 'town') h = `<button class="tbtn" type="button" data-act="toTown">← 마을</button><button class="tbtn" type="button" data-act="toMap">지도</button>`;
-  else if (m === 'forge' || m === 'train' || m === 'solar' || m === 'dress' || m === 'keep' || m === 'town') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button>`;
+  else if (m === 'forge' || m === 'train' || m === 'solar' || m === 'dress' || m === 'keep' || m === 'town' || m === 'siege') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button>`;
   else if (m === 'place') h = `<button class="tbtn" type="button" data-act="toMap">← 지도</button><button class="tbtn" type="button" data-act="placeView">${G.placeView === 'follow' ? '전체 보기' : '주인공 시점'}</button>`;
   if (m !== 'over' && m !== 'build') h += `<button class="tbtn" type="button" data-act="settings" aria-pressed="${G.showSettings}">설정 ${G.showSettings ? '▴' : '▾'}</button>`;
   $('tabs').innerHTML = h;
@@ -168,16 +170,8 @@ window.settingsPanel = function(){};
 const dk = (attrs, text, sub, cls = '') => `<button class="dk ${cls}" type="button" ${attrs}>${text}${sub != null && sub !== '' ? `<small>${sub}</small>` : ''}</button>`;
 const dseg = (items) => `<div class="dseg">${items.map(([attrs, text, on, dis]) => `<button type="button" ${attrs} aria-pressed="${!!on}" ${dis ? 'disabled' : ''}>${text}</button>`).join('')}</div>`;
 const dgrp = (label, inner) => `<div class="dg">${label ? `<span class="dl">${label}</span>` : ''}${inner}</div>`;
-function upgradeDockBtns(b){
-  return Object.entries(UPG).filter(([, u]) => u.b === b).map(([id, u]) => { const lv = up(id), max = lv >= u.max, c = max ? 0 : u.cost(lv);
-    return dk(max ? 'disabled' : `data-up="${id}" ${G.gold >= c ? '' : 'disabled'}`, `${u.name} Lv.${lv}`, max ? '최대' : `${c}G`); }).join('');
-}
 
 /* ═════════ 지도 ═════════ */
-window.mapPanel = function(){
-  if (!painted) return renderAll();
-  paintDock(dgrp('', dk('data-act="night"', `밤 시작 · 웨이브 ${G.wave}`, waveSummary(G.wave), 'go')));
-};
 const _mapSVG = window.mapSVG;
 window.mapSVG = function(){
   const ink = '#5a3e28', s = _mapSVG(), inv = G.inventory.filter(i => isMount(i.design)).length, placed = SOCKETS.filter(q => q.tower).length;
@@ -202,7 +196,6 @@ window.mapSVG = function(){
   return s.replace('</svg>', `${extra}</svg>`);
 };
 $('map').addEventListener('click', ev => { const g = ev.target.closest('.mp'); if (g && g.dataset.go === 'keep') enterKeep(); });
-function keepHtmlOld(){ return `<div class="pgrid"><div class="sec"><h2>캐릭터 꾸미기</h2><p class="muted">머리 · 색 · 사진 얼굴을 바꿔요. 성벽 · 토벌에 나가는 주인공에 바로 적용돼요.</p><button class="btn primary" type="button" data-act="dress">꾸미러 가기</button></div>${recordsHtml()}</div>`; }
 window.recordsHtml = function(){
   return `<div class="sec"><h2>기록</h2><div class="rows">
     <div class="row"><span>최고 방어 밤</span><b>${G.best.wave}</b></div>
@@ -213,15 +206,6 @@ window.recordsHtml = function(){
 
 /* ═════════ 성벽 (낮) ═════════ */
 const sockPos = () => { const so = SOCKETS[G.sel]; return so ? so.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 1.2, 0)) : null; };
-window.placePanel = function(){
-  if (!painted) return renderAll();
-  const next = [3, 2, 1].find(f => !built(f)), inv = G.inventory.filter(i => isMount(i.design)).length, placed = SOCKETS.filter(s => s.tower).length;
-  paintDock(dgrp('', cGold() + cWall()) +
-    dgrp('증축', next ? dk(`data-build="${next}" ${G.gold >= FLOOR_COST[next] ? '' : 'disabled'}`, `${FLOORS[next].name} 증축`, `${FLOOR_COST[next]}G · 탑 자리 4개`) : `<span class="dl">${builtFloors().length}층 다 지음</span>`) +
-    dgrp('성벽', upgradeDockBtns('wall')) +
-    dgrp('', dk('data-act="night"', `밤 시작 · 웨이브 ${G.wave}`, waveSummary(G.wave), 'go')));
-  if (G.sel != null) paintPop('sock', sockPos, sockHtml());
-};
 const REPAIR_G = 3;
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-fix]'); if (!b || b.disabled) return;
@@ -257,22 +241,12 @@ function sockHtml(){
 /* ═════════ 밤 · 토벌 · 결과 ═════════ */
 function waveDockHtml(){
   if (G.ride) return dgrp('', dk('data-act="unride"', '내리기'));
-  let h = nearSockets().filter(q => q.tower).map(q => dk(`data-act="ride" data-ride="${q.i}"`, `${sockName(q)} 탑승`, '', 'go')).join('');
+  let h = nearSockets().filter(q => q.tower && !q.tower.design.special).map(q => dk(`data-act="ride" data-ride="${q.i}"`, `${sockName(q)} 탑승`, '', 'go')).join('');
   if (inStairs() && !H().climb){ const u = nextFloor(H().floor, 1), dn = nextFloor(H().floor, -1); if (u) h += dk('data-act="floorUp"', `▲ ${FLOORS[u].name}`); if (dn) h += dk('data-act="floorDown"', `▼ ${FLOORS[dn].name}`); }
   h += dk(`data-act="${G.view === 'third' ? 'first' : 'third'}"`, G.view === 'third' ? '1인칭' : '3인칭');
   h += G.sortie && G.sortie.auto ? dk('data-act="retreat"', '토벌대 퇴각', '', 'go') : G.sortieUsed ? dk('disabled', '토벌 끝', '밤마다 1번') : dk('data-act="sortie"', '성문 열고 토벌', `쫄병 ${G.soldiers.filter(s => s.role === 'sortie' && !s.down).length}명 동행`);
   return dgrp('', h);
 }
-window.wavePanel = function(){
-  paintTopc(`<div class="live"><b>밤 ${G.wave}</b>${cWall()}<span id="wLeft"></span>${cBat()}<span id="wEn"></span></div>`);
-  paintDock(waveDockHtml()); renderLive();
-};
-window.sortiePanel = function(){
-  if (!painted) return renderAll();
-  paintTopc(`<div class="live"><b>토벌 · 밤 ${G.wave}</b><span id="sLive"></span></div>`);
-  paintDock(dgrp('', dk('data-act="retreat"', '퇴각 · 바로 성으로', '주운 결정은 그대로', 'go')));
-  renderLive();
-};
 window.renderLive = function(){
   const en = $('wEn');
   if (en){ const auto = SOCKETS.filter(q => q.tower && q.tower.auto && q.tower.autoOn && q.tower.soldier == null).length, sold = SOCKETS.filter(q => q.tower && q.tower.soldier != null).length;
@@ -317,43 +291,19 @@ function settingsHtml(){
 
 /* ═════════ 대장간 ═════════ */
 const deptSeg = () => `<div class="dg">${dseg([['research', '연구'], ['design', '설계'], ['test', '실험'], ['craft', '제작']].map(([k, t]) => [`data-dept="${k}"`, t, G.dept === k]))}</div>`;
-const learnSeg = (on) => dseg([['data-act="learnOn"', '문제 풀기', on], ['data-act="learnOff"', '자유 설계', !on]]);
 function fSelPos(){
   const k = F.sel && F.sel.kind; if (!k) return null;
   if (k === 'free'){ const e = fSelFree(); return e ? V(bToW(e.x), BEAM_Y + 1.1, 0) : null; }
   return ({source:V(X_LAMP, BEAM_Y + 1.1, 0), medium:V(X_MED, BEAM_Y + 1.1, 0), pump:V(X_MED, BEAM_Y + 1.1, -.82), mirror:V(X_OUT, BEAM_Y + 1.1, 0), barrel:V(BX1 + .3, BEAM_Y + 1.1, 0), dummy:V(mToW(F.dummy.x), BEAM_Y + 1.1, 0)})[k] || null;
 }
-const dummyPos = () => V(mToW(F.dummy.x), BEAM_Y + .6, 0);
-function forgeUI(){
-  if (G.dept === 'research' || G.dept === 'craft'){ UI.page = G.dept; UI.pageMode = 'forge'; paintDock(deptSeg()); return; }
-  if (UI.page === 'research' || UI.page === 'craft') UI.page = null;
-  if (F.learn) return learnUI();
-  if (G.dept === 'test') return testUI();
-  designUI();
-}
-window.forgePanel = forgeUI; window.researchPanel = () => renderAll(); window.craftPanel = () => renderAll();
+ window.researchPanel = () => renderAll(); window.craftPanel = () => renderAll();
 window.testPanel = () => renderAll(); window.learnPanel = () => renderAll();
 
-function designUI(){
-  const list = G.designs.filter(d => d.kind === F.kind);
-  paintDock(deptSeg() +
-    dgrp('', dseg([['src', '광원'], ['opt', '렌즈'], ['laser', '레이저']].map(([c, t]) => [`data-pcat="${c}"`, t, partsCat === c]))) +
-    dgrp('', dk(`data-menu="bar" aria-pressed="${UI.menu === 'bar'}"`, `경통 ${F.barrel}cm ▴`) + dk(`data-menu="designs" aria-pressed="${UI.menu === 'designs'}"`, '설계도 ▴') + dk(`data-menu="save" aria-pressed="${UI.menu === 'save'}"`, '저장 ▴') + dk(`data-menu="mode" aria-pressed="${UI.menu === 'mode'}"`, F.kind === 'weapon' ? '무기 ▴' : '탑 ▴')));
-  const menu = {
-    bar:() => `<div class="ed-head"><h3>경통 길이</h3>${cGold()}</div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div><p class="muted">길수록 비싸요. 광원에서 멀리(a 크게) 둘수록 상이 작게 모여요.${F.kind === 'weapon' ? ' 무기는 40 cm까지.' : ''}</p>`,
-    designs:() => `<div class="ed-head"><h3>설계도 불러오기</h3></div><div class="chips">${list.map(d => `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${d.name}</button>`).join('')}<button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div>`,
-    save:() => `<div id="fsaveBody">${saveHtml()}</div>`,
-    mode:() => `<div class="ed-head"><h3>만들 것 · 모드</h3></div><div class="seg"><button type="button" data-fkind="tower" aria-pressed="${F.kind === 'tower'}">탑</button><button type="button" data-fkind="weapon" aria-pressed="${F.kind === 'weapon'}">주인공 무기</button></div><div class="seg"><button type="button" data-act="learnOn">문제 풀기</button><button type="button" data-act="learnOff" aria-pressed="true">자유 설계</button></div>`,
-  }[UI.menu];
-  if (menu) paintPop('menu', {el:`[data-menu="${UI.menu}"]`}, menu(), false, {cls:'narrow'});
-  else if (UI.trayInfo) paintPop('tray', () => UI.trayInfo && UI.trayInfo.pos, trayInfoHtml(UI.trayInfo.p), false, {cls:'narrow'});
-  fRenderEditor();
-}
 function saveHtml(){
-  const ok = fReady() && fPower(), src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null, isPreset = src && PRESETS.some(q => q.id === src.id);
+  const ok = fReady() && fPower(), src = F.sourceId ? G.designs.find(q => q.id === F.sourceId) : null;
   if (!ok) return `<div class="ed-head"><h3>설계도 저장</h3></div><p class="muted">빛이 나와야 저장할 수 있어요.</p>`;
   const d = fDesign();
-  return `<div class="ed-head"><h3>설계도 저장</h3><span>무료</span></div><p class="muted">광출력 ${fPower().toFixed(1)} mW · 전기 ${drawOf(d).toFixed(2)} ⚡/초 · 재료비 ${costOf(d)}G · 작업량 ${workOf(d)}<br>실제 물건은 제작부에서 만들어요.</p><div class="btns">${src && !isPreset ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
+  return `<div class="ed-head"><h3>설계도 저장</h3><span>무료</span></div><p class="muted">${fIsLaser() ? `광출력 ${fPower().toFixed(1)} mW` : lampLightTxt(d)} · 전기 ${drawOf(d).toFixed(2)} ⚡/초 · 재료비 ${costOf(d)}G · 작업량 ${workOf(d)}<br>실제 물건은 제작부에서 만들어요.</p><div class="btns">${src ? `<button class="btn" type="button" data-fsave="over">덮어쓰기</button>` : ''}<button class="btn primary" type="button" data-fsave="new">새 설계도로 저장</button></div>`;
 }
 window.fRenderEditor = function(){
   if (G.mode !== 'forge' || G.dept !== 'design' || F.learn) return;
@@ -361,6 +311,8 @@ window.fRenderEditor = function(){
   if (k === 'source' && !fIsLaser()){
     const S = SOURCES[F.source];
     h = `<div class="ed-head"><h3>광원 · ${S.name}</h3><span>0 cm</span></div>
+      ${lampSizeHtml()}
+      ${condHtml()}
       ${F.source === 'disp' ? `<h2>켜 둘 화소</h2><div class="seg">${Object.entries(PIX).map(([k2, p]) => `<button type="button" aria-pressed="${F.pix === k2}" data-fpix="${k2}">${p.color ? `<i style="background:${p.color}"></i>` : ''}${p.name}</button>`).join('')}</div>` : ''}
       ${calcBox()}<p class="muted">다른 광원은 선반에서 끌어다 놓아요.</p>`;
   } else if (k === 'medium' && fIsLaser()){
@@ -371,12 +323,11 @@ window.fRenderEditor = function(){
     h = `<div class="ed-head"><h3>출력 거울</h3><span>심화 · 시험 범위 밖</span></div><div class="range"><label for="sR">반사율 R <b id="vR"></b></label><span class="rng"><input id="sR" type="range" min="60" max="99" step="1" value="${Math.round(F.R*100)}"><span class="rng-e"><i>60%</i><i>99%</i></span></span></div>
       <canvas id="rplot" class="spec" aria-label="반사율과 출력 그래프"></canvas>${calcBox()}`;
   } else if (k === 'barrel'){
-    h = `<div class="ed-head"><h3>경통 · ${F.barrel} cm</h3></div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>
-      <p class="muted">${F.kind === 'weapon' ? '주인공 무기는 40 cm까지예요. ' : ''}렌즈는 경통 안(1 ~ ${F.barrel - 1} cm)에만 놓아요. 광원이 렌즈에서 멀수록(a가 클수록) 배율 b/a가 작아져서 빛이 작게 모여요.</p>`;
+    h = `<div class="ed-head"><h3>경통 · ${F.barrel} cm · ${F.inch}″</h3></div>${barHtml()}${calcBox()}`;
   } else if (k === 'free' && fSelFree()){
     const e = fSelFree();
     h = `<div class="ed-head"><h3>${fFreeName(e)}</h3><button class="rm" type="button" data-frm="free">빼기</button></div>` +
-      `<div class="crow"><span>위치</span><input id="sX" type="range" min="1" max="${F.barrel - 1}" step="1" value="${e.x}"><b id="vX"></b></div>` +
+      `<div class="crow"><span>위치</span><input id="sX" type="range" min="${fMinX()}" max="${F.barrel - 1}" step="1" value="${e.x}"><b id="vX"></b></div>` +
       (e.type === 'pol' ? `<div class="crow"><span>θ</span><input id="sT" type="range" min="0" max="180" step="5" value="${e.theta}"><b id="vT"></b></div>`
         : `<div class="crow"><span>f</span><div class="stepper sm"><button type="button" data-fstep="-1" aria-label="1 cm 줄이기">−</button><input id="nF" type="number" inputmode="decimal" value="${e.f}" min="1" max="9999" step="0.1"><span>cm</span><button type="button" data-fstep="1" aria-label="1 cm 늘리기">+</button></div></div>
            <div class="crow"><span></span><input id="sFl" type="range" min="0" max="4000" step="1" value="${Math.round(Math.log10(e.f)*1000)}" aria-label="초점 거리 크게 바꾸기"><b></b></div>`) + calcBox();
@@ -384,14 +335,79 @@ window.fRenderEditor = function(){
   if (h) paintPop('fsel', fSelPos, h, false, {cls:'narrow'}); else closePop('fsel');
   fRefresh();
 };
+/* 7.0 설계도 불러오기 · 이름 바꾸기 · 지우기 (기본 설계도도 지울 수 있음 · 이미 만든 물건은 그대로) · 제작부 카드에서도 같은 버튼 */
+const isPresetId = id => PRESETS.some(q => q.id === id);
+function designsHtml(list){
+  const row = d => {
+    const pre = isPresetId(d.id), load = `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${esc(d.name)}</button>`;
+    if (UI.fRen === d.id) return `<div class="dsrow"><input id="fRenIn" type="text" maxlength="16" value="${esc(d.name)}" aria-label="새 이름"><button class="chip on" type="button" data-frenok="${d.id}">확인</button><button class="chip" type="button" data-frenno="1">취소</button></div>`;
+    if (UI.fDel === d.id) return `<div class="dsrow">${load}<span class="dsq">지울까요?</span><button class="chip warn" type="button" data-fdelok="${d.id}">지우기</button><button class="chip" type="button" data-fdelno="1">취소</button></div>`;
+    return `<div class="dsrow">${load}${pre ? '<span class="dsq">기본</span>' : ''}<button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button></div>`;
+  };
+  return `<div class="ed-head"><h3>설계도</h3><span>${list.length}개</span></div><div class="dslist">${list.map(row).join('')}</div><div class="chips"><button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div><p class="muted">지워도 이미 만든 탑 · 무기는 그대로예요.</p>`;
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-fren],[data-frenok],[data-frenno],[data-fdel],[data-fdelok],[data-fdelno],[data-fedit]'); if (!b) return;
+  ev.stopPropagation(); const ds = b.dataset;
+  if (ds.fedit){ const d = G.designs.find(q => q.id === ds.fedit); if (!d) return; G.learn = false; F = newDraft(d.kind === 'weapon' ? 'weapon' : 'tower', d); G.dept = 'design'; UI.fRen = UI.fDel = null; fSync(); renderAll(); hint(`「${d.name}」을 설계부 작업대에 올렸어요 · 고친 뒤 저장 ▾에서 덮어쓰기`); return; }
+  if (ds.fren){ UI.fRen = ds.fren; UI.fDel = null; renderAll(); const i = $('fRenIn'); if (i){ i.focus(); i.select(); } return; }
+  if (ds.frenno){ UI.fRen = null; return renderAll(); }
+  if (ds.frenok){ const d = G.designs.find(q => q.id === ds.frenok), i = $('fRenIn'), v = i && i.value.trim(); if (d && v){ d.name = v.slice(0, 16); hint(`이름을 「${d.name}」로 바꿨어요`); } UI.fRen = null; saveGame(); return renderAll(); }
+  if (ds.fdel){ UI.fDel = ds.fdel; UI.fRen = null; return renderAll(); }
+  if (ds.fdelno){ UI.fDel = null; return renderAll(); }
+  if (ds.fdelok){ const d = G.designs.find(q => q.id === ds.fdelok); if (d){ G.designs = G.designs.filter(q => q !== d); if (F.sourceId === d.id) F.sourceId = null; hint(`「${d.name}」 설계도를 지웠어요`); } UI.fDel = null; saveGame(); return renderAll(); }
+}, true);
+document.addEventListener('keydown', ev => { if (ev.target.id === 'fRenIn' && ev.key === 'Enter'){ ev.preventDefault(); const b = document.querySelector('[data-frenok]'); if (b) b.click(); } });
+
+/* 7.0 경통 · 램프 크기 */
+function barHtml(){
+  const wpn = F.kind === 'weapon';
+  const lenSeg = `<div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${wpn && b.L > 40 ? 'disabled data-why="주인공 무기는 40 cm까지예요"' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div>`;
+  const inSeg = `<div class="seg">${FORGE_INCH.map(q => { const lock = !inchOk(q), big = wpn && q.in > WEAPON_INCH; const r = RESEARCH.find(x => x.id === q.research);
+    return `<button type="button" data-finch="${q.in}" aria-pressed="${F.inch === q.in}" ${lock || big ? `disabled data-why="${big ? `주인공 무기는 ${WEAPON_INCH}″까지예요` : `먼저: 연구 「${r ? r.name : q.research}」`}"` : ''}>${lock ? '🔒 ' : ''}${q.in}″${q.price ? ` · ${q.price}G` : ''}</button>`; }).join('')}</div>`;
+  const wallSeg = `<div class="seg">${Object.entries(WALLS).map(([k, w]) => `<button type="button" data-fwall="${k}" aria-pressed="${F.wall === k}">${w.name}${w.price ? ` · ${w.price}G` : ''}</button>`).join('')}</div>`;
+  return `<h2>길이 · 길수록 비싸요</h2>${lenSeg}<h2>구경(안지름) · 20″ 넘는 건 대형 무기 공방</h2>${inSeg}<h2>벽</h2>${wallSeg}
+    <p class="muted">${fIsLaser() ? '레이저는 빔이 가늘어서 구경 · 벽 영향이 거의 없어요.' : F.wall === 'mirror' ? '거울: 벽에 닿은 빛이 튕겨 살지만 비스듬히 번져요(가까운 적 · 큰 적에만 쓸모).' : '흡수: 렌즈 테두리 밖 빛은 벽에서 사라져요. 멀리 맞히려면 구경을 키워요.'}</p>`;
+}
+/* 7.0 집광 부품 (램프에 붙임): 없음 · 반사갓 · 집광 렌즈 + 입구 반지름 */
+function condHtml(){
+  const d = fDesign(), C = condOf(d), a = apR(d), lo = Math.min(a, lampR(d)*COND_FIT), fit = condFits(d), why = `램프가 커서 안 들어가요 · 램프 반지름을 ${(a/COND_FIT).toFixed(1)} cm 아래로`;
+  return `<h2>집광 부품 <span class="muted">램프에 붙여 비스듬한 빛까지 모아요</span></h2><div class="seg">${[['', '없음', ''], ...Object.entries(CONDS).map(([k, c]) => [k, c.name, `+${c.price}G`])].map(([k, n, p]) => `<button type="button" aria-pressed="${(C ? F.cond : '') === k || (!k && !C)}" data-fcond="${k}" ${k && !fit ? `disabled data-why="${why}"` : ''}>${n}</button>`).join('')}</div>` +
+    (!fit ? `<p class="muted">${why}. 반사갓 · 집광 렌즈는 램프를 감싸야 해서 입구가 램프 반지름의 ${COND_FIT}배는 돼야 해요.</p>` : '') +
+    (C ? `<div class="range"><label for="sCr">입구 반지름 <b id="vCr">${condR(d).toFixed(1)} cm</b></label><span class="rng"><input id="sCr" type="range" min="${lo.toFixed(2)}" max="${a.toFixed(2)}" step="0.1" value="${condR(d)}"><span class="rng-e"><i>좁게 · 넓게 퍼짐</i><i>넓게 · 덜 퍼짐</i></span></span></div><p class="muted" id="crInfo">${condInfo(d)}</p>` : '');
+}
+const condInfo = d => { const o = lampOptics(d), deg = o.cond ? Math.round(Math.atan(o.uo)*180/Math.PI) : 0; return o.cond ? `${o.uo > .35 ? `<b>램프(${o.ls.toFixed(1)} cm)가 입구(${o.rc.toFixed(1)} cm)만큼 커서 빛이 ±${deg}°로 나가요 → 거의 다 경통 벽에 먹혀요.</b> 램프를 줄이거나 입구를 넓혀야 좁혀져요. ` : `나가는 각 ±${deg}°. `}${o.cond.name} ${o.cond.price}G · ${o.cond === CONDS.refl ? '45° ~ 90°로 나가는 빛을 거울로 꺾어요(45° 안쪽은 그대로 퍼짐)' : '50° 안쪽 빛을 받아 앞으로 모아요'} → 램프 빛의 <b>${Math.round(o.cond.frac*100)}%</b>를 모아서 반지름 ${o.rc.toFixed(1)} cm · 퍼짐 기울기 <b>${o.uo.toFixed(3)}</b>로 내보내요. 입구 × 퍼짐 = 램프 반지름 × sinθ라서 입구를 넓혀야 덜 퍼져요(에텐듀 보존).` : ''; };
+function lampSizeHtml(){
+  const a = apR(fDesign());
+  return `<div class="range"><label for="sLs">램프 반지름 <b id="vLs">${F.ls.toFixed(1)} cm</b></label><span class="rng"><input id="sLs" type="range" min="${LS_MIN}" max="${a.toFixed(2)}" step="0.1" value="${F.ls}"><span class="rng-e"><i>${LS_MIN} cm</i><i>${a.toFixed(1)} cm · 경통</i></span></span></div><p class="muted" id="lsInfo">${lampSizeInfo(fDesign())}</p>`;
+}
+/* 램프 빛: 렌즈로 모여 끝까지 나가는 빛 + (거울 벽) 튕겨서 넓게 번지는 빛 */
+const lampLightTxt = d => { const tr = traceD(d, 100); return `모은 빛 <b>${(modsOf(d)*tr.core).toFixed(0)} mW</b>${tr.halo ? ` + 튕겨 번진 빛 ${(modsOf(d)*tr.halo).toFixed(0)} mW(넓게 퍼짐)` : ''}`; };
+const lampSizeInfo = d => `빛 · 전기는 램프 넓이(r²)에 비례 → ${lampLightTxt(d)} · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b>. 크게 하면 가까운 적에 세지만, 상도 커져서 먼 적에는 거의 그대로예요.`;
+function lampCalc(d){
+  const o = lampOptics(d), b = lampBundle(d), tr = traceD(d, 100), wz = lampWaist(d), B = b.B, at = m => fmtLen(lampW(d, m*100));
+  const waist = wz.z - B < 1 ? '출구에서 바로 퍼져요' : wz.z > 5e5 ? '거의 평행하게 나가요' : `광원에서 ${fmtLen(wz.z)} · 반지름 <b>${fmtLen(wz.w)}</b>`;
+  return (o.cond ? `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · ${o.cond.name} 입구 ${o.rc.toFixed(1)} cm (깊이 ${o.z0.toFixed(1)} cm)<br>모은 빛 = 램프 빛 × ${o.cond.frac.toFixed(2)} → <b>${o.core.toFixed(0)} mW</b> · 퍼짐 기울기 uₒ = 램프 r × sinθ ÷ 입구 = ${o.uo.toFixed(3)}`
+    : `램프 반지름 ${o.ls.toFixed(1)} cm · 구경 ${inchOf(d)}″ (반지름 a = ${o.a.toFixed(2)} cm) · 첫 렌즈 x₁ = ${o.x1.toFixed(0)} cm<br>모은 빛 ∝ r² × sin²θ, tanθ = a/x₁ = ${o.u.toFixed(3)} → <b>${o.core.toFixed(0)} mW</b>`) +
+    `<br>광선마다 렌즈 · 출구에서 높이 |y| ≤ a인지 재요 (근축 전달 행렬) → 끝까지 사는 몫 ×${b.vig.toFixed(b.vig < .01 ? 4 : 2)} = <b>${(o.core*b.vig).toFixed(o.core*b.vig < 10 ? 1 : 0)} mW</b>${b.vig < .995 ? (wallOf(d) === 'mirror' ? ' (나머지는 벽에서 튕겨 번짐)' : ' (나머지는 경통 벽에 먹힘)') : ''}` +
+    `<br>출구 빔 반지름 <b>${fmtLen(lampW(d, B))}</b> · 가장 가는 곳 ${waist}<br>반지름 · 10 m ${at(10)} · 30 m ${at(30)} · 60 m ${at(60)}` +
+    (tr.halo ? `<br>거울 벽에서 튕긴 빛 +${tr.halo.toFixed(0)} mW (한 번에 ×${R_WALL}) · 비스듬히 번져서 멀리 있는 적에게는 거의 안 닿아요` : '') + lampLimitTxt(d) + `<br>전기 ${drawOf(d).toFixed(2)} ⚡/초`;
+}
+/* 휘도 보존(밝기 정리) 한계: 몸에 닿는 빛 ≤ 램프 빛 × (구경 a × 몸 반지름 ÷ (램프 r × 거리))². 지금 설계가 그 몇 %인지 */
+function lampLimitTxt(d){
+  const o = lampOptics(d), rb = FOES.cs.rb, at = m => { const h = hitD(d, FOES.cs, m, null), lim = o.base*Math.min(1, (o.a*rb/(o.ls*m*100))**2); return lim > 0 ? Math.round(h.Ph/modsOf(d)/lim*100) : 0; };
+  return `<br>휘도 한계(빛은 램프보다 밝아질 수 없음) · 슬라임 몸에 닿는 빛이 한계의 10 m <b>${at(10)}%</b> · 30 m <b>${at(30)}%</b>. 100% 근처면 렌즈로는 더 못 모아요 → 구경을 키우거나 더 밝은 광원`;
+}
 const calcBox = () => `<button class="calc-t" type="button" data-calc="1">${UI.calc ? '계산 접기 ▴' : '계산 보기 ▾'}</button>${UI.calc ? '<div class="eq" id="fex"></div>' : ''}`;
 window.fRefresh = function(){
   if (G.mode !== 'forge' || G.dept !== 'design' || F.learn) return;
   const all = fTrace(1e6), d = fDesign(), set = (id, v) => { const n = $(id); if (n) n.innerHTML = v; }, k = F.sel && F.sel.kind;
   if (k === 'source' && !fIsLaser()){
-    const S = SOURCES[F.source];
-    set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>광원 반지름 ${S.s} cm · 광출력 ${srcPower(d)} mW · 전기 ${S.draw} ⚡/초` +
+    const S = SOURCES[F.source]; set('vLs', `${F.ls.toFixed(1)} cm`); set('lsInfo', lampSizeInfo(d)); if (condOf(d)){ set('vCr', `${condR(d).toFixed(1)} cm`); set('crInfo', condInfo(d)); }
+    set('fex', `${S.sub}<br>${S.pol == null ? '편광 안 된 빛 → 첫 편광판에서 세기 ½' : `이미 ${S.pol}° 편광 → 첫 편광판부터 cos²(각도 차)`}<br>${lampCalc(d)}` +
       (F.source === 'disp' ? `<br>${F.pix === 'w' ? 'R 620 · G 535 · B 455 nm 세 화소를 다 켜요' : `${PIX[F.pix].name} 화소만 · ${PIX[F.pix].nm} nm · E = ${(1240/PIX[F.pix].nm).toFixed(2)} eV · 세기 ⅓`}` : ''));
+  } else if (k === 'barrel'){ set('fex', fIsLaser() ? `레이저 빔(반지름 ${SOURCES.laser.r0} cm)은 ${F.inch}″ 경통(반지름 ${+apR(d).toFixed(2)} cm)에 안 걸려요` : lampCalc(d));
   } else if (k === 'medium' && fIsLaser()){ const E = 1240/MEDIA[F.medium].nm; set('fex', `E = hc/λ = 1240 / ${MEDIA[F.medium].nm} = <b>${E.toFixed(2)} eV</b> · 단색광`); }
   else if (k === 'pump' && fIsLaser()){ set('fex', `왕복 이득 g₀ = ${Math.round(PUMPS[F.pump-1].g0*100)}% · 밀도 반전이 클수록 이득이 커요`); drawRPlot($('rplot')); }
   else if (k === 'mirror' && fIsLaser()){ const T = 1 - F.R, g0 = PUMPS[F.pump-1].g0, p = fPower(); set('vR', `${Math.round(F.R*100)}%`); set('fex', `T = ${(T*100).toFixed(0)}% · 손실 ${LOSS*100}% → ${g0 > T + LOSS ? '<span class="ok">발진</span>' : '<span class="warn">발진 안 함</span>'} · 출력 ${p.toFixed(1)} mW`); drawRPlot($('rplot')); }
@@ -411,16 +427,11 @@ window.fRefresh = function(){
     }
   }
   const p = fPower(), imgs = fImages();
-  set('fquick', fReady() && p ? `광출력 <b>${p.toFixed(1)} mW</b> · 경통 출구 빔 <b>${fmtLen(fTrace(F.barrel).w)}</b> · ${fIsLaser() ? '초점' : '광원의 상'} <b>${imgs.length ? imgs.map(i => fmtLen(i.at)).join(', ') : '없음 (퍼지거나 평행)'}</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b> · 재료비 ${costOf(d)}G` : '<span class="warn">빛이 안 나와요</span> · 광원을 확인해요');
+  set('fquick', fReady() && p ? `${fIsLaser() ? `광출력 <b>${p.toFixed(1)} mW</b>` : lampLightTxt(d)} · 경통 출구 빔 <b>${fmtLen(fTrace(F.barrel).w)}</b> · ${fIsLaser() ? '초점' : '광원의 상'} <b>${imgs.length ? imgs.map(i => fmtLen(i.at)).join(', ') : '없음 (퍼지거나 평행)'}</b> · 전기 <b>${drawOf(d).toFixed(2)} ⚡/초</b> · 재료비 ${costOf(d)}G` : '<span class="warn">빛이 안 나와요</span> · 광원을 확인해요');
   if (UI.menu === 'save') set('fsaveBody', saveHtml());
 };
 
 /* 실험부: 표적 옆 결과 카드 */
-function testUI(){
-  paintDock(deptSeg());
-  paintPop('test', {fixed:'right'}, `<div id="fctl"></div><div id="fresult"></div>`, true, {cls:'narrow'});
-  fRefreshTest();
-}
 window.fRefreshTest = function(){
   const el = $('fresult'); if (!el) return;
   const foe = fFoe(), armor = fArmor(), hit = fHit(), d = fDesign(), bd = fReady() ? band(d) : null, hide = F.learn && !F.fired;
@@ -470,7 +481,13 @@ function researchHtml(){
     }
     const ex = ek && myExam && !examPassed(ek) ? `<div class="exam">${exam.map((q, i) => `<p>${i+1}. ${q.q}</p>${q.opts.map((o, j) => `<button type="button" class="opt ${q.pick === j ? 'on' : ''}" data-exq="${i}:${j}">${o}</button>`).join('')}`).join('')}<button class="btn primary" type="button" data-act="examSubmit" ${exam.every(q => q.pick != null) ? '' : 'disabled'}>제출</button></div>` : '';
     return `<div class="bpcard ${done ? 'done' : ''}"><div class="bph"><b>${r.name}</b><span>${done ? '완료' : r.unit}</span></div>${BP_ART[r.art] || ''}<p>${r.desc}</p>${btn}${ex}</div>`; };
-  return `<p class="muted pnote">렌즈가 모으는 램프 빛 ×${lampGain().toFixed(2)} · 레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm · 레이저(23번 레이저)와 교전 범위(20번 렌즈)는 자격 시험 3문제를 통과해야 연구할 수 있어요.</p><div class="bpgrid">${RESEARCH.map(card).join('')}</div>`;
+  return `<p class="muted pnote">경통 구경 최대 ${maxForgeInch()}″ · 레이저 최소 반지름 ${(LASER_WMIN/Math.sqrt(capMult()/4)).toFixed(2)} cm · 레이저(23번 레이저)와 교전 범위(20번 렌즈)는 자격 시험 3문제를 통과해야 연구할 수 있어요.</p><div class="bpgrid">${RESEARCH.map(card).join('')}</div>`;
+}
+/* 7.0 제작부 설계도 카드: 설계부에서 고치기 · 이름 바꾸기 · 지우기 */
+function bpTools(d){
+  if (UI.fRen === d.id) return `<div class="dsrow bpt"><input id="fRenIn" type="text" maxlength="16" value="${esc(d.name)}" aria-label="새 이름"><button class="chip on" type="button" data-frenok="${d.id}">확인</button><button class="chip" type="button" data-frenno="1">취소</button></div>`;
+  if (UI.fDel === d.id) return `<div class="dsrow bpt"><span class="dsq">「${esc(d.name)}」 지울까요? 만든 물건은 그대로예요</span><button class="chip warn" type="button" data-fdelok="${d.id}">지우기</button><button class="chip" type="button" data-fdelno="1">취소</button></div>`;
+  return `<div class="dsrow bpt"><button class="chip" type="button" data-fedit="${d.id}">설계부에서 고치기</button><button class="chip ic" type="button" data-fren="${d.id}" aria-label="${esc(d.name)} 이름 바꾸기">✏</button><button class="chip ic" type="button" data-fdel="${d.id}" aria-label="${esc(d.name)} 지우기">🗑</button></div>`;
 }
 function craftHtml(){
   const inv = {}; for (const it of G.inventory){ const k = it.design.name + '|' + it.design.kind; (inv[k] = inv[k] || {d:it.design, items:[]}).items.push(it); }
@@ -488,7 +505,7 @@ function craftHtml(){
       return `<div class="bp" style="cursor:default"><div class="bp-h"><i style="background:${beamColor(d)}"></i><b>${d.name}</b><span class="cost">${c}G</span></div>
         <div class="bp-f">${d.kind === 'weapon' ? '무기 · ' : ''}${formula(d)}</div>
         <div class="band">작업량 ${workOf(d)} → <b>${nights}밤</b> · 전기 ${drawOf(d).toFixed(2)} ⚡/초</div>
-        <button class="btn primary" type="button" data-craft="${d.id}" ${!lock && slotsFree > 0 && G.gold >= c ? '' : 'disabled'}>${lock ? '🔒 연구 필요' : slotsFree <= 0 ? '제작 칸이 꽉 찼어요' : G.gold < c ? '골드 부족' : '제작 시작'}</button></div>`; }).join('')}</div></div></div>
+        <button class="btn primary" type="button" data-craft="${d.id}" ${!lock && slotsFree > 0 && G.gold >= c ? '' : 'disabled'}>${lock ? '🔒 연구 필요' : slotsFree <= 0 ? '제작 칸이 꽉 찼어요' : G.gold < c ? '골드 부족' : '제작 시작'}</button>${bpTools(d)}</div>`; }).join('')}</div></div></div>
   </div>`;
 }
 
@@ -516,7 +533,7 @@ function buildTray(){
   if (!list.length || key === trayKey) return;
   trayKey = key; clearGroup(fTray); trayPicks = [];
   const per = Math.min(TRAY.per, list.length), cx = benchCX(), rows = Math.ceil(list.length/per);
-  const w = per*TRAY.dx + .6, x0 = cx - w/2, z0 = TRAY.z0 - 1.5, z1 = TRAY.z0 + (rows - 1)*TRAY.dz + 1.6;
+  const w = per*TRAY.dx + .6, z0 = TRAY.z0 - 1.5, z1 = TRAY.z0 + (rows - 1)*TRAY.dz + 1.6;
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(w, .14, z1 - z0), std(0x14304f, {transparent:true, opacity:.9})); shelf.position.set(cx, .07, (z0 + z1)/2); fTray.add(shelf);
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, .14, z1 - z0)), new THREE.LineBasicMaterial({color:0xbfe0ff, transparent:true, opacity:.6})); edge.position.copy(shelf.position); fTray.add(edge);
   fTray.userData.signAt = V(cx, .2, z0 - .2);
@@ -585,7 +602,7 @@ window.camGoal = function(){
   let k = .09; const h = H(), fy = heroY();
   if (G.mode === 'forge'){
     const W = stage.clientWidth, Hh = Math.max(1, stage.clientHeight), o = occ(), Ha = Math.max(140, Hh - o.top - o.bottom), tan = Math.tan(rad(camera.fov/2));
-    const tc = CARDS.get('test'), res = fView() === 'range' && tc && W > 640 ? tc.el.offsetWidth + 28 : 0, Wa = Math.max(200, W - res);   // 실험부: 오른쪽 결과 카드 자리를 비우고 레일을 그 왼쪽에 맞춘다
+    const tc = CARDS.get('test'), eg = edgeGap(), res = fView() === 'range' && tc && W > 640 ? tc.el.offsetWidth + 28 : 0, Wa = Math.max(200, W - res - 2*eg);   // 실험부: 오른쪽 결과 카드 자리를 비우고 레일을 그 왼쪽에 맞춘다
     const d = Math.max(fDepth()*Hh/(Ha*2*tan), fSpan()/(2*tan*Wa/Hh))*1.04, c = fCenter(); UI.viewDY = (o.top - o.bottom)/2; UI.viewDX = res/2;
     goalPos.copy(c).add(V(0, Math.sin(rad(62)), Math.cos(rad(62))).multiplyScalar(d)); goalLook.copy(c); k = .15;
   } else if (G.mode === 'dress'){ const dx = stage.clientWidth > 640 ? -1.45 : 0; goalPos.set(dx, 3.5, -7.4); goalLook.set(dx, 2.3, 0); k = .12;
@@ -610,27 +627,6 @@ window.camGoal = function(){
 /* ═════════ 훈련소 ═════════ */
 const soldierPos = () => { const m = tPicks.find(q => q.userData.sid === G.tSel); return m ? m.position.clone().add(V(0, 2.6, 0)) : null; };
 function trainStatsHtml(){ return `<div class="sec"><h2>지금 쫄병</h2><div class="rows"><div class="row"><span>쫄병 조준</span><b>${Math.round(soldierAcc()*100)}%</b></div><div class="row"><span>쫄병 체력</span><b>${soldierHpMax()}</b></div><div class="row"><span>쫄병 사격 배율</span><b>×${soldierScale().toFixed(1)}</b></div></div></div>`; }
-window.trainPanel = function(){
-  if (!painted) return renderAll();
-  const squad = G.soldiers.filter(q => q.role === 'sortie');
-  paintDock(dgrp('', cGold()) +
-    dgrp('', dk(`data-act="recruit" ${G.soldiers.length < soldierMax() && G.gold >= recruitCost() ? '' : 'disabled'}`, '쫄병 모집', G.soldiers.length >= soldierMax() ? '병영 꽉 참' : `${recruitCost()}G`, 'go')) +
-    dgrp('대형', dseg(Object.entries(FORMS).map(([k, f]) => [`data-form="${k}"`, f.name, false, !squad.length]))) +
-    dgrp('자동 출병', dseg([['off', '끔'], ['start', '밤 시작'], ['half', '절반 남으면']].map(([k, t]) => [`data-auto="${k}"`, t, G.autoSortie === k]))) +
-    dgrp('', dk(`data-act="upgTrain" aria-pressed="${UI.page === 'upg-train'}"`, '훈련 업그레이드')));
-  const s = G.soldiers.find(q => q.id === G.tSel);
-  if (s){
-    const roleTxt = q => q.down ? '기절 (다음 밤 회복)' : q.role === 'sortie' ? '토벌대' : q.role === 'tower' ? `${sockName(SOCKETS[q.sock])} 조종` : '병영 대기';
-    const gun = gunOf(s), sc = soldierScale(), acc = soldierAcc();
-    paintPop('soldier', soldierPos, `<div class="ed-head"><h3>${s.name}</h3><span>${roleTxt(s)}</span></div>
-      <div class="bp-f">${gun.name} · ${formula(gun)}</div>
-      <div class="vs">${foeEntries().map(([id, f]) => { const r = hitD(gun, f, 10, id === 'kn' ? 90 : null, null, sc); return `<div><small>${f.short}</small><b class="${r.v ? '' : 'zero'}">${r.v ? Math.round(r.v*(.5 + .5*acc)) : r.why === 'E < W' ? 'E&lt;W' : r.why === '흡수선 밖' ? '통과' : '0'}</b></div>`; }).join('')}</div>
-      <p class="muted">10 m 초당 데미지 · 명중 ×${(.5 + .5*acc).toFixed(2)}</p>
-      <h2>무기 쥐여 주기</h2>
-      <div class="chips"><button class="chip ${!s.weapon ? 'on' : ''}" type="button" data-sweap="base">${SOLDIER_GUN.name} (기본)</button>${weaponGroups().map(g => `<button class="chip" type="button" data-sweap="${g.items[0].uid}">${g.d.name} ×${g.items.length}</button>`).join('')}</div>
-      ${s.role === 'tower' ? '<p class="muted">탑을 맡고 있어요. 성벽에서 빼면 다시 출병할 수 있어요.</p>' : `<button class="btn" type="button" data-srole="${s.id}">${s.role === 'sortie' ? '병영 대기로' : '토벌대에 넣기'}</button>`}`);
-  }
-};
 
 /* ═════════ 발전단지 = 광전 연구소 ═════════ */
 const solarSeg = () => `<div class="dg"><span class="dl">발전단지</span>${dseg([['power', '발전'], ['lab', '실험대'], ['study', '연구']].map(([k, n]) => [`data-ltab="${k}"`, n, LS().tab === k]))}</div>`;
@@ -681,7 +677,6 @@ window.solarPanel = function(){
 };
 
 /* ═════════ 캐릭터 꾸미기 ═════════ */
-const dressPos = () => V(-1.3, 2.9, 0);
 const firstDress = () => { try { return !localStorage.getItem('johamin-castle-dressed-v1'); } catch(e){ return false; } };
 const DRESS_CATS = [['face', '얼굴'], ['style', '머리 모양'], ['hair', '머리 색'], ['hood', '후드 색'], ['eye', '눈 색'], ['skin', '피부']];
 window.dressPanel = function(){
@@ -749,26 +744,7 @@ window.applyViewOffset = function(){
 
 /* ═════════ 지도: 화면을 꽉 채우고, 한 손가락으로 끌고, 두 손가락 · 휠로 확대 ═════════ */
 const MV = {s:1, tx:0, ty:0, init:false};
-const MAP_W = 1000, MAP_H = 620;
-function mapBounds(){ const W = stage.clientWidth, Hh = stage.clientHeight; return {W, Hh, cover:Math.max(W/MAP_W, Hh/MAP_H), contain:Math.min(W/MAP_W, (Hh - dockH())/MAP_H)}; }
-function mapClamp(){
-  const {W, Hh, cover, contain} = mapBounds(), db = dockH();
-  MV.s = clamp(MV.s, cover, cover*2.6);
-  const w = MAP_W*MV.s, h = MAP_H*MV.s;
-  MV.tx = w <= W ? (W - w)/2 : clamp(MV.tx, W - w, 0);
-  MV.ty = h <= Hh ? (Hh - h)/2 : clamp(MV.ty, Hh - db - h, 0);
-}
-function mapFit(){ const {W, Hh} = mapBounds(); MV.s = Math.max(W/MAP_W, Hh/MAP_H);   // 배경을 꽉 채운다(남는 쪽은 끌어서 봄)
-  MV.user = false; MV.tx = (W - MAP_W*MV.s)/2; MV.ty = 0; mapClamp(); MV.init = true; }
 function applyMapView(){ const svg = $('map').querySelector('svg'); if (svg) svg.style.transform = `translate(${MV.tx}px, ${MV.ty}px) scale(${MV.s})`; }
-const _renderMap = window.renderMap;
-window.renderMap = function(){
-  _renderMap();
-  if (G.mode !== 'map') return;
-  const svg = $('map').querySelector('svg'); svg.setAttribute('width', MAP_W); svg.setAttribute('height', MAP_H);
-  if (!MV.init) requestAnimationFrame(() => { mapFit(); applyMapView(); });
-  else { mapClamp(); applyMapView(); }
-};
 new ResizeObserver(() => { if (typeof G !== 'undefined' && G && G.mode === 'map' && MV.init){ if (!MV.user) mapFit(); else mapClamp(); applyMapView(); } }).observe(stage);
 (function mapGestures(){
   const m = $('map'), pts = new Map(); let start = null, dragged = false;
@@ -862,10 +838,6 @@ function keepAct(a){
   else if (a === 'mirror' || a === 'hero'){ UI.dressFrom = 'keep'; G.mode = 'dress'; dressSync(); renderAll(); hint('캐릭터 꾸미기 · 화면을 끌면 돌아가요'); }
   else if (a === 'throne') hint('성주의 자리예요 · 성을 지킨 기록은 왼쪽 게시판에 남아요');
 }
-window.keepPanel = function(){
-  paintDock(dgrp('', dk(`data-kact="board" aria-pressed="${UI.keepCard === 'board'}"`, '명예의 전당') + dk('data-kact="mirror"', '캐릭터 꾸미기')));
-  if (UI.keepCard === 'board') paintPop('keepBoard', {fixed:'right'}, recordsHtml(), false, {cls:'narrow'});
-};
 function kTap(ev){
   setRay(ev); const h = ray.intersectObjects(kPicks.concat([kHero]), true)[0]; if (!h) return;
   let o = h.object; while (o && !o.userData.kpick) o = o.parent; if (o) keepAct(o.userData.kpick);
@@ -889,20 +861,6 @@ const sgRow = (items) => `<div class="sg-row">${items.map(([attrs, t, on, dis]) 
 /* ── 지도: 달 도장 ── */
 window.mapPanel = function(){ if (!painted) return renderAll(); };
 const _mapSVG3 = window.mapSVG;
-window.mapSVG = function(){
-  const ink = '#5a3e28', s = _mapSVG3();
-  const seal = `<g class="mp seal" data-go="night" tabindex="0" role="button" aria-label="밤 맞이하기 · 웨이브 ${G.wave}">
-      <rect x="640" y="150" width="330" height="96" fill="transparent" stroke="none"/>
-      <g filter="url(#wob)" transform="translate(64 136)"><circle cx="846" cy="62" r="38" fill="#26305a" stroke="${ink}" stroke-width="3"/>
-        <circle cx="846" cy="62" r="31" fill="none" stroke="#f3e2bd" stroke-width="1.2" stroke-dasharray="3 4" opacity=".7"/>
-        <path d="M858 44 a22 22 0 1 0 6 34 a17 17 0 1 1 -6 -34 z" fill="#f6dc8c"/>
-        <path d="M826 50 l2 5 l5 0 l-4 3 l2 5 l-5 -3 l-5 3 l2 -5 l-4 -3 l5 0 z" fill="#f6dc8c" transform="scale(.8) translate(208 14)"/></g>
-      <text x="860" y="192" font-family="Gaegu, 'IBM Plex Sans KR', sans-serif" font-size="27" font-weight="700" fill="${ink}" text-anchor="end">밤 맞이하기</text>
-      <text x="860" y="216" font-family="Gaegu, 'IBM Plex Sans KR', sans-serif" font-size="16" fill="${ink}" text-anchor="end">웨이브 ${G.wave} · ${waveSummary(G.wave)}</text>
-      
-    </g>`;
-  return s.replace('</svg>', `${seal}</svg>`);
-};
 $('map').addEventListener('click', ev => { const g = ev.target.closest('.mp'); if (g && g.dataset.go === 'night'){ G.mode = 'place'; startWave(); } });
 
 /* ── 성벽 (낮): 종 · 공사 간판 · 보강 간판 ── */
@@ -927,7 +885,7 @@ const heroFeet = () => V(H().x, heroY(), FLOORS[H().floor].z);
 function waveSigns(){
   const keep = new Set(), put = (k, ...a) => { keep.add(k); sign(k, ...a); };
   if (G.mode === 'wave' && !G.ride){
-    for (const q of nearSockets().filter(q => q.tower)) put(`ride${q.i}`, () => q.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 2.4, 0)), sgB(`data-act="ride" data-ride="${q.i}"`, '🎯', '탑승', q.tower.design.name, 'go'));
+    for (const q of nearSockets().filter(q => q.tower && !q.tower.design.special)) put(`ride${q.i}`, () => q.ring.getWorldPosition(new THREE.Vector3()).add(V(0, 2.4, 0)), sgB(`data-act="ride" data-ride="${q.i}"`, '🎯', '탑승', q.tower.design.name, 'go'));
     if (inStairs() && !H().climb){ const u = nextFloor(H().floor, 1), dn = nextFloor(H().floor, -1);
       if (u || dn) put('stairs', () => heroFeet().add(V(0, 3.4, 0)), `<span class="sg-t">계단</span>${sgRow([...(u ? [['data-act="floorUp"', `▲ ${FLOORS[u].name}`]] : []), ...(dn ? [['data-act="floorDown"', `▼ ${FLOORS[dn].name}`]] : [])])}`); }
     const squad = G.soldiers.filter(s => s.role === 'sortie' && !s.down).length;
@@ -957,7 +915,6 @@ function deptGo(n){
   UI.slide = DEPT_ORDER.indexOf(n) > DEPT_ORDER.indexOf(G.dept) ? 1 : -1;
   UI.menu = null; UI.trayInfo = null; G.dept = n; fSync(); renderAll();
 }
-const navBtn = (dir) => { const i = DEPT_ORDER.indexOf(G.dept), n = DEPT_ORDER[i + dir]; return n ? `<button class="sg-b nav" type="button" data-dstep="${dir}">${dir < 0 ? `◀ ${DEPT_NAME[n]}` : `${DEPT_NAME[n]} ▶`}</button>` : ''; };
 function forgeSigns(){
   closePop('navL'); closePop('navR');   // 부서 이동은 왼쪽 위 제목 자리의 부서 탭 + 옆으로 밀기
 }
@@ -978,12 +935,12 @@ function trayTabs(){
 function designUI5(){
   const list = G.designs.filter(d => d.kind === F.kind);
   sign('bench', () => V(benchCX(), BEAM_Y, -BAR_R - 2.4), `<div class="sg-in"><span class="sg-t">${F.kind === 'weapon' ? '무기' : '탑'}<br>설계</span>${sgRow([
-      ['data-menu="bar"', `경통 ${F.barrel} cm ▾`, UI.menu === 'bar'], ['data-menu="designs"', `설계도 ${list.length} ▾`, UI.menu === 'designs'], ['data-menu="save"', '저장 ▾', UI.menu === 'save'],
+      ['data-menu="bar"', `경통 ${F.barrel} cm · ${F.inch}″ ▾`, UI.menu === 'bar'], ['data-menu="designs"', `설계도 ${list.length} ▾`, UI.menu === 'designs'], ['data-menu="save"', '저장 ▾', UI.menu === 'save'],
       [`data-fkind="${F.kind === 'tower' ? 'weapon' : 'tower'}"`, F.kind === 'tower' ? '무기 만들기 ⇄' : '탑 만들기 ⇄'], ['data-act="learnOn"', '문제 풀기 ✎']])}</div>`, 'blue wide', 'above');
   trayTabs();
   const menu = {
-    bar:() => `<div class="ed-head"><h3>경통 길이</h3>${cGold()}</div><div class="seg">${BARRELS.map(b => `<button type="button" data-fbar="${b.L}" aria-pressed="${F.barrel === b.L}" ${F.kind === 'weapon' && b.L > 40 ? 'disabled' : ''}>${b.L}cm${b.price ? ` · ${b.price}G` : ''}</button>`).join('')}</div><p class="muted">길수록 비싸요. 광원에서 멀리(a 크게) 둘수록 상이 작게 모여요.${F.kind === 'weapon' ? ' 무기는 40 cm까지.' : ''}</p>`,
-    designs:() => `<div class="ed-head"><h3>설계도 불러오기</h3></div><div class="chips">${list.map(d => `<button class="chip ${F.sourceId === d.id ? 'on' : ''}" type="button" data-fload="${d.id}">${needsLaser(d) ? '🔒 ' : ''}${d.name}</button>`).join('')}<button class="chip" type="button" data-fnew="1">+ 빈 설계</button></div>`,
+    bar:() => `<div class="ed-head"><h3>경통</h3>${cGold()}</div>${barHtml()}`,
+    designs:() => designsHtml(list),
     save:() => `<div id="fsaveBody">${saveHtml()}</div>`,
   }[UI.menu];
   if (menu) paintPop('menu', {el:`#cards [data-menu="${UI.menu}"]`, under:'#cards .pop[data-key="bench"]'}, menu(), false, {cls:'narrow'});
@@ -1215,7 +1172,7 @@ window.fUp = function(ev){
    1단계: 3층 증축 또는 4일째 → 남쪽 빈 터 · 서쪽 호수 · 동쪽 바위산이 보이고 끌어서 둘러봄. 북쪽은 안개(적의 소굴)
    2단계: 보스를 쓰러뜨리면(G.bossDown) 북쪽 안개가 걷히고 위로 끌어 올려 소굴로 */
 const MW = {x0:-220, y0:-380, w:1440, h:1170}, CORE = {x0:8, y0:12, x1:992, y1:590};
-const mapStage = () => G.bossDown ? 2 : (built(3) || G.wave >= 4) ? 1 : 0;
+const mapStage = () => (G.bossDown || G.wave > 10) ? 2 : (built(3) || G.wave >= 4) ? 1 : 0;   // 7.0: 10밤을 넘긴 저장도 소굴까지
 const MSEEN = 'johamin-castle-mapseen-v1';
 let mSeen = (() => { try { return +(localStorage.getItem(MSEEN) || 0); } catch(e){ return 0; } })();
 function homeView(){
@@ -1487,7 +1444,7 @@ document.addEventListener('click', ev => {
   canvas.addEventListener('pointerdown', ev => { st = {x:ev.clientX, y:ev.clientY}; });
   canvas.addEventListener('pointerup', ev => { if (!st) return; const tap = Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 8; st = null; if (tap && UI.upg){ UI.upg = null; renderAll(); } });
 })();
-let lastMode8 = G.mode;
+let lastMode8 = null;
 const _renderAll8 = window.renderAll;
 window.renderAll = function(){ if (G.mode !== lastMode8){ lastMode8 = G.mode; UI.upg = null; } _renderAll8.apply(this, arguments); thumbNav(); };
 
@@ -1496,7 +1453,7 @@ window.renderAll = function(){ if (G.mode !== lastMode8){ lastMode8 = G.mode; UI
 const DEPT_IC = {research:'📜', design:'📐', test:'🧪', craft:'🔨'};
 const tnav = document.createElement('div'); tnav.className = 'edgenav'; tnav.hidden = true; stage.appendChild(tnav);
 function thumbNav(){
-  const on = G.mode === 'forge'; tnav.hidden = !on; if (!on) return;
+  const on = G.mode === 'forge' && !(UI.page === 'research' || UI.page === 'craft' || G.dept === 'research' || G.dept === 'craft'); tnav.hidden = !on; if (!on) return;   // 7.0 페이지 부서는 머리 탭으로
   const btn = d => `<button type="button" data-dgo="${d}" aria-pressed="${G.dept === d}" aria-label="${DEPT_NAME[d]}로"><span class="en-i">${DEPT_IC[d] || ''}</span>${DEPT_NAME[d]}</button>`;
   const h = `<div class="en-col l">${DEPT_ORDER.slice(0, 2).map(btn).join('')}</div><div class="en-col r">${DEPT_ORDER.slice(2).map(btn).join('')}</div>`;
   if (tnav.dataset.h !== h){ tnav.innerHTML = h; tnav.dataset.h = h; }
@@ -1523,11 +1480,11 @@ let sheetH = 0;   // 이번 프레임에 아래 시트가 차지한 높이 → �
 const _placeCard8 = placeCard;
 window.placeCard = function(c){
   _placeCard8(c);
-  const p = c.el, at = c.at, W = stage.clientWidth, Hh = stage.clientHeight;
+  const p = c.el, at = c.at, Hh = stage.clientHeight;
   const sheet = narrowUI() && SHEET_KEYS.has(c.key || p.dataset.key);
   p.classList.toggle('sheet', sheet);
-  if (sheet){ p.style.left = '8px'; p.style.top = `${Math.round(Hh - p.offsetHeight - 8)}px`; p.style.visibility = 'visible'; p.style.scale = ''; sheetH = Math.max(sheetH, p.offsetHeight + 8); return; }
-  if (at && at.fixed === 'left'){ const top0 = 60; p.style.left = '14px'; p.style.top = `${Math.round(clamp((Hh - p.offsetHeight)/2, top0, Math.max(top0, Hh - p.offsetHeight - 10)))}px`; p.style.visibility = 'visible'; }
+  if (sheet){ p.style.maxHeight = ''; p.style.left = '8px'; p.style.top = `${Math.round(Hh - p.offsetHeight - 8)}px`; p.style.visibility = 'visible'; p.style.scale = ''; sheetH = Math.max(sheetH, p.offsetHeight + 8); return; }
+  if (at && at.fixed === 'left'){ const top0 = 60; p.style.left = `${Math.max(14, edgeGap())}px`; p.style.top = `${Math.round(clamp((Hh - p.offsetHeight)/2, top0, Math.max(top0, Hh - p.offsetHeight - 10)))}px`; p.style.visibility = 'visible'; }
 };
 
 /* ═════════════════════════════════════════════════════════════════

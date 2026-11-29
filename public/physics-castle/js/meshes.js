@@ -29,7 +29,7 @@ const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new
 const FOE_OFF = {ag:.5, cs:.5, na:.6, ca:.6, kn:.5, bt:.3, gt:.6, ne:.5, sp:.5, sk:.25, sh:.6, qg:.5};
 function foeBody(type, armor, mat){
   const outer = new THREE.Group(), g = new THREE.Group(); g.rotation.y = Math.PI; outer.add(g);   // 앞(눈 · 방패)이 성벽(+z)을 보게
-  const _g = g, off = FOE_OFF[type] || .5; let body, anim;
+  const off = FOE_OFF[type] || .5; let body, anim;
   if (type === 'ag'){ // 산화세슘 젤리: 말랑한 반투명 방울
     mat.transparent = true; mat.opacity = .82; mat.roughness = .15;
     body = new THREE.Mesh(lathe([[0, 0], [.42, .04], [.5, .2], [.44, .42], [.26, .58], [0, .64]]), mat); body.position.y = -off; g.add(body);
@@ -204,16 +204,20 @@ function towerMesh(d){
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .05, 8, 28), smooth(0xb08a3c, {metalness:.7, roughness:.3})); ring.rotation.x = Math.PI/2; ring.position.y = .52; g.add(ring);
   const head = new THREE.Group(); head.position.y = .85; g.add(head);
   const metal = smooth(0x2a3245, {metalness:.6, roughness:.35}), trim = smooth(0x8a99ad, {metalness:.8, roughness:.25});
-  for (const s of [-1, 1]){ const yoke = new THREE.Mesh(new THREE.BoxGeometry(.08, .55, .5), trim); yoke.position.set(s*.36, -.05, 0); head.add(yoke); }
-  const blen = .7 + barrelOf(d)/160*1.3;
-  const hb = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.0, 20), metal); hb.rotation.x = Math.PI/2; head.add(hb);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.3, 20, 12, 0, Math.PI*2, 0, Math.PI/2), metal); cap.rotation.x = Math.PI/2; cap.position.z = .5; head.add(cap);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(.2, .23, blen, 18), metal); bar.rotation.x = Math.PI/2; bar.position.set(0, .03, -.5 - blen/2); head.add(bar);
-  for (let i = 0; i < 3; i++){ const r = new THREE.Mesh(new THREE.TorusGeometry(.22, .03, 6, 20), trim); r.position.set(0, .03, -.55 - blen*(i + 1)/4); head.add(r); }
+  // 7.0 경통 굵기는 구경대로(0.4제곱으로 눌러서: 4″ = 예전 굵기, 32″ ≈ 2.3배, 80″ ≈ 3.3배), 묶기 ×N은 경통 N개 (사용자: "4개 묶기랑 40인치 차이 잘 못느끼겠음")
+  const blen = .7 + Math.min(barrelOf(d), 160)/160*1.3 + Math.max(0, barrelOf(d) - 160)/440*1.2, br = Math.min(.7, .2*Math.pow(inchOf(d)/4, .4)), n = d.kind === 'siege' ? modsOf(d) : 1;
+  const OFF = {1:[[0, 0]], 2:[[-1, 0], [1, 0]], 3:[[-1, -.58], [1, -.58], [0, 1.15]], 4:[[-1, -1], [1, -1], [-1, 1], [1, 1]]}[Math.min(4, n)] || [[0, 0]], sp = n > 1 ? br*1.12 : 0;
+  const hr = Math.max(.3, br*1.25 + sp*(n > 1 ? 1 : 0));
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr, 1.0, 20), metal); hb.rotation.x = Math.PI/2; head.add(hb);
+  for (const s of [-1, 1]){ const yoke = new THREE.Mesh(new THREE.BoxGeometry(.08, .55, .5), trim); yoke.position.set(s*(hr + .06), -.05, 0); head.add(yoke); }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(hr, 20, 12, 0, Math.PI*2, 0, Math.PI/2), metal); cap.rotation.x = Math.PI/2; cap.position.z = .5; head.add(cap);
   const col = new THREE.Color(beamColor(d));
-  const muzzle = new THREE.Mesh(new THREE.CircleGeometry(.17, 20), new THREE.MeshBasicMaterial({color:col})); muzzle.position.set(0, .03, -.51 - blen); muzzle.rotation.y = Math.PI; head.add(muzzle);
+  for (const [ox, oy] of OFF){ const x = ox*sp, y = .03 + oy*sp;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(br, br*1.15, blen, 18), metal); bar.rotation.x = Math.PI/2; bar.position.set(x, y, -.5 - blen/2); head.add(bar);
+    for (let i = 0; i < 3; i++){ const r = new THREE.Mesh(new THREE.TorusGeometry(br*1.1, .03 + br*.05, 6, 20), trim); r.position.set(x, y, -.55 - blen*(i + 1)/4); head.add(r); }
+    const muzzle = new THREE.Mesh(new THREE.CircleGeometry(br*.85, 20), new THREE.MeshBasicMaterial({color:col})); muzzle.position.set(x, y, -.51 - blen); muzzle.rotation.y = Math.PI; head.add(muzzle); }
   if (isLaser(d)){ const m = MEDIA[d.medium]; const rod = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .9, 12), std(m.color, {emissive:m.color, emissiveIntensity:.9})); rod.rotation.x = Math.PI/2; rod.position.y = .33; head.add(rod); }
-  else { const win = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), basic(col)); win.position.set(.31, 0, 0); win.rotation.y = Math.PI/2; head.add(win); const w2 = win.clone(); w2.position.x = -.31; w2.rotation.y = -Math.PI/2; head.add(w2); }
+  else { const win = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), basic(col)); win.position.set(hr + .01, 0, 0); win.rotation.y = Math.PI/2; head.add(win); const w2 = win.clone(); w2.position.x = -hr - .01; w2.rotation.y = -Math.PI/2; head.add(w2); }
   let z = -.62 - blen*.25;
   for (const e of d.els){
     if (e.type === 'pol'){

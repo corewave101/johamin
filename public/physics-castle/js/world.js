@@ -74,36 +74,6 @@ function updateFloors(){ for (const f of [3, 2, 1]) floorGroups[f].visible = bui
 /* 밤에는 성벽을 반투명하게: 성벽 바로 앞(0–10 m)이 가려지지 않게 */
 let xray = null;
 function setWallXray(on){ if (xray === on) return; xray = on; for (const m of wallMats){ m.transparent = on; m.opacity = on ? .28 : 1; m.depthWrite = !on; m.needsUpdate = true; } }
-function soldierMesh(s){
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(.22, .27, .75, 12), std(0x5b6f96)); b.position.y = .55; g.add(b);
-  const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), std(0xe8c9a8)); h.position.y = 1.1; g.add(h);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8, 0, Math.PI*2, 0, Math.PI*.5), std(0x8a99ad, {metalness:.6})); helm.position.y = 1.13; g.add(helm);
-  const gd = s ? gunOf(s) : SOLDIER_GUN, gl = .35 + barrelOf(gd)/160*.6;
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, gl), std(0x2b3346, {metalness:.6})); gun.position.set(.26, .72, -gl/2 + .05); g.add(gun);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({color:new THREE.Color(beamColor(gd))})); tip.position.set(.26, .72, -gl + .05); g.add(tip);
-  return g;
-}
-function towerMesh(d){
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, .45, 20), std(0x3a4152, {metalness:.4})); base.position.y = .22; g.add(base);
-  const head = new THREE.Group(); head.position.y = .8; g.add(head);
-  const blen = .7 + barrelOf(d)/160*1.3;
-  const hb = new THREE.Mesh(new THREE.BoxGeometry(.62, .5, 1.1), std(0x232a3a, {metalness:.5, roughness:.4})); head.add(hb);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, blen, 16), std(0x2b3346, {metalness:.6, roughness:.35})); bar.rotation.x = Math.PI/2; bar.position.set(0, .05, -.55 - blen/2); head.add(bar);
-  if (isLaser(d)){ const m = MEDIA[d.medium]; const rod = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 12), std(m.color, {emissive:m.color, emissiveIntensity:.8})); rod.rotation.x = Math.PI/2; rod.position.y = .3; head.add(rod); }
-  else { const lm = lampModel(d.source, .5); lm.rotation.y = Math.PI/2; lm.position.set(0, .35, .1); head.add(lm); }
-  let z = -.62 - blen*.25;
-  for (const e of d.els){
-    if (e.type === 'pol'){
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .04, 24), std(0x2b3346, {transparent:true, opacity:.8})); disc.rotation.x = Math.PI/2; disc.position.z = z; head.add(disc);
-      const ax = new THREE.Group(); ax.position.z = z; ax.rotation.z = rad(e.theta); ax.add(new THREE.Mesh(new THREE.BoxGeometry(.05, .6, .06), std(0xffd166, {emissive:0xffb020, emissiveIntensity:.6}))); head.add(ax);
-      if (!head.userData.polAxis) head.userData.polAxis = ax;
-    } else { const l = new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 12), std(0xa8e6ff, {transparent:true, opacity:.6, roughness:.05, emissive:0x2a90c8, emissiveIntensity:.4})); l.scale.set(1, 1, e.type === 'convex' ? .35 : .15); l.position.z = z; head.add(l); }
-    z -= .14;
-  }
-  g.userData.head = head; return g;
-}
 function addAutoMesh(T){
   const ant = new THREE.Group();
   ant.add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .55, 6), std(0xaab3c5)));
@@ -116,7 +86,7 @@ function setOperator(T, s){
   if (s){ T.opMesh = soldierMesh(s);T.opMesh.position.set(-.75, 0, .35); T.mesh.add(T.opMesh); }
 }
 function placeTower(so, item, auto){
-  const mesh = towerMesh(item.design); if (item.design.kind === 'siege') mesh.scale.setScalar(1.25 + .1*modsOf(item.design)); mesh.position.set(so.x, so.y, so.z); mesh.userData.sock = so; wScene.add(mesh);
+  const mesh = towerMesh(item.design); if (item.design.kind === 'siege' && !item.design.special) mesh.scale.setScalar(1.25 + .1*modsOf(item.design)); mesh.position.set(so.x, so.y, so.z); mesh.userData.sock = so; wScene.add(mesh);
   so.tower = {design:item.design, uid:item.uid, mesh, auto:false, autoOn:true, soldier:null, beam:beamMesh(beamColor(item.design))};
   wScene.add(so.tower.beam);
   if (auto){ so.tower.auto = true; addAutoMesh(so.tower); }
@@ -200,6 +170,7 @@ function foeMesh(type, armor, scale = 1){
   return g;
 }
 function startWave(){
+  G.powerWarned = false;
   G.queue = waveList(G.wave); G.waveMul = waveHpMul(G.queue, G.wave); G.total = G.queue.length; G.kills = 0; G.waveGold = 0; G.spawnT = .5; G.enemies = []; G.waveT = 0;
   G.mode = 'wave'; G.sel = null; G.ride = null; G.showSettings = false; G.sortieUsed = false; G.sortieResult = null; G.building = null;
   if (G.settings.autoClose) G.winOpen = false;
@@ -207,14 +178,19 @@ function startWave(){
   heroBeam.material.color.set(beamColor(G.weapon));
   const fresh = Object.keys(FOE_FROM).filter(k => FOE_FROM[k] === G.wave);
   hint(fresh.length ? `밤 ${G.wave} · 새 몬스터! ${fresh.map(k => FOE_TIP[k]).join(' / ')}` : `밤 ${G.wave} · 적이 온다! 화면을 누르면 그 지점으로 쏴요`);
+  const ev = waveEvent(G.wave), full = ev === 'moon';
+  moon.scale.setScalar(full ? 2.6 : 1); moon.material.color.set(full ? 0xfff8e0 : 0xf3f0d8);   // 보름달 밤엔 달이 크고 밝게
+  if (ev){ if (typeof mapBannerHide === 'function') mapBannerHide(); const E = WAVE_EVENTS[ev], b = $('banner'); if (b){ b.innerHTML = `<b>이상한 밤 · ${E.name}</b><span>${E.tip}<br>${E.lone ? '잡으면 그 밤 상금 두 배를 한 번에' : E.moon ? '상금 1.3배' : '한 마리는 약하지만 상금은 두 배쯤'}</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 4200); } }
   renderAll();
 }
 function spawnFoe(spec){
   const f = FOES[spec.type], hp = Math.round(f.hp*(spec.boss && !G.dgRun ? BOSS_MUL(G.wave) : (G.waveMul || hpMul(G.wave)))*(spec.elite ? ELITE_HP : 1)), mesh = foeMesh(spec.type, spec.armor, spec.elite ? 1.45 : 1), x = f.quantum ? 0 : -15 + Math.random()*30;
   mesh.position.set(x, 0, dToZ(100)); wScene.add(mesh);
+  if (!G.dgRun && waveSize(G.wave) > 60) mesh.traverse(o => { o.castShadow = false; });   // 이상한 밤 떼거리: 그림자는 빼서 가볍게
+  if (spec.lone){ mesh.scale.multiplyScalar(2.2); const l = label('외톨이 왕', {size:22, color:'#1a0d04', bg:'rgba(255,209,102,.95)', h:.03, bold:true}); l.position.set(0, 3.4, 0); mesh.add(l); }   // 외톨이 왕: 몸집만 크게(맞는 몸 반지름은 그대로)
   if (f.boss){ const l = label(f.name, {size:22, color:'#1a0d04', bg:'rgba(255,140,80,.95)', h:.03, bold:true}); l.position.set(0, 1.9*f.scale + 1.1, 0); mesh.add(l); showBossBanner(f); }
   if (spec.elite){ const l = label('정예', {size:18, color:'#1a0d04', bg:'rgba(255,209,102,.95)', h:.022, bold:true}); l.position.set(0, 3.1, 0); mesh.add(l); hint(`정예 ${josa(f.short, '이', '가')} 나타났어요 · 체력 ×${ELITE_HP} · 몸 ×1.45`); }
-  G.enemies.push({type:spec.type, armor:spec.armor, mesh, x, d:100, hp, max:hp, hitT:0, elite:!!spec.elite, boss:!!f.boss, sum:0});
+  G.enemies.push({type:spec.type, armor:spec.armor, mesh, x, d:100, hp, max:hp, hitT:0, elite:!!spec.elite, boss:!!f.boss, sum:0, spd:spec.lone ? WAVE_EVENTS.lone.spd : 1});
 }
 function killFoe(e, list){ wScene.remove(e.mesh); dispose(e.mesh); list.splice(list.indexOf(e), 1); }
 function floatText(text, pos, bad){
@@ -225,25 +201,35 @@ function floatText(text, pos, bad){
 const tA = V(), tB = V();
 const beamW = w => clamp(.04 + w*.004, .04, .5);
 const spreadW = w => Math.min(w/100, 2.5)*M2W;   // 빔 반지름(cm) → 월드 반지름
+/* 7.0 실제 빔 모양: 출구부터 표적까지 BEAM_RINGS곳의 빔 반지름(월드). 초점에서 가늘고 멀면 굵다 */
+function beamProf(design, distM){
+  const out = [];
+  const m0 = Math.min(distM, barrelOf(design)/100 + .05);   // 경통 출구부터
+  for (let k = 0; k < BEAM_RINGS; k++){ const m = Math.max(.3, m0 + (distM - m0)*k/(BEAM_RINGS - 1)); out.push(clamp(traceD(design, m).w/100*M2W, .02, 2.5*M2W)); }
+  return out;
+}
 function towerOrigin(so){ return tA.set(so.x, so.y + 1.05, so.floor === 4 ? -.95 : -1.45); }
 /* ═════════ 보스 ═════════ */
 function bossStep(e, dt){
   const f = FOES[e.type];
   if (f.spin){ e.armor = ((e.armor || 0) + f.spin*dt) % 180; const sh = e.mesh.children[0] && e.mesh.children[0].userData.shield; if (sh) sh.rotation.z = rad(e.armor); }
+  if (f.regen && e.hp > 0) e.hp = Math.min(e.max, e.hp + e.max*f.regen*dt);   // 젤리 여왕: 떨어진 젤리가 다시 붙어요
+  if (f.dash){ const [every, len, mul] = f.dash; e.dashT = (e.dashT ?? every) - dt; if (e.dashT < 0){ if (e.dashT > -len) e.d -= f.speed*(mul - 1)*spdMul(G.wave)*dt; else e.dashT = every; } }   // 고블린 대장: 몇 초마다 돌진
   const th = [.75, .5, .25][e.sum]; if (th != null && e.hp < e.max*th){ e.sum++;
     const [t, n] = f.summon; for (let i = 0; i < n; i++){ spawnFoe({type:t, armor:t === 'kn' ? rnd([0, 90]) : null}); const k = G.enemies[G.enemies.length - 1]; k.mesh.position.set(e.mesh.position.x + (i - (n - 1)/2)*1.6, 0, e.mesh.position.z + .8); k.x = k.mesh.position.x; k.d = Math.max(1, zToD(k.mesh.position.z)); }
     G.total += n; floatText(`졸개 ${n}마리!`, V(e.mesh.position.x, 3.4, e.mesh.position.z), true); }
 }
 function showBossBanner(f){
   const b = $('banner'); if (!b) return;
-  const tip = {Bs:'체력이 줄 때마다 슬라임을 불러요', Bk:'편광 방패가 계속 돌아요 · 편광된 빛은 cos²으로 출렁이고, 편광 안 된 빛은 늘 절반', Bg:'일함수 3.2 eV · 자외선만 통해요', Bd:'램프 빛 안에서만 보여요', Bq:'간섭무늬 밝은 줄에서만 · 경로 측정기를 켜면 두 줄로'}[Object.keys(FOES).find(k => FOES[k] === f)] || '';
-  b.innerHTML = G.dgRun ? `<b>챕터 우두머리 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 유물을 얻어요</span>` : `<b>보스 등장 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 적의 소굴에 새 챕터가 열려요</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200);
+  const tip = {Bs:'체력이 줄 때마다 슬라임을 불러요', Bk:'편광 방패가 계속 돌아요 · 편광된 빛은 cos²으로 출렁이고, 편광 안 된 빛은 늘 절반', Bg:'일함수 3.2 eV · 자외선만 통해요', Bd:'램프 빛 안에서만 보여요', Bq:'간섭무늬 밝은 줄에서만 · 경로 측정기를 켜면 두 줄로', Bn:'6초마다 세 배 빠르게 돌진해요 · 멀리서부터 쳐야 해요', Bb:'몸이 작고(28 cm) 빨라요 · 빛을 작게 모아야 다 맞아요', Bp:'쓰러지면 분열 슬라임 둘로 갈라져요', Be:'1.96 eV 근처 광자만 흡수 · 헬륨-네온 레이저나 빨간빛', Bt:'저항이 커서(60) 전압이 금방 막혀요 · 진동수 높은 빛으로', Ba:'1초에 체력 2.5%씩 다시 붙어요 · 한꺼번에 세게'}[Object.keys(FOES).find(k => FOES[k] === f)] || '';
+  b.innerHTML = G.dgRun ? `<b>챕터 우두머리 · ${f.name}</b><span>${tip}<br>쓰러뜨리면 유물을 얻어요</span>` : `<b>보스 등장 · ${f.name}</b><span>${tip}<br>${f.ch ? '쓰러뜨리면 적의 소굴에 새 챕터가 열려요' : `처음 쓰러뜨리면 상금 ${f.prize}G`}</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200);
 }
 function bossDefeated(e, f){
   if (G.dgRun) return;   // 던전 우두머리는 dungeon.js가 처리
   const id = e.type, first = !G.bosses[id]; G.bosses[id] = true; G.bossDown = true;
   floatText(`${f.name} 격파!`, V(e.mesh.position.x, 4, e.mesh.position.z));
-  if (first){ const b = $('banner'); if (b){ b.innerHTML = `<b>${f.name} 격파!</b><span>적의 소굴 ${f.ch}장 · ${DG_CH[f.ch].name}이 열렸어요<br>낮에 지도 북쪽으로 올라가요</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200); } }
+  if (first && f.prize) G.gold += f.prize;
+  if (first){ const b = $('banner'); if (b){ b.innerHTML = f.ch ? `<b>${f.name} 격파!</b><span>적의 소굴 ${f.ch}장 · ${DG_CH[f.ch].name}이 열렸어요<br>낮에 지도 북쪽으로 올라가요</span>` : `<b>${f.name} 격파!</b><span>처음 잡은 상금 ${f.prize}G</span>`; b.hidden = false; clearTimeout(showBossBanner.t); showBossBanner.t = setTimeout(() => { b.hidden = true; }, 5200); } }
 }
 /* 그림자 도깨비: 램프 빛이 닿는 곳에서만 보인다 (자동 조준 · 쫄병이 못 본다) */
 const seen = e => (!FOES[e.type].dark || e.lit || e.d < SHADOW_NEAR) && (!FOES[e.type].quantum || e.qShow > 0);
@@ -309,9 +295,20 @@ function applyHit(design, e, dist, dt, polTheta, acc = 1, scale){
   return r;
 }
 /* 넓게 퍼진 빛은 빔 안에 있는 적을 여러 마리 맞혀요 (대신 한 마리당 세기는 약해요) */
-function splash(design, center, dist, dt, r, acc = 1, scale){
+function splash(design, center, dist, dt, r, acc = 1, scale, origin){
+  if (origin && !isLaser(design)) return beamSplash(design, center, origin, dt, acc, scale);
   const R = spreadW(r.w); if (R < .35) return;
   for (const o of G.enemies) if (o !== center && o.mesh.position.distanceTo(center.mesh.position) < R + .3) applyHit(design, o, dist, dt, null, acc, scale);
+}
+/* 7.0 램프 빔 안에 든 적은 전부 맞는다: 탑 → 표적 선분 위, 그 자리의 빔 반지름 + 몸 반지름 안. 각자 자기 거리로 계산 */
+function beamSplash(design, center, o, dt, acc, scale){
+  const dx0 = center.mesh.position.x - o.x, dz0 = center.mesh.position.z - o.z, L = Math.hypot(dx0, dz0) || 1, ux = dx0/L, uz = dz0/L;
+  for (const q of G.enemies){
+    if (q === center) continue;
+    const px = q.mesh.position.x - o.x, pz = q.mesh.position.z - o.z, t = px*ux + pz*uz; if (t <= 0 || t > L + .6) continue;
+    const dist = t/M2W, lat = Math.abs(px*uz - pz*ux), w = traceD(design, Math.max(.3, dist)).w;
+    if (lat < (foeOf(q).rb + w)/100*M2W) applyHit(design, q, dist, dt, null, acc, scale);
+  }
 }
 /* 대형 무기: 굵은 빔이 첫 적을 지나 같은 줄에 선 적들도 비춘다 (각자 자기 거리 · 자기 몸 크기로 계산) */
 function pierce(design, o, first, dt, acc = 1){
@@ -323,6 +320,7 @@ function pierce(design, o, first, dt, acc = 1){
     if (lat < (foeOf(q).rb/100)*M2W + spreadW(w) + .15) applyHit(design, q, dist, dt, null, acc);
   }
 }
+/* ═════════ 7.0 특수 무기 (대형 무기 공방) ═════════ */
 function fireAlong(design, origin, dirX, dirZ, dt, polTheta, zeroCtx){
   let best = null, bt = 1e9;
   for (const e of G.enemies){
@@ -334,7 +332,7 @@ function fireAlong(design, origin, dirX, dirZ, dt, polTheta, zeroCtx){
   tB.set(origin.x + dirX*endT, best ? .9 : .3, origin.z + dirZ*endT);
   if (best){
     const dist = bt/M2W, r = applyHit(design, best, dist, dt, polTheta);
-    splash(design, best, dist, dt, r);
+    splash(design, best, dist, dt, r, 1, undefined, origin);
     if (!r.v && zeroCtx){ zeroCtx.t -= dt; if (zeroCtx.t <= 0){ zeroCtx.t = 1.1; floatText(r.why, V(best.mesh.position.x, 2.6, best.mesh.position.z), true); } }
     return {target:best, end:tB, w:r.w, zero:!r.v, hit:r};
   }
@@ -345,11 +343,11 @@ const SENS = {s:45, m:75, l:115};
 function updateWave(dt){
   const S = G.sortie;
   G.waveT = (G.waveT || 0) + dt;
-  if (G.queue.length){ G.spawnT -= dt; if (G.spawnT <= 0){ G.spawnT = Math.max(.5, 1.1 - .04*sq(G.wave)); spawnFoe(G.queue.shift()); } }
+  if (G.queue.length){ G.spawnT -= dt; if (G.spawnT <= 0){ G.spawnT = spawnGap(G.wave); spawnFoe(G.queue.shift()); } }
   if (S) sortieMove(dt);
-  const sm = spdMul(G.wave);
+  const sm = spdMul(G.wave)*(G.dgRun ? 1 : eventSpd(G.wave));
   for (const e of G.enemies){
-    const slow = !FOES[e.type].fly && e.d <= RIVER[1] && e.d >= RIVER[0] ? .35 : 1, sp = FOES[e.type].speed*slow*sm;
+    const slow = !FOES[e.type].fly && e.d <= RIVER[1] && e.d >= RIVER[0] ? .35 : 1, sp = FOES[e.type].speed*slow*sm*(e.spd || 1);
     e.hitT = Math.max(0, e.hitT - dt);
     let chased = false;
     if (S){
@@ -380,8 +378,8 @@ function updateWave(dt){
   if (!S) for (const so of SOCKETS){
     const T = so.tower; if (!T) continue;
     const o = towerOrigin(so).clone(), head = T.mesh.userData.head, draw = drawOf(T.design);
-    const noPower = () => { T.beam.visible = false; T.zeroT = (T.zeroT || 0) - dt; if (T.zeroT <= 0){ T.zeroT = 1.6; floatText('전기 부족', V(o.x, o.y + 1.2, o.z), true); } };
-    if (G.ride && G.ride.sock === so.i){
+    const noPower = () => { T.beam.visible = false; if (!G.powerWarned){ G.powerWarned = true; floatText('전기 부족', V(o.x, o.y + 1.2, o.z), true); hint('전기가 모자라요 · 낮에 발전단지에서 패널 · 배터리를 늘려요'); } };   // 7.0 밤마다 한 번만 (사용자: "전기 부족 1번만")
+    if (G.ride && G.ride.sock === so.i && !T.design.special){
       const [mx, mz] = moveInput(), rate = SENS[G.settings.sens] || 75;
       G.ride.yaw = clamp(G.ride.yaw - mx*rad(rate)*dt, -rad(62), rad(62));
       G.ride.aimD = clamp(G.ride.aimD - mz*rate*.55*dt, 2, 100);
@@ -394,13 +392,14 @@ function updateWave(dt){
       G.energy -= draw*dt;
       const r = fireAlong(T.design, o, dx, dz, dt, hasPol(T.design) ? G.ride.theta : null, rideZero);
       G.ride.target = r.target;
-      setBeam(T.beam, o, r.end, beamW(r.w), r.zero ? .25 : .8);
+      setBeam(T.beam, o, r.end, beamW(r.w), r.zero ? .25 : .8, beamProf(T.design, o.distanceTo(r.end)/M2W));
       continue;
     }
     if (head.userData.polAxis) head.userData.polAxis.rotation.z = rad(firstPol(T.design));
     const op = T.soldier != null ? 'soldier' : (T.auto && T.autoOn) ? 'auto' : null;
-    if (!op){ T.beam.visible = false; continue; }
+    if (!op){ T.beam.visible = false; if (T.glow) T.glow.visible = false; continue; }
     if (op === 'auto') G.energy = Math.max(0, G.energy - autoUpkeep()*dt);
+    if (T.design.special){ specialTick(T, so, o, op, dt, noPower); continue; }   // 7.0 특수 무기
     const nb = pickTower(T, o, op);
     if (!nb){ T.beam.visible = false; continue; }
     if (G.energy < draw*dt){ noPower(); continue; }
@@ -408,12 +407,12 @@ function updateWave(dt){
     const e = nb.e, acc = op === 'soldier' ? soldierAcc() : 1;
     const jit = (1 - acc)*1.6, jx = (Math.random() - .5)*jit, jz = (Math.random() - .5)*jit;
     head.rotation.y = Math.atan2(-(e.mesh.position.x + jx - o.x), -(e.mesh.position.z + jz - o.z));
-    const r = applyHit(T.design, e, nb.dist, dt, null, op === 'soldier' ? .5 + .5*acc : 1); splash(T.design, e, nb.dist, dt, r, op === 'soldier' ? .5 + .5*acc : 1);
+    const r = applyHit(T.design, e, nb.dist, dt, null, op === 'soldier' ? .5 + .5*acc : 1); splash(T.design, e, nb.dist, dt, r, op === 'soldier' ? .5 + .5*acc : 1, undefined, o);
     if (T.design.kind === 'siege') pierce(T.design, o, e, dt, op === 'soldier' ? .5 + .5*acc : 1);
     T.zeroT = (T.zeroT || 0) - dt;
     if (!r.v && T.zeroT <= 0){ T.zeroT = 1.2; floatText(r.why, V(e.mesh.position.x, 2.6, e.mesh.position.z), true); }
-    setBeam(T.beam, o, tB.set(e.mesh.position.x + jx, e.mesh.position.y + .8, e.mesh.position.z + jz), beamW(r.w), r.v ? (r.sat ? .8 : .5) : .2);
-  } else for (const so of SOCKETS) if (so.tower) so.tower.beam.visible = false;
+    setBeam(T.beam, o, tB.set(e.mesh.position.x + jx, e.mesh.position.y + .8, e.mesh.position.z + jz), beamW(r.w), r.v ? (r.sat ? .8 : .5) : .2, beamProf(T.design, nb.dist));
+  } else for (const so of SOCKETS) if (so.tower){ so.tower.beam.visible = false; if (so.tower.glow) so.tower.glow.visible = false; }
   // 주인공 무기
   if (S && !S.auto) sortieFire(dt);
   else {
@@ -426,9 +425,9 @@ function updateWave(dt){
         if (!target) end = V(G.aim.x, .2, G.aim.z);
       } else { const nb = pickNearest(o.x, o.z, G.enemies, 50, 70, G.weapon); if (nb) target = nb.e; }
       if (target){ dist = Math.hypot(target.mesh.position.x - o.x, target.mesh.position.z - o.z)/M2W; end = V(target.mesh.position.x, target.mesh.position.y + .8, target.mesh.position.z);
-        const r = applyHit(G.weapon, target, dist, dt, null); splash(G.weapon, target, dist, dt, r);
+        const r = applyHit(G.weapon, target, dist, dt, null); splash(G.weapon, target, dist, dt, r, 1, undefined, o);
         heroZero.t -= dt; if (!r.v && heroZero.t <= 0){ heroZero.t = 1.2; floatText(r.why, V(target.mesh.position.x, 2.6, target.mesh.position.z), true); } }
-      if (end){ setBeam(heroBeam, o, end, .06, target ? .75 : .3); H().yaw = Math.atan2(-(end.x - o.x), -(end.z - o.z)); }
+      if (end){ setBeam(heroBeam, o, end, .06, target ? .75 : .3, beamProf(G.weapon, o.distanceTo(end)/M2W)); H().yaw = Math.atan2(-(end.x - o.x), -(end.z - o.z)); }
       else heroBeam.visible = false;
     } else heroBeam.visible = false;
   }
@@ -441,8 +440,8 @@ function updateWave(dt){
   const rm = rewardMul(G.wave);
   for (const e of G.enemies.slice()){
     if (e.hp <= 0){
-      const f = FOES[e.type], rw = Math.round(f.reward*rm*(e.elite ? ELITE_HP : 1)); G.kills++;
-      if (DROP_METAL[e.type] && Math.random() < .35){ const mt = DROP_METAL[e.type]; G.metals[mt] = (G.metals[mt] || 0) + 1; floatText(`+${METALS[mt].name} 조각`, V(e.mesh.position.x, 3.0, e.mesh.position.z)); }
+      const f = FOES[e.type], ep = G.dgRun ? 1 : eventPay(G.wave), rw = Math.max(1, Math.round(f.reward*rm*(e.elite ? ELITE_HP : 1)*ep)); G.kills++;
+      if (DROP_METAL[e.type] && Math.random() < .35*Math.min(1, ep)){ const mt = DROP_METAL[e.type]; G.metals[mt] = (G.metals[mt] || 0) + 1; floatText(`+${METALS[mt].name} 조각`, V(e.mesh.position.x, 3.0, e.mesh.position.z)); }
       if (S){ const v = Math.round(rw*1.5), cr = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshStandardMaterial({color:0xffd166, emissive:0xffb020, emissiveIntensity:.8})); cr.position.set(e.mesh.position.x, .5, e.mesh.position.z); wScene.add(cr); S.drops.push({m:cr, v}); }
       else { G.gold += rw; G.waveGold += rw; floatText(`+${rw}G`, V(e.mesh.position.x, 2.2, e.mesh.position.z)); }
       if (f.boss) bossDefeated(e, f);
@@ -467,7 +466,7 @@ function waveCleared(){
   G.gold += bonus; G.waveGold += bonus;
   G.best.wave = Math.max(G.best.wave, G.wave); bestDirty = true;
   const before = G.energy, crafted = advanceCraft();
-  G.energy = Math.min(batteryCap(), G.energy + dayCharge());
+  G.energy = Math.max(G.energy, Math.min(batteryCap(), G.energy + dayCharge()));   // 한도보다 많이 들어 있으면(배터리 공식이 바뀐 옛 저장) 깎지 않고 충전만 안 함
   for (const s of G.soldiers) s.down = false;
   G.report = {wave:G.wave, gold:G.waveGold, bonus, crafted, charged:Math.round(G.energy - before), sortie:G.sortieResult};
   G.wave++; G.mode = 'cleared'; G.winOpen = true; G.ride = null; G.aimHeld = false; G.aim = null; hideBeams(); setWallXray(false);
@@ -543,9 +542,9 @@ function sortieFire(dt){
     if (nb){
       const best = nb.e, r = hitD(G.weapon, foeOf(best), nb.dist, best.armor, null);
       if (r.v){ best.hp -= r.v*1.4*dt; best.hitT = .1; bumpBest(r.v*1.4); }
-      splash(G.weapon, best, nb.dist, dt*1.4, r);
+      splash(G.weapon, best, nb.dist, dt*1.4, r, 1, undefined, o);
       S.zero.t -= dt; if (!r.v && S.zero.t <= 0){ S.zero.t = 1.2; floatText(r.why, V(best.mesh.position.x, 2.4, best.mesh.position.z), true); }
-      setBeam(sortieBeam, o, V(best.mesh.position.x, best.mesh.position.y + .6, best.mesh.position.z), beamW(r.w), r.v ? .8 : .25);
+      setBeam(sortieBeam, o, V(best.mesh.position.x, best.mesh.position.y + .6, best.mesh.position.z), beamW(r.w), r.v ? .8 : .25, beamProf(G.weapon, nb.dist));
     } else if (!(G.aimHeld && G.aim)) sortieBeam.visible = false;
   }
   // 쫄병: 조준이 서툴러서 빗나가요 · 각자 들고 있는 무기로 쏴요
