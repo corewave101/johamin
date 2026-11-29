@@ -364,7 +364,7 @@ check(scripts.includes('js/rich.js') && scripts.indexOf('js/rich.js') > scripts.
     return false;
   };
   for (const p of pre){ const v = E.vesselOf(p.stack); check(E.deltaV(v, 1).st[0].twr > 1.2, `${p.name}: 이륙 추력비가 1.2보다 작아요`);
-    check([.2, .3, .4].some(k => fly(p.stack.map(q => ({...q})), p.stack[0].k === 'mod' ? 420e3 : 220e3, k)), `${p.name}: 저궤도에 못 올라가요`); }
+    check([.15, .2, .3, .4].some(k => fly(p.stack.map(q => ({...q})), p.stack[0].k === 'mod' ? 420e3 : 220e3, k)), `${p.name}: 저궤도에 못 올라가요`); }
 }
 
 check(scripts.includes('js/siege3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/town3d.js') && scripts.indexOf('js/siege3d.js') > scripts.indexOf('js/sites.js'), 'siege3d.js는 sites.js · town3d.js 다음에 불러야 해요');

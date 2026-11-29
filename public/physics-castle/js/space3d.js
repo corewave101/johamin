@@ -22,11 +22,14 @@ const SPARTS = {
   mod:{name:'정거장 모듈', cat:'top', m:20, h:12, d:4.2, cost:80000, ctl:true, pay:'mod', note:'300–500 km 원 궤도에서 배치 · 모듈이 모이면 정거장'},
   base:{name:'달 기지', cat:'top', m:10, h:5, d:3.7, cost:200000, ctl:true, pay:'moon', note:'달에 사뿐히 내려앉으면 배치(다리 있으면 8 m/s까지)'},
   nose:{name:'노즈콘', cat:'top', m:.3, h:2.5, d:3.7, cost:500, cd:true, note:'맨 위에 · 공기 저항 절반'},
+  fair:{name:'페이로드 페어링', cat:'top', m:0, h:0, d:0, cost:3000, fair:true, note:'맨 위에 · 아래 짐을 감싸는 껍데기 · 공기 저항 ⅓ 근처 · 우주에서 「페어링」으로 벗겨요'},
   kt1:{name:'케로신 탱크 S', cat:'tank', m:1.3, p:25, fuel:'ker', h:2.3, d:3.7, cost:1150},
   kt2:{name:'케로신 탱크 M', cat:'tank', m:4.5, p:100, fuel:'ker', h:9, d:3.7, cost:4250},
   kt3:{name:'케로신 탱크 L', cat:'tank', m:18, p:400, fuel:'ker', h:36, d:3.7, cost:17000},
+  kt4:{name:'케로신 탱크 XL (6.5 m)', cat:'tank', m:45, p:1000, fuel:'ker', h:29, d:6.5, cost:42500, note:'새턴 V 1단처럼 굵은 탱크'},
   ht1:{name:'수소 탱크 S', cat:'tank', m:1.2, p:10, fuel:'hyd', h:2.6, d:3.7, cost:1200},
   ht2:{name:'수소 탱크 L', cat:'tank', m:4.5, p:40, fuel:'hyd', h:10.3, d:3.7, cost:4650},
+  ht3:{name:'수소 탱크 XL (6.5 m)', cat:'tank', m:10, p:100, fuel:'hyd', h:8.4, d:6.5, cost:11000, note:'굵은 윗단용'},
   kero:{name:'케로신 엔진', cat:'eng', m:.47, F:914, isp:[282, 311], fuel:'ker', h:2.5, d:1.25, cost:3000, note:'멀린 1D 급 · 1단용'},
   kvac:{name:'진공 케로신 엔진', cat:'eng', m:.5, F:981, isp:[180, 348], fuel:'ker', h:4, d:3.3, cost:5000, note:'멀린 진공 급 · 노즐이 커서 공기 속에선 손해'},
   hydro:{name:'수소 엔진', cat:'eng', m:.3, F:110, isp:[200, 465], fuel:'hyd', h:2.2, d:1.5, cost:6000, note:'RL10 급 · 추력은 작고 Isp가 최고'},
@@ -35,10 +38,17 @@ const SPARTS = {
   dec:{name:'분리기', cat:'misc', m:.2, h:.5, d:3.7, cost:500, note:'여기서 아래 단을 떼어 내요'},
   legs:{name:'착륙 다리', cat:'misc', m:.5, h:1.2, d:3.7, cost:2000, note:'달 착륙을 8 m/s까지 버텨요'},
 };
-const CD_BLUNT = .8, CD_NOSE = .4;
+const CD_BLUNT = .8, CD_NOSE = .4, CD_FAIR = .3;
+/* 페어링: 맨 위 fair 아래 짐(top · 노즈콘 빼고)을 감싼다. 지름 = max(짐 + 0.5 m, 받치는 단), 길이 = 짐 + 0.3 m + 오자이브 1.4D, 껍데기 9 kg/m² (팰컨 9: 13 m × 5.2 m ≈ 1.9 t) */
+function fairingOf(parts){
+  if (!parts.length || parts[0].k !== 'fair') return null;
+  let j = 1, hh = 0, dd = 0; while (j < parts.length && SPARTS[parts[j].k].cat === 'top' && !SPARTS[parts[j].k].fair && parts[j].k !== 'nose'){ hh += SPARTS[parts[j].k].h; dd = Math.max(dd, SPARTS[parts[j].k].d); j++; }
+  const below = j < parts.length ? SPARTS[parts[j].k].d : 3.7, D = Math.max(dd + .5, below), body = hh + .3, len = body + 1.4*D;
+  return {n:j - 1, D, body, len, below, m:.009*Math.PI*D*len};
+}
 /* 비행체: parts = 위(0) → 아래, 각 {k, n(엔진 개수), p(남은 연료)} */
-const vesselOf = stack => stack.map(q => { const P = SPARTS[q.k], n = P.cat === 'eng' ? (q.n || 1) : 1; return {k:q.k, n, p:(P.p || 0)*n}; });
-const partMass = q => (SPARTS[q.k].m*(SPARTS[q.k].cat === 'eng' ? q.n : 1)) + q.p;
+const vesselOf = stack => { const v = stack.map(q => { const P = SPARTS[q.k], n = P.cat === 'eng' ? (q.n || 1) : 1; return {k:q.k, n, p:(P.p || 0)*n}; }); const f = fairingOf(v); if (f) v[0].m = f.m; return v; };
+const partMass = q => (q.m != null ? q.m : SPARTS[q.k].m*(SPARTS[q.k].cat === 'eng' ? q.n : 1)) + q.p;
 const vMass = parts => parts.reduce((t, q) => t + partMass(q), 0)*1000;   // kg
 const lastDec = parts => { for (let i = parts.length - 1; i >= 0; i--) if (parts[i].k === 'dec') return i; return -1; };
 const activeFrom = parts => lastDec(parts) + 1;   // 맨 아래 분리기 아래 = 지금 타는 단
@@ -94,7 +104,7 @@ function gravity(x, y, t){
   const [mx, my] = moonPos(t), dx = x - mx, dy = y - my, d2 = dx*dx + dy*dy, d = Math.sqrt(d2); ax -= SP.MUM*dx/(d2*d); ay -= SP.MUM*dy/(d2*d);
   return [ax, ay];
 }
-function areaOf(parts){ let d = 0; for (const q of parts) d = Math.max(d, SPARTS[q.k].d); return Math.PI*d*d/4; }
+function areaOf(parts){ let d = 0; for (const q of parts) d = Math.max(d, SPARTS[q.k].d); const f = fairingOf(parts); if (f) d = Math.max(d, f.D); return Math.PI*d*d/4; }
 /* 한 걸음 (h초). s = {x, y, vx, vy, t, th(머리 방향), parts, landed:{b, a}|null, lit} · c = {thr, turn, sas} */
 function sfsStep(s, c, h){
   if (s.dead) return;
@@ -119,7 +129,7 @@ function sfsStep(s, c, h){
     const [gx, gy] = gravity(x, y, t); let ax = gx + T.F/m*Math.cos(s.th), ay = gy + T.F/m*Math.sin(s.th);
     const rr = Math.hypot(x, y), a2 = rr - SP.RE;
     if (a2 < SP.ATM_TOP){ const [wx, wy] = earthSpin(x, y), ux = vx - wx, uy = vy - wy, u = Math.hypot(ux, uy), rho = SP.RHO0*Math.exp(-Math.max(0, a2)/SP.H_ATM);
-      const cd = s.parts.length && SPARTS[s.parts[0].k].cd ? CD_NOSE : CD_BLUNT, D = .5*rho*u*u*cd*areaOf(s.parts)/m; if (u > 0){ ax -= D*ux/u; ay -= D*uy/u; } }
+      const top = s.parts.length ? SPARTS[s.parts[0].k] : null, cd = top && top.fair ? CD_FAIR : top && top.cd ? CD_NOSE : CD_BLUNT, D = .5*rho*u*u*cd*areaOf(s.parts)/m; if (u > 0){ ax -= D*ux/u; ay -= D*uy/u; } }
     return [ax, ay];
   };
   let [ax, ay] = acc(s.x, s.y, s.vx, s.vy, s.t);
@@ -193,7 +203,7 @@ function predict(s0, maxT = 30*86400, N = 5000){
 /* PHYS-END */
 
 /* ═════════ 게임 상태 ═════════ */
-const STARTER = [{k:'sat'}, {k:'kt1'}, {k:'kvac'}, {k:'dec'}, {k:'kt2'}, {k:'kero', n:3}];
+const STARTER = [{k:'fair'}, {k:'sat'}, {k:'kt1'}, {k:'kvac'}, {k:'dec'}, {k:'kt2'}, {k:'kero', n:3}];
 const SPS = () => { const R = RC(); R.sp = R.sp || {}; const S = R.sp; if (!Array.isArray(S.stack) || !S.stack.length) S.stack = STARTER.map(q => ({...q})); S.station = S.station || []; S.best = S.best || 0; return S; };
 const SPX = {sub:'build', sel:null, s:null, c:{thr:0, turn:0, sas:'off'}, warp:0, view:'near', az:-.5, el:.12, zoom:1, mzoom:1, pred:null, predT:0, debris:[], boom:null, msg:null, cat:'top', key:'', t0:0, max:{alt:0, v:0}, shake:0};
 const stackCost = st => st.reduce((t, q) => t + SPARTS[q.k].cost*(SPARTS[q.k].cat === 'eng' ? (q.n || 1) : 1), 0);
@@ -204,6 +214,8 @@ function stackProblem(st){
   if (!st.length) return '부품이 없어요';
   if (!st.some(q => SPARTS[q.k].ctl)) return '조종할 부품이 없어요 · 맨 위에 탐사선 두뇌나 짐을 올려요';
   if (st.some((q, i) => q.k === 'nose' && i > 0)) return '노즈콘은 맨 위에만 올라가요';
+  if (st.some((q, i) => q.k === 'fair' && i > 0)) return '페어링은 맨 위에만 올라가요 (아래 짐을 감싸요)';
+  if (st[0].k === 'fair' && !(fairingOf(vesselOf(st)) || {}).n) return '페어링 아래에 감쌀 짐(위성 · 모듈 · 두뇌)을 붙여요';
   const v = vesselOf(st), d = deltaV(v, 1), first = d.st[0];
   if (!first || !engines(v, stagesOf(v)[0].from, stagesOf(v)[0].to, true).length) return '맨 아래 단에 엔진(과 맞는 연료)이 없어요';
   if (first.twr < 1) return `이륙 추력비 ${first.twr.toFixed(2)} · 1보다 커야 떠요 · 엔진을 늘리거나 짐을 줄여요`;
@@ -254,6 +266,7 @@ let xFlames = [], xOrbitLine = null, xMoonLine = null, xStars = null, xPadDisc =
 /* 부품 모형 (원점 = 부품 아래 가운데, +Y가 위) */
 function partMesh(q){
   const P = SPARTS[q.k], g = new THREE.Group(), r = P.d/2;
+  if (P.fair) return g;
   const white = std(0xf4f2ee, {roughness:.5}), dark = std(0x2b2e36, {roughness:.6}), metal = std(0x9aa3b2, {metalness:.8, roughness:.3}), gold = std(0xd8b04a, {metalness:.7, roughness:.35});
   const cyl = (rt, rb, h, m, y = 0, seg = 32) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); c.position.y = y + h/2; g.add(c); return c; };
   if (P.cat === 'tank'){
@@ -263,7 +276,7 @@ function partMesh(q){
   } else if (P.cat === 'eng'){
     if (q.k === 'solid'){ cyl(r, r, P.h*.9, white, P.h*.1); cyl(r*.5, r*.8, P.h*.1, dark); const nose = new THREE.Mesh(new THREE.ConeGeometry(r, r*1.6, 24), white); nose.position.y = P.h + r*.8; g.add(nose); }
     else {
-      const n = q.n || 1, ring = n === 1 ? 0 : n <= 4 ? 1.2 : 1.6, bell = P.d/2*(n > 1 ? Math.min(1, 2.6/Math.sqrt(n)) : 1), base = std(0x3d4048);
+      const n = q.n || 1, ring = n === 1 ? 0 : n <= 4 ? 1.2 : 1.6, bell = Math.min(P.d/2*(n > 1 ? Math.min(1, 2.6/Math.sqrt(n)) : 1), n === 1 ? 9 : Math.max(.35, (P.d > 3.7 ? P.d : 3.7)/2 - ring)), base = std(0x3d4048);   // 여러 개 묶으면 노즐이 탱크 굵기 안에 들어가게
       cyl(1.8, 1.8, .4, base, P.h - .4);
       for (let i = 0; i < n; i++){
         const ctr = n === 9 && i === 8, a = i/(n === 9 ? 8 : n)*Math.PI*2, rr = ctr ? 0 : ring;
@@ -275,7 +288,7 @@ function partMesh(q){
   } else if (q.k === 'dec') cyl(r, r, P.h, dark);
   else if (q.k === 'legs'){ cyl(r*.95, r*.95, P.h, std(0x6b6f78, {metalness:.5})); for (let i = 0; i < 4; i++){ const a = i*Math.PI/2 + Math.PI/4, l = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 4.5, 8), metal); l.position.set(Math.cos(a)*(r + 1), .3, Math.sin(a)*(r + 1)); l.rotation.set(Math.sin(a)*.5, 0, -Math.cos(a)*.5); g.add(l);
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .12, 12), metal); foot.position.set(Math.cos(a)*(r + 2.1), -1.6, Math.sin(a)*(r + 2.1)); g.add(foot); } }
-  else if (q.k === 'nose'){ const c = new THREE.Mesh(new THREE.ConeGeometry(r, P.h, 32), white); c.position.y = P.h/2; g.add(c); }
+  else if (q.k === 'nose'){ g.add(new THREE.Mesh(ogive(r, P.h, 36), white)); }
   else if (q.k === 'probe'){ cyl(r*.4, r, P.h, dark); const dish = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8), gold); dish.position.y = P.h + .2; g.add(dish); }
   else if (q.k === 'sat' || q.k === 'comsat'){
     cyl(r, r, P.h, gold);
@@ -291,22 +304,63 @@ function partMesh(q){
   }
   return g;
 }
-/* 비행체 모형: 위 → 아래로 쌓기 (원점 = 맨 아래) · 엔진마다 불꽃 */
+/* 비행체 모형: 위 → 아래로 쌓기 (원점 = 맨 아래) · 엔진마다 불꽃
+   마감(공기역학): 단 사이 인터스테이지가 위 단 엔진을 감싸고, 탱크 밑 엔진부는 스커트로 덮고, 굵기가 줄어드는 곳은 원뿔 어댑터, 맨 위는 페어링(오자이브) */
+const xWhite = () => std(0xf6f4ef, {roughness:.38, metalness:.05}), xBlack = () => std(0x1d2026, {roughness:.5, metalness:.2});
+function ogive(R, L, seg = 36, p0 = 0, pl = Math.PI*2){   // 접선 오자이브 (페어링 · 노즈콘 앞모양)
+  const rho = (R*R + L*L)/(2*R), pts = [];
+  for (let i = 0; i <= 24; i++){ const h = L*i/24, y = Math.sqrt(Math.max(0, rho*rho - h*h)) + R - rho; pts.push(new THREE.Vector2(Math.max(.001, y), h)); }   // 밑(h = 0)은 반지름 R, 끝(h = L)은 0
+  pts.push(new THREE.Vector2(.001, L)); return new THREE.LatheGeometry(pts, seg, p0, pl);
+}
 function buildRocket(parts, into = xRocket, flames = true){
   clearGroup(into); if (flames) xFlames = [];
-  let y = 0; const from = activeFrom(parts);
+  let y = 0; const from = activeFrom(parts), at = [], fr = fairingOf(parts);
   for (let i = parts.length - 1; i >= 0; i--){
-    const q = parts[i], P = SPARTS[q.k], m = partMesh(q); m.position.y = y; into.add(m);
+    const q = parts[i], P = SPARTS[q.k];
+    at[i] = {y, h:P.h, d:P.d};
+    if (!P.fair){ const m = partMesh(q); m.position.y = y; if (fr && i <= fr.n) m.visible = false; into.add(m); }   // 페어링 안의 짐은 접혀 있어 안 보인다
     if (flames && P.cat === 'eng'){
       const fl = new THREE.Mesh(new THREE.ConeGeometry(P.d*.5*(q.n > 1 ? 1.6 : 1), 1, 20, 1, true), new THREE.MeshBasicMaterial({color:q.k === 'hydro' ? 0x9fd8ff : q.k === 'solid' ? 0xffd08a : 0xffb347, transparent:true, opacity:.85, depthWrite:false, blending:THREE.AdditiveBlending}));
       fl.rotation.x = Math.PI; fl.position.y = y; fl.visible = false; fl.userData = {i, base:y, len:P.h*2.2*(q.k === 'big' ? 2 : 1)}; into.add(fl); xFlames.push(fl);
     }
     y += P.h;
   }
-  into.userData.h = y; into.userData.from = from;
-  return y;
+  let top = y;
+  const add = (geo, mat, yy) => { const m = new THREE.Mesh(geo, mat); m.position.y = yy; into.add(m); return m; };
+  for (let i = 0; i < parts.length; i++){
+    const q = parts[i], P = SPARTS[q.k], a = at[i];
+    // 인터스테이지: 분리기 위가 엔진이면 그 엔진을 감싼다 (팰컨 9처럼 검은 통)
+    if (q.k === 'dec' && i > 0 && SPARTS[parts[i - 1].k].cat === 'eng' && parts[i - 1].k !== 'solid'){
+      const e = at[i - 1], up = i > 1 ? at[i - 2].d : e.d, R = Math.max(P.d, up)/2, H = P.h + e.h*.98;
+      add(new THREE.CylinderGeometry(R, R, H, 40, 1, true), Object.assign(xBlack(), {side:THREE.DoubleSide}), a.y + H/2);
+      add(new THREE.CylinderGeometry(R*1.004, R*1.004, .18, 40, 1, true), std(0x9aa3b2, {metalness:.7, roughness:.3}), a.y + H - .09);
+    }
+    // 엔진부 스커트: 탱크 바로 밑 엔진(고체 빼고)의 위쪽을 탱크 굵기로 덮는다
+    if (P.cat === 'eng' && q.k !== 'solid' && i > 0 && SPARTS[parts[i - 1].k].cat === 'tank'){
+      const R = at[i - 1].d/2, H = P.h*.32; add(new THREE.CylinderGeometry(R, R*.96, H, 40, 1, true), Object.assign(xWhite(), {side:THREE.DoubleSide}), a.y + P.h - H/2);
+      add(new THREE.CircleGeometry(R*.96, 40).rotateX(Math.PI/2), xBlack(), a.y + P.h - H);
+    }
+    // 어댑터: 아래가 더 굵으면 원뿔로 이어 준다 (페어링 안 · 엔진 · 분리기 위 인터스테이지는 빼고)
+    if (i > 0 && !(fr && i - 1 < fr.n + 1)){
+      const above = parts[i - 1], Pa = SPARTS[above.k];
+      if (Pa.cat !== 'eng' && !Pa.fair && above.k !== 'nose' && P.cat !== 'eng' && a.d > Pa.d + .2){ const H = (a.d - Pa.d)*.55; add(new THREE.CylinderGeometry(Pa.d/2, a.d/2, H, 40), xWhite(), a.y + a.h + H/2); }
+    }
+  }
+  // 페어링: 짐을 감싸는 껍데기 + 오자이브 앞모양 (반쪽 둘로 갈라진다)
+  if (fr){
+    const yb = at[fr.n].y - .05, R = fr.D/2, g = new THREE.Group(); g.userData.fair = true;
+    for (const s2 of [0, 1]){ const half = new THREE.Group(), mat = Object.assign(xWhite(), {side:THREE.DoubleSide});
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(R, R, fr.body, 40, 1, true, s2*Math.PI, Math.PI), mat); c.position.y = yb + fr.body/2; half.add(c);
+      const o = new THREE.Mesh(ogive(R, 1.4*fr.D, 40, s2*Math.PI, Math.PI), mat); o.position.y = yb + fr.body; half.add(o);
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(.04, fr.body, .05), xBlack()); seam.position.set(0, yb + fr.body/2, s2 ? -R : R); half.add(seam);
+      half.userData.side = s2 ? -1 : 1; g.add(half); }
+    if (fr.D > fr.below + .2){ const H = (fr.D - fr.below)*.6; add(new THREE.CylinderGeometry(R, fr.below/2, H, 40), xWhite(), yb - H/2); }   // 굵은 페어링 받침 (보트 테일)
+    into.add(g); top = yb + fr.len;
+  }
+  into.userData.h = top; into.userData.from = from;
+  return top;
 }
-const rocketH = parts => parts.reduce((t, q) => t + SPARTS[q.k].h, 0);
+const rocketH = parts => { const f = fairingOf(parts); return parts.reduce((t, q) => t + SPARTS[q.k].h, 0) + (f ? f.len - f.body + .25 : 0); };
 
 /* ═════════ 들어가기 · 나가기 ═════════ */
 function enterSpace(){
@@ -333,6 +387,7 @@ function endFlight(){ SPX.sub = 'build'; SPX.s = null; SPX.view = 'near'; clearG
 function deployInfo(s){
   if (!s || s.dead) return null;
   const i = s.parts.findIndex(q => SPARTS[q.k].pay); if (i < 0) return null;
+  if (s.parts[0].k === 'fair') return {i, k:s.parts[i].k, P:SPARTS[s.parts[i].k], ok:false, why:'먼저 페어링을 벗겨요 (「페어링」 버튼 · F)'};
   const k = s.parts[i].k, P = SPARTS[k], o = orbitOf(s), inOrbit = !s.landed && o.b === 'earth' && o.E < 0;
   let ok = false, why = '';
   if (P.pay === 'sat'){ ok = inOrbit && o.pe > 140e3; why = '지구 궤도에서 근지점이 140 km 위여야 해요'; }
@@ -361,6 +416,18 @@ function stageNow(){
   buildRocket(s.parts); renderAll();
 }
 
+/* 페어링 벗기기: 두 반쪽이 양옆으로 벌어지며 떨어진다 (공기 속에서 벗기면 짐이 그대로 공기를 맞는다) */
+function fairingDrop(){
+  const s = SPX.s; if (!s || s.dead || !s.parts.length || s.parts[0].k !== 'fair') return;
+  const fr = fairingOf(s.parts), shell = xRocket.children.find(o => o.userData.fair);
+  s.parts = s.parts.slice(1);   // (페어링 높이는 0이라 아래 높이 계산은 그대로)
+  const up = [Math.cos(s.th), Math.sin(s.th)], side = [up[1], -up[0]];
+  // 반쪽마다 자기 가운데를 중심으로 돌게: 페어링 가운데 높이 cy만큼 내려 놓고, 그 자리에서 날려 보낸다
+  const cy = s.parts.reduce((t, q) => t + SPARTS[q.k].h, 0) - (fr.body - .3) - .05 + fr.len/2;
+  if (shell){ for (const half of [...shell.children]){ const g = new THREE.Group(), k = half.userData.side; half.position.y = -cy; g.add(half); xDeb.add(g);
+    SPX.debris.push({g, s:{x:s.x + up[0]*cy + side[0]*fr.D*.3*k, y:s.y + up[1]*cy + side[1]*fr.D*.3*k, vx:s.vx + side[0]*3*k, vy:s.vy + side[1]*3*k, t:s.t, th:s.th, parts:[{k:'fair', n:1, p:0, m:fr.m/2}], landed:null, lit:false}, life:25, spin:-.35*k}); } }
+  buildRocket(s.parts); SPX.msg = {t:`페어링을 벗겼어요${Math.hypot(s.x, s.y) - SP.RE < 80000 ? ' · 아직 공기가 짙어서 짐이 바람을 맞아요' : ''}`}; renderAll();
+}
 /* ═════════ 매 프레임 ═════════ */
 function xTick(dt, time){
   const s = SPX.s;
@@ -415,7 +482,7 @@ function xPlace(time){
   xRocket.visible = !(s && s.dead) && !map && SPX.sub !== 'station'; xStation.visible = SPX.sub === 'station';
   if (SPX.sub === 'flight' && s){ xRocket.position.set(s.x - ox, s.y - oy, 0); xRocket.rotation.set(0, 0, s.th - Math.PI/2); xFx.position.set(s.x - ox, s.y - oy, 0); }
   else { xRocket.position.set(0, 0, 0); xRocket.rotation.set(0, 0, 0); }
-  for (const d of SPX.debris){ d.g.position.set(d.s.x - ox, d.s.y - oy, 0); d.g.rotation.z = d.s.th - Math.PI/2; d.g.visible = !map; }
+  for (const d of SPX.debris){ if (d.spin) d.s.th += d.spin*.016; d.g.position.set(d.s.x - ox, d.s.y - oy, 0); d.g.rotation.z = d.s.th - Math.PI/2; d.g.visible = !map; }
   // 달 착륙용 평평한 땅 (달에서 20 km 아래로 오면)
   let md = null; if (s){ const dx = s.x - mx, dy = s.y - my, dm = Math.hypot(dx, dy); if (dm - SP.RM < 20000){ md = Math.atan2(dy, dx); } }
   xMoonDisc.visible = !!md && !map; if (md !== null){ xMoonDisc.position.set(mx + SP.RM*Math.cos(md) - ox, my + SP.RM*Math.sin(md) - oy, 0); xMoonDisc.quaternion.setFromUnitVectors(V(0, 0, 1), V(Math.cos(md), Math.sin(md), 0)); }
@@ -501,7 +568,7 @@ sfHud.innerHTML = `<div class="sf-tel" id="sfTel"></div><div class="sf-msg" id="
   <div class="sf-thr"><b id="sfThrV">0%</b><input id="sfThr" type="range" min="0" max="100" step="1" value="0" aria-label="추력"><span>추력</span></div>
   <div class="sf-ctl">
     <div class="sf-row"><button type="button" data-sf="left" aria-label="왼쪽으로 돌기">⟲</button><button type="button" data-sf="right" aria-label="오른쪽으로 돌기">⟳</button>
-      <button type="button" data-sf="sas" id="sfSas">자세 · 끔</button><button type="button" data-sf="stage" id="sfStage">단 분리</button><button type="button" data-sf="deploy" id="sfDep" class="go">배치</button></div>
+      <button type="button" data-sf="sas" id="sfSas">자세 · 끔</button><button type="button" data-sf="stage" id="sfStage">단 분리</button><button type="button" data-sf="fair" id="sfFair" hidden>페어링</button><button type="button" data-sf="deploy" id="sfDep" class="go">배치</button></div>
     <div class="sf-row"><button type="button" data-sf="warpDown" aria-label="시간 느리게">◀◀</button><b id="sfWarp">×1</b><button type="button" data-sf="warpUp" aria-label="시간 빠르게">▶▶</button>
       <button type="button" data-sf="map" id="sfMap">지도</button><button type="button" data-sf="full">최대</button><button type="button" data-sf="cut">0</button><button type="button" data-sf="end" id="sfEnd">끝내기</button></div>
   </div>`;
@@ -518,6 +585,7 @@ function sfAct(a){
   if (s.dead) return;
   if (a === 'sas') SPX.c.sas = SAS_ORDER[(SAS_ORDER.indexOf(SPX.c.sas) + 1) % SAS_ORDER.length];
   else if (a === 'stage') stageNow();
+  else if (a === 'fair') fairingDrop();
   else if (a === 'deploy') deploy();
   else if (a === 'warpUp') SPX.warp = Math.min(WARPS.length - 1, SPX.warp + 1);
   else if (a === 'warpDown') SPX.warp = Math.max(0, SPX.warp - 1);
@@ -528,7 +596,7 @@ function sfAct(a){
 }
 window.addEventListener('keydown', ev => {
   if (G.mode !== 'space' || SPX.sub !== 'flight' || ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName)) return;
-  const k = ev.key.toLowerCase(), m = {' ':'stage', m:'map', t:'sas', ',':'warpDown', '.':'warpUp', x:'cut', z:'full', b:'deploy'}[k];
+  const k = ev.key.toLowerCase(), m = {' ':'stage', m:'map', t:'sas', ',':'warpDown', '.':'warpUp', x:'cut', z:'full', b:'deploy', f:'fair'}[k];
   if (m){ ev.preventDefault(); sfAct(m); }
 });
 function xHud(){
@@ -542,7 +610,7 @@ function xHud(){
   $('sfTel').innerHTML = `${row(`${body} 고도`, fmtKm(o.alt))}${o.b === 'earth' && o.alt < 60000 ? row('땅 기준 속도', fmtV(Math.hypot(s.vx - earthSpin(s.x, s.y)[0], s.vy - earthSpin(s.x, s.y)[1]))) : row('궤도 속도', fmtV(o.v))}${row('원지점', ap)}${row('근지점', pe, o.pe > 140e3 && o.b === 'earth' ? 'ok' : o.pe < 0 ? 'warn' : '')}
     ${row('추력비', m ? (T.F/(m*g)).toFixed(2) : '0')}${row('남은 Δv', fmtV(dv))}${row('이 단 연료', `${Math.round(fuelSt*100)}%`)}${row('비행', fmtT(s.t))}`;
   const d = deployInfo(s), dep = $('sfDep'); dep.hidden = !d; if (d){ dep.disabled = !d.ok; dep.textContent = d.ok ? `${d.P.name} 배치!` : `배치: ${d.P.name}`; if (!d.ok) dep.dataset.why = d.why; else delete dep.dataset.why; }
-  $('sfStage').disabled = lastDec(s.parts) < 0 || !!s.dead; $('sfSas').textContent = `자세 · ${SAS_NAME[SPX.c.sas]}`; $('sfSas').setAttribute('aria-pressed', SPX.c.sas !== 'off');
+  $('sfStage').disabled = lastDec(s.parts) < 0 || !!s.dead; $('sfFair').hidden = !(s.parts.length && s.parts[0].k === 'fair') || !!s.dead; $('sfSas').textContent = `자세 · ${SAS_NAME[SPX.c.sas]}`; $('sfSas').setAttribute('aria-pressed', SPX.c.sas !== 'off');
   $('sfWarp').textContent = `×${WARPS[SPX.warp].toLocaleString()}`; $('sfMap').setAttribute('aria-pressed', SPX.view === 'map'); $('sfEnd').textContent = s.dead ? '발사장으로' : '끝내기';
   const mg = $('sfMsg'), msg = SPX.msg; mg.hidden = !msg; if (msg){ mg.textContent = msg.t; mg.classList.toggle('bad', !!msg.bad); }
   setThr(SPX.c.thr);
@@ -596,9 +664,9 @@ function stationHtml(){
 const CATS = [['top', '짐 · 조종'], ['tank', '탱크'], ['eng', '엔진'], ['misc', '기타']];
 const PRESETS_SP = [
   {name:'새싹 1호 · 인공위성', stack:STARTER},
-  {name:'정거장 수송선', stack:[{k:'mod'}, {k:'kt2'}, {k:'kt1'}, {k:'kvac', n:2}, {k:'dec'}, {k:'kt3'}, {k:'kt3'}, {k:'big', n:2}]},
-  {name:'정지궤도 통신선', stack:[{k:'comsat'}, {k:'ht2'}, {k:'hydro', n:4}, {k:'dec'}, {k:'kt2'}, {k:'kvac', n:2}, {k:'dec'}, {k:'kt3'}, {k:'kero', n:9}]},
-  {name:'달 착륙선', stack:[{k:'base'}, {k:'ht2'}, {k:'legs'}, {k:'hydro', n:2}, {k:'dec'}, {k:'ht2'}, {k:'ht2'}, {k:'hydro', n:9}, {k:'dec'}, {k:'kt3'}, {k:'kvac', n:5}, {k:'dec'}, {k:'kt3'}, {k:'kt3'}, {k:'kt3'}, {k:'big', n:4}]},
+  {name:'정거장 수송선', stack:[{k:'fair'}, {k:'mod'}, {k:'kt2'}, {k:'kt1'}, {k:'kvac', n:2}, {k:'dec'}, {k:'kt3'}, {k:'kt3'}, {k:'big', n:2}]},
+  {name:'정지궤도 통신선', stack:[{k:'fair'}, {k:'comsat'}, {k:'ht2'}, {k:'hydro', n:4}, {k:'dec'}, {k:'kt2'}, {k:'kvac', n:2}, {k:'dec'}, {k:'kt3'}, {k:'kero', n:9}]},
+  {name:'달 착륙선', stack:[{k:'base'}, {k:'ht2'}, {k:'legs'}, {k:'hydro', n:2}, {k:'dec'}, {k:'ht3'}, {k:'hydro', n:9}, {k:'dec'}, {k:'kt3'}, {k:'kvac', n:5}, {k:'dec'}, {k:'kt4'}, {k:'kt4'}, {k:'big', n:5}]},
 ];
 function buildHtml(){
   const S = SPS(), st = S.stack, v = vesselOf(st), dSl = deltaV(v, 1), dVac = deltaV(v, 0), cost = stackCost(st), why = stackProblem(st), sel = SPX.sel;
