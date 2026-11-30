@@ -1,0 +1,44 @@
+// 기말고사 · 생물(조용민T) 「Ⅱ. 유전자의 발현」 2·3단원(26~44쪽): 메뉴 자리 · 카드 규격 · 근거 쪽을 확인한다.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, f);
+const { biologyJoFinalCards: cards, biologyJoFinalWritten: written, BIOLOGY_JO_FINAL_TOPICS: topics } = require('../data/biology-jo-final-cards.ts');
+const { finalMenu } = require('../data/final-subjects.ts');
+
+// 과학(→) → 생물(↑) → 조용민T(→), 박상영T(←) 자리는 그대로
+const bio = finalMenu.children.find(n => n.id === 'science').children.find(n => n.id === 'biology-final-group');
+assert.equal(bio.direction, 'up');
+const deck = bio.children.find(n => n.id === 'biology-jo-final');
+assert.equal(deck.direction, 'right');
+assert.equal(bio.children.find(n => n.id === 'biology-park-final').direction, 'left');
+assert.equal(deck.cards, cards);
+assert.equal(deck.writtenQuestions, written);
+
+// 중간고사 덱(biology-jo)의 지운 번호(biology-jo-023 · 040~054, jo-written-011~015)는 다시 쓰지 않는다.
+const all = [...cards, ...written];
+assert.ok(cards.length >= 10, `${cards.length} cards`);
+assert.equal(new Set(all.map(c => c.id)).size, all.length);
+assert.ok(cards.every(c => /^biology-jo-final-\d{3}$/.test(c.id)), 'card ids');
+assert.ok(written.every(q => /^biology-jo-final-written-\d{3}$/.test(q.id)), 'written ids');
+assert.equal(new Set(cards.map(c => c.question)).size, cards.length);
+for (const c of cards) {
+  assert.ok(topics.includes(c.topic), c.id);
+  assert.equal(new Set(Object.values(c.answers)).size, 4, c.id);
+  assert.ok([...c.question].length <= 100, `${c.id} question`);
+  assert.ok(Object.values(c.answers).every(a => [...a].length <= 40), `${c.id} answers`);
+  assert.ok(c.explanation.length > 16 && c.explanation.endsWith('.'), c.id);
+  assert.equal(c.source?.teacher, '조용민T', c.id);
+  assert.ok(c.source.page >= 26 && c.source.page <= 44, `${c.id} page ${c.source.page}`);
+  assert.ok(/^유전자의 발현 PPT( 필기| ★필기 바로잡음)?$/.test(c.source.label), `${c.id} label`);
+  assert.ok(!/(위 그림|그림의|학습지에서|앞 문제|위 자료|자료의|표에서)/.test(c.question), c.id);
+}
+for (const q of written) assert.ok(q.modelAnswer.length > 100 && q.criteria.length >= 3 && q.sourceNote, q.id);
+
+// 활성자 조합 카드: B·C·D·E 세포는 B·C·D(뇌) · C·D·E(간)만 갖춘다.
+const need = { 눈: 'ABC', 뇌: 'BCD', 간: 'CDE' };
+const on = Object.keys(need).filter(k => [...need[k]].every(a => 'BCDE'.includes(a)));
+const combo = cards.find(c => c.question.includes('B·C·D·E만'));
+assert.equal(combo.answers[combo.correct], `${on.join(' 유전자와 ')} 유전자`);
+
+console.log(`PASS: 생물 조용민T 기말 26~44쪽 ${cards.length}장 · 서술형 ${written.length}`);
