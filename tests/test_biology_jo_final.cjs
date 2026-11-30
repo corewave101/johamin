@@ -41,4 +41,11 @@ const on = Object.keys(need).filter(k => [...need[k]].every(a => 'BCDE'.includes
 const combo = cards.find(c => c.question.includes('B·C·D·E만'));
 assert.equal(combo.answers[combo.correct], `${on.join(' 유전자와 ')} 유전자`);
 
+// 전사 인자 조합 카드: 켜거나 안 켜거나 두 가지씩 세 번 → 2³
+const tree = cards.find(c => c.question.includes('①, ②, ③'));
+assert.equal(tree.answers[tree.correct], `${2 ** 3}가지`);
+// 서술형 근거도 26~44쪽
+for (const q of written) { const m = /^조용민T 유전자의 발현 PPT · (\d+)쪽$/.exec(q.sourceNote); assert.ok(m && +m[1] >= 26 && +m[1] <= 44, q.id); }
+for (const t of topics) assert.ok(cards.some(c => c.topic === t), t);
+
 console.log(`PASS: 생물 조용민T 기말 26~44쪽 ${cards.length}장 · 서술형 ${written.length}`);
