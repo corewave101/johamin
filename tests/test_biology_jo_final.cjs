@@ -20,6 +20,9 @@ const all = [...cards, ...written];
 assert.ok(cards.length >= 10, `${cards.length} cards`);
 assert.equal(new Set(all.map(c => c.id)).size, all.length);
 assert.ok(cards.every(c => /^biology-jo-final-\d{3}$/.test(c.id)), 'card ids');
+// 그림 카드는 201번부터(글 카드가 늘어도 번호가 밀리지 않게)
+assert.ok(cards.every(c => !!c.figure === Number(c.id.slice(-3)) >= 201), 'figure ids start at 201');
+assert.equal(deck.figures, true);
 assert.ok(written.every(q => /^biology-jo-final-written-\d{3}$/.test(q.id)), 'written ids');
 assert.equal(new Set(cards.map(c => c.question)).size, cards.length);
 for (const c of cards) {
@@ -31,7 +34,11 @@ for (const c of cards) {
   assert.equal(c.source?.teacher, '조용민T', c.id);
   assert.ok(c.source.page >= 26 && c.source.page <= 44, `${c.id} page ${c.source.page}`);
   assert.ok(/^유전자의 발현 PPT( 필기| ★필기 바로잡음)?$/.test(c.source.label), `${c.id} label`);
-  assert.ok(!/(위 그림|그림의|학습지에서|앞 문제|위 자료|자료의|표에서)/.test(c.question), c.id);
+  assert.ok(!/(위 그림|학습지에서|앞 문제|위 자료|자료의|표에서)/.test(c.question), c.id);
+  if (c.figure) {
+    assert.ok(/^figures\/jo-final\/[a-z-]+\.webp$/.test(c.figure.src) && fs.existsSync(`public/${c.figure.src}`), `${c.id} figure file`);
+    assert.ok(c.figure.alt.length > 30 && /그림/.test(c.question), `${c.id} figure text`);
+  } else assert.ok(!/그림/.test(c.question), `${c.id} text card must not point at a figure`);
 }
 for (const q of written) assert.ok(q.modelAnswer.length > 100 && q.criteria.length >= 3 && q.sourceNote, q.id);
 
@@ -47,5 +54,23 @@ assert.equal(tree.answers[tree.correct], `${2 ** 3}가지`);
 // 서술형 근거도 26~44쪽
 for (const q of written) { const m = /^조용민T 유전자의 발현 PPT · (\d+)쪽$/.exec(q.sourceNote); assert.ok(m && +m[1] >= 26 && +m[1] <= 44, q.id); }
 for (const t of topics) assert.ok(cards.some(c => c.topic === t), t);
+
+// 전사 인자 조합 그림: ②를 가진 세포
+const tf = { A: '', B: '3', C: '2', D: '23', E: '1', F: '13', G: '12', H: '123' };
+const noTwo = cards.find(c => c.question.includes('전사 인자 ②를 만들지 못하는'));
+assert.equal(noTwo.answers[noTwo.correct], Object.keys(tf).filter(k => tf[k].includes('2')).join(', '));
+// 활성자 · 억제자 세포 카드: P(a,b,c) · Q(b,c,d), Ⅲ은 a가 억제자로 막힘
+const cellsAct = { 'Ⅰ': 'abcd', 'Ⅱ': 'bcd', 'Ⅲ': 'bc' };
+const onP = k => [...'abc'].every(a => cellsAct[k].includes(a)), onQ = k => [...'bcd'].every(a => cellsAct[k].includes(a));
+const pOnly = Object.keys(cellsAct).filter(k => onP(k) && !onQ(k));
+const pq = cards.find(c => c.question.includes('P만 켜지는'));
+assert.equal(pq.answers[pq.correct], pOnly.length ? pOnly.join(', ') : '없다');
+// 항체 카드: 엑손 4가 든 단백질
+const mrnas = ['1-2-4-5-6', '1-3-5-6', '1-3-4-5-6'];
+const ab = cards.find(c => c.question.includes('엑손 4 부분을'));
+assert.equal(ab.answers[ab.correct], '단백질 ' + mrnas.map((m, i) => m.split('-').includes('4') ? i + 1 : 0).filter(Boolean).join(', '));
+// lac 돌연변이 표: 젖당 없음 → 억제자가 작동자에 붙을 수 있는 정상만 꺼짐
+const mut = cards.find(c => c.question.includes('억제자를 못 만드는'));
+assert.equal(mut.answers[mut.correct], 'Ⅱ와 Ⅲ');
 
 console.log(`PASS: 생물 조용민T 기말 26~44쪽 ${cards.length}장 · 서술형 ${written.length}`);
