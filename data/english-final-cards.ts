@@ -1,5 +1,6 @@
 import type { Direction, SwipeCard } from './swipe-cards';
 import type { WrittenQuestion } from './biology-written';
+import { worksheetRows } from './english-final-worksheet-cards';
 
 // 기말고사 · 영어(진달래T) 「2학기 학습지 추가 1번 · 연결사와 접속사」(1쪽, 필기 포함).
 // 학습지 내용은 그대로 따랐다. 필기 중 어법상 틀린 곳은 바로잡아 냈다:
@@ -59,12 +60,20 @@ const rows: Row[] = [
 ];
 
 const directions: Direction[] = ['up', 'left', 'right', 'down'];
-export const englishFinalCards: SwipeCard[] = rows.map(([topic, question, choices, explanation], index) => ({
+const connectorCards: SwipeCard[] = rows.map(([topic, question, choices, explanation], index) => ({
   id: `english-final-${String(index + 1).padStart(3, '0')}`,
   topic, question,
   answers: Object.fromEntries(directions.map((direction, i) => [direction, choices[i]])) as Record<Direction, string>,
   correct: 'up', explanation, sourceNote: NOTE,
 }));
+// 7.6.0~: 학습지 5 · 6 · 7번 단어 · 문법 카드(data/english-final-worksheet-cards.ts)를 연결사 카드 뒤 번호로 붙인다.
+const worksheetCards: SwipeCard[] = worksheetRows.map(([topic, passage, question, choices, explanation, sourceNote], index) => ({
+  id: `english-final-${String(rows.length + index + 1).padStart(3, '0')}`,
+  topic, question, ...(passage ? { passage } : {}),
+  answers: Object.fromEntries(directions.map((direction, i) => [direction, choices[i]])) as Record<Direction, string>,
+  correct: 'up', explanation, sourceNote,
+}));
+export const englishFinalCards: SwipeCard[] = [...connectorCards, ...worksheetCards];
 
 export const englishFinalWritten: WrittenQuestion[] = [
   { id: 'english-final-written-001', topic: '연결사와 접속사', question: '연결사와 접속사의 차이를 기본 역할, 필수 성분 여부, 위치의 세 가지로 비교하여 서술하시오.',
