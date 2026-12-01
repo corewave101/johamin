@@ -8,6 +8,7 @@ import { astronomyJeonFinalCards, astronomyJeonFinalWritten } from './astronomy-
 import { astronomyHwangFinalCards, astronomyHwangFinalWritten } from './astronomy-hwang-final-cards';
 import { physicsYangFinalCards, physicsYangFinalWritten } from './physics-yang-final-cards';
 import { koreanFinalCards, koreanFinalWritten } from './korean-final-cards';
+import { biologyJoFinalCards, biologyJoFinalWritten } from './biology-jo-final-cards';
 
 // 기말고사 메뉴. 중간고사 카드(data/swipe-subjects.ts의 subjectMenu)는 /midterm/ 보관함으로 옮겼다.
 // 처음 화면에서 ↓는 뒤로 갈 곳이 없어서 수학 자리로 쓴다(↑는 중간고사 바로가기).
@@ -28,6 +29,8 @@ export const finalMenu: SubjectGroup = {
       { id: 'biology-final-group', kind: 'group', name: '생물', direction: 'up', symbol: '✳', description: '공부할 선생님 파트를 골라요.', children: [
         // 5.0.0~: 박상영T 수행평가(구강상피세포 DNA 추출 · NanoDrop) 대비. 카드 없이 실험 장면 + 개념 정리.
         { id: 'biology-park-final', kind: 'deck', name: '박상영T', fullName: '생물(박상영T · 수행평가 대비)', direction: 'left', symbol: '✳', description: '수행평가 대비: 마이크로피펫 · 구강상피세포 DNA 추출 · NanoDrop 정량 · 보고서 계산.', cards: [], lab: 'dna' },
+        // 기말 조용민T: 「Ⅱ. 유전자의 발현」 2·3단원(26~44쪽). 중간고사 때 지운 카드를 씨앗으로 새로 씀.
+        { id: 'biology-jo-final', kind: 'deck', name: '조용민T', fullName: '생물(조용민T · 기말)', direction: 'right', symbol: '✳', description: '유전자 발현 조절(젖당 오페론 · 염색질 · 특수전사인자 · 선택적 스플라이싱) · 세포 분화와 발생(myoD · Hox · iPS).', cards: biologyJoFinalCards, writtenQuestions: biologyJoFinalWritten, figures: true },
       ] },
       { id: 'astronomy-final-group', kind: 'group', name: '지구과학', direction: 'left', symbol: '✦', description: '왼쪽은 황윤환T, 오른쪽은 전효진T. 공부할 파트를 골라요.', children: [
         { id: 'astronomy-hwang-final', kind: 'deck', name: '황윤환T', fullName: '행성우주과학(황윤환T · 기말)', direction: 'left', symbol: '✦', description: 'CCD와 CMOS · 노출 · DSLR 천체 촬영 · 토성 관측과 영상 처리 · 태양 자전 주기.', cards: astronomyHwangFinalCards, writtenQuestions: astronomyHwangFinalWritten },
