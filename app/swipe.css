@@ -659,6 +659,9 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .passage-card p { font-size: 14px; line-height: 1.7; }
   .passage-card footer span { display: none; } /* the source is on the explanation card too */
 }
+/* The frosted slot's backdrop-filter gives it its own layer; without the rise animation (reduced motion) the card would
+   paint underneath it and stay blurred, so the card sits on a layer above the slot. */
+.figure-card, .passage-card { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .swipe-app.has-figures > .swipe-game, .figure-panel, .figure-card, .passage-card { animation: none; } }
 
 /* 가로 화면 안내: fills the screen like 갑툭튀, but calm — black, with only the guidance. */
