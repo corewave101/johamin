@@ -54,7 +54,7 @@ function GeneralStudy({ deck, onBack, figurePanel }: { deck: SubjectDeck; onBack
   const optics = labs.includes('optics'), polarization = labs.includes('polarization'), castle = labs.includes('castle'), stellar = labs.includes('stellar');
   // 주민지T 구조식 실습(4.4.0~): lab: 'structure'.
   const structure = labs.includes('structure');
-  // 주민지T 오비탈 실습(6.5.0~): lab: 'orbital'. 3D로 돌려 보기와 문제를 따로 고를 수 있다.
+  // 주민지T 오비탈 실습(7.7.0~): lab: 'orbital'. 3D로 돌려 보기와 문제를 따로 고를 수 있다.
   const orbital = labs.includes('orbital');
   const [orbitalStart, setOrbitalStart] = useState<'menu' | 'quiz'>('menu');
   // 박상영T 수행평가 대비(5.0.0~): lab: 'dna' — 구강상피세포 DNA 추출 · NanoDrop 실험 장면.

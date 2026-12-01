@@ -1,4 +1,4 @@
-// 주민지T 「Ⅲ. 탄소 화합물과 반응」 오비탈 실습(6.5.0~): 혼성 오비탈 · σ/π와 회전 · 고리 스트레인을 3D로 돌려 보고, 문제로 확인한다.
+// 주민지T 「Ⅲ. 탄소 화합물과 반응」 오비탈 실습(7.7.0~): 혼성 오비탈 · σ/π와 회전 · 고리 스트레인을 3D로 돌려 보고, 문제로 확인한다.
 // 화학 계산은 lib/orbital.ts, 3D 그림은 OrbitalScene.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Direction } from '../../data/swipe-cards';

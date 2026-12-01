@@ -1,4 +1,4 @@
-// 6.5.0 주민지T 오비탈 실습: 분자 모형의 결합 길이 · 결합각, 혼성, σ/π 개수, 고리 스트레인, 비틀기, 문제 만들기.
+// 7.7.0 주민지T 오비탈 실습: 분자 모형의 결합 길이 · 결합각, 혼성, σ/π 개수, 고리 스트레인, 비틀기, 문제 만들기.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
