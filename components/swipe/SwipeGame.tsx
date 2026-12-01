@@ -15,6 +15,9 @@ import { modalOpen } from './MenuCard';
 import { PassageText, passageLabels } from './Passage';
 import QuestionText from './QuestionText';
 
+// 7.5.0~: 보기는 100자까지 된다. 길수록 글자를 줄이고, 위 · 아래 보기는 양옆 칸까지 넓게 쓴다(app/swipe.css).
+const answerLength = (text: string) => text.length > 56 ? 'long' : text.length > 26 ? 'medium' : undefined;
+
 type Offset = { x: number; y: number };
 type Flight = { card: SwipeCard; direction: Direction; id: number; from: Offset };
 const FLIGHT_MS = 380;
@@ -298,7 +301,7 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
         <button type="button" className="swipe-restart" onClick={restart}>한 판 더</button>
       </section>
       : <section ref={boardRef} className={`swipe-board ${hidden ? 'answers-hidden' : ''} ${revealed ? 'is-pulling' : ''} ${back ? 'has-back' : ''}`} aria-label="방향을 선택해 답하기" style={{ '--pull': pull.toFixed(3) } as CSSProperties}>
-        {directions.map(direction => <button type="button" key={direction} className={`swipe-option glass swipe-option-${direction} ${activeDirection === direction ? 'is-active' : ''} ${revealed === direction ? 'is-revealed' : ''}`} onClick={() => pick(direction)} aria-label={`${arrows[direction]} ${card.answers[direction]}`}><kbd>{arrows[direction]}</kbd><span>{card.answers[direction]}</span>{hidden && peek === direction && !activeDirection && <small className="peek-hint">한 번 더 · Enter</small>}</button>)}
+        {directions.map(direction => <button type="button" key={direction} className={`swipe-option glass swipe-option-${direction} ${activeDirection === direction ? 'is-active' : ''} ${revealed === direction ? 'is-revealed' : ''}`} data-length={answerLength(card.answers[direction])} onClick={() => pick(direction)} aria-label={`${arrows[direction]} ${card.answers[direction]}`}><kbd>{arrows[direction]}</kbd><span>{card.answers[direction]}</span>{hidden && peek === direction && !activeDirection && <small className="peek-hint">한 번 더 · Enter</small>}</button>)}
         <div className="swipe-stack">
           {game.queue.length > 2 && <div className="swipe-under swipe-under-two" />}
           {game.queue.length > 1 && <div className="swipe-under swipe-under-one" />}

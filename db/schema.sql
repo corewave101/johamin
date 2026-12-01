@@ -44,7 +44,7 @@ create table if not exists public.cards (
   constraint choice_shape check (
     kind <> 'choice' or (
       cardinality(wrong) = 3
-      and char_length(answer) <= 40
+      and char_length(answer) <= 100 -- 7.5.0~ (was 40): long answers shrink their font on the card
       and answer <> all (wrong)
       and wrong[1] <> wrong[2] and wrong[1] <> wrong[3] and wrong[2] <> wrong[3]
       and char_length(explanation) > 10

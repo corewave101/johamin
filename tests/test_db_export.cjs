@@ -20,7 +20,8 @@ for (const c of cards) {
   if (c.kind === 'choice') {
     assert.equal(c.wrong.length, 3, c.id);
     assert.equal(new Set([c.answer, ...c.wrong]).size, 4, c.id);
-    assert.ok(c.answer.length <= 40 && c.explanation.length > 10, c.id);
+    // 7.5.0~: 보기 상한 100자(DB choice_shape와 같음). 덱 테스트가 더 짧게 제한할 수 있다.
+    assert.ok([c.answer, ...c.wrong].every(a => a.length <= 100) && c.explanation.length > 10, c.id);
   } else {
     assert.ok(c.criteria.length >= 1, c.id);
   }

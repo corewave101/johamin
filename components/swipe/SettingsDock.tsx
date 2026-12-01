@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import AppStatus from './AppStatus';
 import { isMuted, onMutedChange, setMuted } from '../../lib/sound';
 import { answerView, onAnswerViewChange, setAnswerView } from '../../lib/answer-view';
-import { CARD_SIZES, cardSize, onCardSizeChange, setCardSize, stepCardSize } from '../../lib/card-size';
+import { CARD_SIZES, DEFAULT_CARD_SIZE, cardSize, onCardSizeChange, setCardSize, stepCardSize } from '../../lib/card-size';
 import { dockSpot, isOn, onToggle, saveDockSpot, setOn, snapDock, type DockSpot, type ToggleKey } from '../../lib/settings';
 import { isLotte } from '../../lib/exam';
 
@@ -53,7 +53,7 @@ function Panel({ onClose, side, lower }: { onClose: () => void; side: 'left' | '
       <div>
         <button type="button" onClick={() => stepCardSize(-1)} disabled={size === CARD_SIZES[0]} aria-label="카드 작게">−</button>
         <button type="button" onClick={() => { if (size < max) stepCardSize(1); }} disabled={shown >= max} aria-label="카드 크게">+</button>
-        {size !== 1 && <button type="button" className="settings-reset" onClick={() => setCardSize(1)}>기본</button>}
+        {size !== DEFAULT_CARD_SIZE && <button type="button" className="settings-reset" onClick={() => setCardSize(DEFAULT_CARD_SIZE)}>기본</button>}
       </div>
     </div>,
     <Switch key="scares" label="갑툭튀" note={scares ? '하민의 가호 · 직접 만든 가호에서 나와요' : '꺼져 있어요'} on={scares} set={setScares} />,

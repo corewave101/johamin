@@ -57,7 +57,7 @@
   background: radial-gradient(closest-side, rgba(74, 40, 12, .42), rgba(74, 40, 12, 0)); filter: blur(5px); }
 
 .swipe-option { display: flex; align-items: center; justify-content: center; gap: 9px; max-width: 100%; padding: 10px 14px; border-radius: 16px; z-index: 3;
-  font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; text-align: center;
+  font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; text-align: center;
   transition: transform .2s cubic-bezier(.2, 1.4, .4, 1), background .2s, color .2s; }
 .swipe-option > span { position: relative; }
 .swipe-option small { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
@@ -93,9 +93,16 @@
 .card-subject { margin-bottom: 2px; font-size: 25px; font-weight: 800; line-height: 1.3; color: #ffe3b0; overflow-wrap: anywhere; }
 .card-subject[data-length="medium"] { font-size: 20px; line-height: 1.32; }
 .card-subject[data-length="long"] { margin-bottom: 6px; font-size: 17px; font-weight: 700; line-height: 1.38; overflow-wrap: break-word; }
-.swipe-question h2 { font-size: 21px; font-weight: 700; line-height: 1.42; letter-spacing: -.5px; word-break: keep-all; overflow-wrap: anywhere; }
-.swipe-question h2[data-length="medium"] { font-size: 20px; }
-.swipe-question h2[data-length="long"] { font-size: 18px; }
+.swipe-question h2 { font-size: 20px; font-weight: 700; line-height: 1.42; letter-spacing: -.5px; word-break: keep-all; overflow-wrap: anywhere; }
+.swipe-question h2[data-length="medium"] { font-size: 19px; }
+.swipe-question h2[data-length="long"] { font-size: 17px; }
+/* 7.5.0~: 긴 질문(계산 · 그림 문제)은 카드 안에 다 들어가게 더 줄인다. */
+.swipe-question h2[data-length="xlong"] { font-size: 15px; line-height: 1.45; letter-spacing: -.3px; }
+.swipe-question h2[data-length="xxlong"] { font-size: 13.5px; line-height: 1.45; letter-spacing: -.3px; }
+/* 7.5.0~: 긴 보기(최대 100자). 위 · 아래 보기는 양옆 칸까지 넓게 쓰고, 왼쪽 · 오른쪽 보기는 칸 안에서 줄을 바꾼다. */
+.swipe-option[data-length="medium"] { font-size: 15.5px; line-height: 1.32; }
+.swipe-option[data-length="long"] { font-size: 13.5px; font-weight: 650; line-height: 1.34; letter-spacing: -.2px; }
+.swipe-option-up[data-length], .swipe-option-down[data-length] { grid-column: 1 / -1; max-width: min(100%, 600px); }
 .card-gloss { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen; opacity: .9;
   background:
     radial-gradient(circle at var(--gx, 26%) var(--gy, 14%), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 34%),
@@ -219,9 +226,14 @@
   .card-subject { font-size: 21px; }
   .card-subject[data-length="medium"] { font-size: 17.5px; }
   .card-subject[data-length="long"] { font-size: 15px; }
-  .swipe-question h2 { font-size: 18px; }
-  .swipe-question h2[data-length="medium"] { font-size: 17px; }
-  .swipe-question h2[data-length="long"] { font-size: 16px; }
+  .swipe-question h2 { font-size: 17.5px; }
+  .swipe-question h2[data-length="medium"] { font-size: 16.5px; }
+  .swipe-question h2[data-length="long"] { font-size: 15.5px; }
+  .swipe-question h2[data-length="xlong"] { font-size: 13.5px; }
+  .swipe-question h2[data-length="xxlong"] { font-size: 12px; }
+  .swipe-option[data-length="medium"] { font-size: 13px; }
+  .swipe-option[data-length="long"] { font-size: 11.5px; }
+  .swipe-option-left[data-length="long"], .swipe-option-right[data-length="long"] { padding: 6px 4px; font-size: 10.5px; }
   .swipe-drag-label { font-size: 15px; top: 12px; }
   .swipe-skip { margin-top: 20px; padding: 9px 24px; font-size: 15px; }
   .swipe-feedback { padding: 13px 15px 14px; }
@@ -344,7 +356,7 @@
 
 /* 카드 크기 (every blessing). --card-scale comes from lib/card-size.ts; phones stop at 120% so the arrows still fit.
    The board is zoomed as a whole; drag offsets are divided by the same zoom so the card follows the finger. */
-:root { --card-scale: 1; --card-zoom: var(--card-scale); --board-zoom: var(--card-zoom); }
+:root { --card-scale: 1.1; --card-zoom: var(--card-scale); --board-zoom: var(--card-zoom); } /* 7.5.0~: 기본 110% (lib/card-size.ts) */
 /* 5.0.0~: 문제 화면은 --board-zoom = min(카드 크기, 남는 높이에 맞춘 --fit). 메뉴 카드는 카드 크기 그대로. */
 .swipe-board { zoom: var(--board-zoom); }
 @media (max-width: 900px) {
