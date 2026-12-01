@@ -274,7 +274,7 @@ export const worksheetRows: WorksheetRow[] = [
   [G6, "“We knew everything about the spacesuit and we trained underwater thousands of times. [[And]] we don’t just practice things going right, we practice things going wrong all the time.”",
     "밑줄 친 And에 대한 설명으로 알맞은 것은?",
     ["등위접속사인데 말로 이어 가다 보니 문장 앞에 온 구어체다", "however 같은 연결사라 문장 앞이 원래 자리다", "앞 문장의 이유를 나타내는 접속사다", "강조하려고 문장을 도치한 표시다"],
-    "and는 등위접속사라 원래 두 절 사이에만 온다(연결사 학습지 표의 *). 인용문은 말한 그대로라 흐르듯 이어 붙이면서 문장 앞에 왔다. 'however 같은 연결사'는 and의 품사를 헷갈린 것이다. 연결사는 문장 안에서 자리를 옮길 수 있지만 and는 그렇지 않는다.",
+    "and는 등위접속사라 원래 두 절 사이에만 온다(연결사 학습지 표의 *). 인용문은 말한 그대로라 흐르듯 이어 붙이면서 문장 앞에 왔다. 'however 같은 연결사'는 and의 품사를 헷갈린 것이다. 연결사는 문장 안에서 자리를 옮길 수 있지만 and는 그렇지 않다.",
     "진달래T 학습지6 3쪽 파란 필기 14번(구어체에서 흐르듯 나옴) · 추가 1번 학습지 3번 표(* 등위접속사는 문장 중간에만)"], // 개념
   [G6, "(A) Hadfield recommends a similar approach ______ more everyday fears.\n(B) Mathilde hesitated before ______. Nevertheless, she decided that she would speak to her.",
     "(A), (B)에 들어갈 말로 알맞은 것은?",
