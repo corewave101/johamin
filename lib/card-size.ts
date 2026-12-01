@@ -2,10 +2,12 @@
 // The whole card set (card, arrows, buttons) is zoomed; phones stop at 120% so the arrows still fit.
 const KEY = 'johamin-card-size';
 export const CARD_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4];
+// 7.5.0~: 패드가 주 기기라 기본을 110%로(글자는 조금 줄였다). 저장된 값이 있으면 그 값을 쓴다.
+export const DEFAULT_CARD_SIZE = 1.1;
 const listeners = new Set<(size: number) => void>();
 
-const valid = (value: number) => CARD_SIZES.includes(value) ? value : 1;
-let size = (() => { try { return valid(Number(localStorage.getItem(KEY) ?? 1)); } catch { return 1; } })();
+const valid = (value: number) => CARD_SIZES.includes(value) ? value : DEFAULT_CARD_SIZE;
+let size = (() => { try { return valid(Number(localStorage.getItem(KEY) ?? DEFAULT_CARD_SIZE)); } catch { return DEFAULT_CARD_SIZE; } })();
 
 function paint() {
   if (typeof document === 'undefined') return;
