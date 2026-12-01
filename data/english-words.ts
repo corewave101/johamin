@@ -5,8 +5,8 @@ import type { Direction, SwipeCard } from './swipe-cards';
 // 필기에는 품사가 없어서 본문에서 실제로 쓰인 품사로 정했다. 보기 = 정답 + 품사·철자 함정 1개 + 같은 단원 같은 품사의 다른 단어 뜻 2개.
 // 필기를 사실에 맞게 고친 단어는 review 메모(☆)에 남긴다. id는 행 순서대로 붙으니 새 단어는 맨 뒤에만 덧붙인다.
 
-type WordRow = [word: string, pos: Pos, meaning: string, trap: string, context: string, unit: 1 | 2 | 3 | 4, page: number, review?: string];
-type Pos = '명' | '동' | '형' | '부' | '전' | '접' | '숙어';
+export type WordRow = [word: string, pos: Pos, meaning: string, trap: string, context: string, unit: 1 | 2 | 3 | 4, page: number, review?: string];
+export type Pos = '명' | '동' | '형' | '부' | '전' | '접' | '숙어';
 
 export const englishWordUnits = ['단어 1 · 고대 건축물', '단어 2 · Bartleby ①', '단어 3 · Bartleby ②', '단어 4 · 9월 학력평가'] as const;
 const unitSource = ['학습지1', '학습지2', '학습지3', '학습지4'];
@@ -182,7 +182,7 @@ const rows: WordRow[] = [
 const label = (pos: Pos, meaning: string) => `(${pos}) ${meaning}`;
 const directions: Direction[] = ['up', 'left', 'right', 'down'];
 // 같은 단원·같은 품사에서 정답과 겹치지 않는 다른 단어 뜻 2개를 고른다(행 번호로 고정해 매번 같은 카드).
-function others(index: number): string[] {
+function others(rows: WordRow[], index: number): string[] {
   const [word, pos, meaning, trap, , unit] = rows[index];
   const taken = new Set([label(pos, meaning), trap]);
   const head = (text: string) => text.split(/[,(]/)[0];
@@ -201,22 +201,28 @@ function others(index: number): string[] {
   return picked;
 }
 
-export const englishWordCards: SwipeCard[] = rows.map((row, index) => {
-  const [word, pos, meaning, trap, context, unit, page, review] = row;
-  const custom = context.startsWith('!');
-  const [a, b] = others(index);
-  return {
-    id: `english-word-${String(index + 1).padStart(3, '0')}`,
-    topic: englishWordUnits[unit - 1], subject: word,
-    question: custom ? context.slice(1) : `“${context}” 속 뜻과 품사는?`,
-    answers: Object.fromEntries(directions.map((direction, i) => [direction, [label(pos, meaning), trap, a, b][i]])) as Record<Direction, string>,
-    correct: 'up' as Direction,
-    explanation: (custom ? `${word}: ${posName[pos]} "${meaning}"의 뜻이다.` : `${word}: 본문에서 ${posName[pos]} "${meaning}"의 뜻으로 쓰였다.`) + (review ? ` (☆ ${review})` : ''),
-    sourceNote: `영어 ${unitSource[unit - 1]} · ${page}쪽 단어 필기`,
-  };
-});
+/** 단어 행 → 4지선다(영단어 = 큰 글씨, 보기 = 품사 + 뜻). 7.8.0~ 기말 단어(english-final-words.ts)도 같은 틀로 만든다. */
+export function makeWordCards(rows: WordRow[], opts: { idPrefix: string; units: readonly string[]; source: (unit: number, page: number) => string }): SwipeCard[] {
+  return rows.map((row, index) => {
+    const [word, pos, meaning, trap, context, unit, page, review] = row;
+    const custom = context.startsWith('!');
+    const [a, b] = others(rows, index);
+    return {
+      id: `${opts.idPrefix}${String(index + 1).padStart(3, '0')}`,
+      topic: opts.units[unit - 1], subject: word,
+      question: custom ? context.slice(1) : `“${context}” 속 뜻과 품사는?`,
+      answers: Object.fromEntries(directions.map((direction, i) => [direction, [label(pos, meaning), trap, a, b][i]])) as Record<Direction, string>,
+      correct: 'up' as Direction,
+      explanation: (custom ? `${word}: ${posName[pos]} "${meaning}"의 뜻이다.` : `${word}: 본문에서 ${posName[pos]} "${meaning}"의 뜻으로 쓰였다.`) + (review ? ` (☆ ${review})` : ''),
+      sourceNote: opts.source(unit, page),
+    };
+  });
+}
 
-export const isEnglishWordCard = (card: { id: string }) => card.id.startsWith('english-word-');
+export const englishWordCards: SwipeCard[] = makeWordCards(rows, { idPrefix: 'english-word-', units: englishWordUnits, source: (unit, page) => `영어 ${unitSource[unit - 1]} · ${page}쪽 단어 필기` });
+
+// 7.8.0~: 기말 단어 문제(english-final-word-…)도 '단어 문제' 카드 패로 따로 푼다.
+export const isEnglishWordCard = (card: { id: string }) => /^english(-final)?-word-/.test(card.id);
 
 /** 검토용: 필기를 고쳐 출제한 단어(☆). */
 export const englishWordReview: Record<string, string> = Object.fromEntries(rows.flatMap((row, index) => row[7] ? [[englishWordCards[index].id, row[7]]] : []));

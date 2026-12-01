@@ -11,7 +11,8 @@ const { worksheetRows, ENGLISH_WORKSHEET_WORD_TOPICS: wordTopics, ENGLISH_WORKSH
 
 const deck = finalMenu.children.find(n => n.id === 'humanities').children.find(n => n.id === 'english-final');
 assert.equal(deck.direction, 'right');
-assert.equal(deck.cards, cards);
+// 7.8.0~: 단어 문제(뜻+품사, test_english_final_words.cjs)가 본문 카드 뒤에 붙는다.
+assert.deepEqual(deck.cards.slice(0, cards.length), cards);
 assert.equal(deck.writtenQuestions, written);
 
 assert.ok(cards.length >= 35 + worksheetRows.length, `${cards.length} cards`);
