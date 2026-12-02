@@ -36,7 +36,7 @@ for (const c of cards) {
   if (c.passage) {
     // 지문 세트: 질문이 가리키는 ㉠~㉤은 지문에 있어야 한다.
     for (const mark of c.question.match(/[㉠-㉦]/g) ?? []) assert.ok(c.passage.includes(mark), `${c.id} ${mark} not in passage`);
-  } else if (medieval) assert.ok(!c.subject || len(c.subject) <= 90, `${c.id} quote line too long`);
+  } else if (medieval) assert.ok(!c.subject || len(c.subject) <= 120, `${c.id} quote line too long`); // (가)~(라)처럼 구절 여러 개를 나란히 보여 주는 자료가 있어 120자까지
   else assert.ok(c.subject && len(c.subject) <= 90, `${c.id} needs a short quote line`);
 }
 const lessons = conceptsFor('korean-final');
@@ -59,7 +59,7 @@ assert.equal(by('나랏돈 노랑돈', '계층'), '조선 후기 신흥 상인�
 assert.equal(by('천지가 뒤집히는', '표현'), '과장 · 설의');
 // 「우리말과 매체의 변천」: 필기 정정(학습지 31쪽 정리본 '비롯 + 옴' → 필기 '비릇 + 옴'), 판단이 갈렸던 항목
 const medievalCards = cards.filter(c => c.topic === '우리말과 매체의 변천');
-assert.ok(medievalCards.length >= 48);
+assert.ok(medievalCards.length >= 58);
 assert.ok(medievalCards.some(c => c.explanation.includes('비릇 + 옴')) && !medievalCards.some(c => /비롯 ?\+ ?옴/.test(c.explanation)));
 assert.equal(by('이런 젼ᄎᆞ로 어린', '의미 변화 유형'), '의미 이동');
 assert.equal(by('얼굴이며', '같은 유형의 의미 변화'), '놈');                  // 얼굴 · 놈: 의미 축소
