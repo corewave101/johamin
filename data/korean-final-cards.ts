@@ -1,5 +1,6 @@
 import type { Direction, SwipeCard } from './swipe-cards';
 import type { WrittenQuestion } from './biology-written';
+import { MEDIEVAL_TOPIC, medievalRows } from './korean-final-medieval';
 
 // 기말고사 · 국어(백은미T): Ⅲ. 우리 문학의 어제와 오늘 — (2) 「춘향전」과 「봉산 탈춤」.
 // 근거: 『공통국어2』 교과서 128~135쪽(필기 포함 사진), 「춘향전 · 봉산 탈춤」 학습지 1~6쪽(필기 · 정답 표시 포함),
@@ -7,14 +8,14 @@ import type { WrittenQuestion } from './biology-written';
 // 2차(5.0.0~): 학습지 문제 수준으로 다시 썼다 — 원문 지문(passage)을 주고 표현 · 의도 · 기능 · 사회상을 판단하게 한다.
 //   지문의 [대괄호]는 밑줄 친 부분이다(화면에서 밑줄로 보인다). 1차 카드(korean-final-001~119)는 쓰지 않고, 번호는 120부터 새로 붙였다.
 // ⚠ 카드 id는 만들어지는 순서로 붙는다. 새 카드는 맨 뒤에 붙인다.
-export const NOTE = { tb: (page: number) => `백은미T · 공통국어2 교과서 ${page}쪽`, ws: (page: number) => `백은미T · 춘향전·봉산 탈춤 학습지 ${page}쪽`, note: '백은미T · 수업 필기' };
+export const NOTE = { tb: (page: number) => `백은미T · 공통국어2 교과서 ${page}쪽`, ws: (page: number) => `백은미T · 춘향전·봉산 탈춤 학습지 ${page}쪽`, md: (page: number) => `백은미T · 우리말과 매체의 변천 학습지 ${page}쪽`, note: '백은미T · 수업 필기' };
 
-const T1 = "잔치 자리와 어사의 한시", T2 = "어사 출두 장면", T3 = "춘향과의 재회와 결말", T4 = "판소리계 소설의 특징과 주제", T5 = "갈래와 재담 구조", T6 = "말뚝이의 재담과 표현", T7 = "양반들의 놀이 — 시조와 파자", T8 = "취발이 장면과 당대 사회상";
-export const KOREAN_FINAL_TOPICS = [T1, T2, T3, T4, T5, T6, T7, T8];
+const T1 = "잔치 자리와 어사의 한시", T2 = "어사 출두 장면", T3 = "춘향과의 재회와 결말", T4 = "판소리계 소설의 특징과 주제", T5 = "갈래와 재담 구조", T6 = "말뚝이의 재담과 표현", T7 = "양반들의 놀이 — 시조와 파자", T8 = "취발이 장면과 당대 사회상", T9 = MEDIEVAL_TOPIC;
+export const KOREAN_FINAL_TOPICS = [T1, T2, T3, T4, T5, T6, T7, T8, T9];
 
-type Src = { tb: number } | { ws: number } | 'note';
+type Src = { tb: number } | { ws: number } | { md: number } | 'note';
 type Row = { topic: string; subject?: string; passage?: string; question: string; choices: [string, string, string, string]; explanation: string; src: Src };
-const noteOf = (src: Src) => src === 'note' ? NOTE.note : 'tb' in src ? NOTE.tb(src.tb) : NOTE.ws(src.ws);
+const noteOf = (src: Src) => src === 'note' ? NOTE.note : 'tb' in src ? NOTE.tb(src.tb) : 'md' in src ? NOTE.md(src.md) : NOTE.ws(src.ws);
 
 // 정답이 choices의 맨 앞이다. 게임이 판마다 네 방향을 섞는다.
 // 지문 세트(5.0.0~): 같은 지문(passage)을 쓰는 카드는 게임에서 한꺼번에, 이 순서대로 나온다. 가로 화면에서는 지문이 오른쪽 칸에 뜬다.
@@ -205,6 +206,8 @@ const rows: Row[] = [
   { topic: T6, passage: P_MALTTUGI, question: "㉡에 쓰인 표현과 그 대상은?", choices: ["언어유희 · 양반을 개에 빗댐", "언어유희 · 말뚝이 자신을 낮춤", "과장 · 양반을 개에 빗댐", "과장 · 말뚝이 자신을 낮춤"], explanation: "개잘량의 '양', 개다리소반의 '반'으로 '양반'을 만든 언어유희로, 양반을 개에 빗대어 깎아내린다.", src: { ws: 5 } }, // 286
   { topic: T6, passage: P_MALTTUGI, question: "㉢에서 드러나는 양반들의 모습은?", choices: ["변명을 그대로 믿고 따라 말함", "속뜻을 알면서 너그럽게 넘어감", "말뚝이를 엄하게 꾸짖음", "관객에게 말뚝이를 고발함"], explanation: "말뚝이가 담배를 사다 피우라던 말을 '훤화를 금하라'로 둘러대자, 양반들은 그대로 믿고 합창으로 따라 한다. 변명에 속는 양반의 어리석음이 드러난다.", src: { ws: 5 } }, // 287
   { topic: T6, passage: P_MALTTUGI, question: "이 글에 대한 이해로 알맞지 않은 것은?", choices: ["앞 재담의 결과로 다음 재담이 이어짐", "'쉬이'로 음악과 춤을 멈추게 함", "도련님의 행동으로 양반 권위가 무너짐", "극 밖의 악공까지 극에 끌어들임"], explanation: "재담은 '쉬이'로 새로 열리고 춤으로 끝나며, 인과 관계 없이 시리즈처럼 이어진다. 도련님이 형들의 면상을 치는 행동은 양반의 권위를 무너뜨린다.", src: { ws: 5 } }, // 288
+  // Ⅱ-(2) 「우리말과 매체의 변천」 — 중세 국어(7.9.0~, korean-final-289부터). 카드 내용은 korean-final-medieval.ts에 있다.
+  ...medievalRows.map(({ subject, question, choices, explanation, page }): Row => ({ topic: T9, ...(subject ? { subject } : {}), question, choices, explanation, src: { md: page } })),
 ];
 
 const FIRST_ID = 201;
@@ -220,16 +223,21 @@ export const koreanFinalCards: SwipeCard[] = rows.map(({ topic, subject, passage
 const rubrics: WrittenQuestion[] = [];
 
 // 단답형 · 이유 서술 연습(뭉탱이와 같은 방식): 답이 한 낱말 · 구로 떨어지는 카드만 고른다. 지문이 있으면 같이 보여 준다.
-const writable = (card: SwipeCard) => !card.passage && !/[–→,·/]/.test(card.answers[card.correct]) && !/(않은|아닌|않는|거리가 먼|알맞은 것|바르게|짝지은|묶은)/.test(card.question);
+// 7.9.0~ 「우리말과 매체의 변천」: 카드 위 구절(subject)이 있어야 풀리므로 연습 문제 앞에 붙이고, 보기가 있어야 답이 하나로 정해지는 질문(같은 · 예는 · 옳은)은 연습으로 내지 않는다.
+const needsChoices = (card: SwipeCard) => card.topic === T9 && /(같은|예는|옳은)/.test(card.question);
+const lead = (card: SwipeCard) => card.topic === T9 && card.subject ? `${card.subject} — ` : '';
+const writable = (card: SwipeCard) => !card.passage && !needsChoices(card) && !/[–→,·/]/.test(card.answers[card.correct]) && !/(않은|아닌|않는|거리가 먼|알맞은 것|바르게|짝지은|묶은)/.test(card.question);
 const practiceOf = (card: SwipeCard, kind: 'short' | 'written'): WrittenQuestion => {
   const answer = card.answers[card.correct];
   const passage = card.passage ? { passage: card.passage } : {};
   return kind === 'short'
-    ? { id: `practice-short-${card.id}`, topic: card.topic, question: `${card.question} (답을 하나만 쓰세요.)`, modelAnswer: answer, criteria: [`정답: ${answer}`], sourceNote: card.sourceNote!, ...passage }
-    : { id: `practice-written-${card.id}`, topic: card.topic, question: `${card.question} 답과 그 이유를 연결하여 서술하시오.`, modelAnswer: `${answer}. ${card.explanation}`, criteria: [`답: ${answer}`, `근거: ${card.explanation}`], sourceNote: card.sourceNote!, ...passage };
+    ? { id: `practice-short-${card.id}`, topic: card.topic, question: `${lead(card)}${card.question} (답을 하나만 쓰세요.)`, modelAnswer: answer, criteria: [`정답: ${answer}`], sourceNote: card.sourceNote!, ...passage }
+    : { id: `practice-written-${card.id}`, topic: card.topic, question: `${lead(card)}${card.question} 답과 그 이유를 연결하여 서술하시오.`, modelAnswer: `${answer}. ${card.explanation}`, criteria: [`답: ${answer}`, `근거: ${card.explanation}`], sourceNote: card.sourceNote!, ...passage };
 };
 const practiceCards = koreanFinalCards.filter(writable);
 // 단답형은 정확히 같은 답을 쓰게 되므로 짧은 용어만(두 어절 이하, 10자 이하, 괄호 · 문장 없음).
 const shortable = (card: SwipeCard) => { const a = card.answers[card.correct]; return Array.from(a).length <= 10 && a.split(' ').length <= 2 && !/[()]/.test(a) && !/다$/.test(a); };
 export const koreanFinalPractice = { short: practiceCards.filter(shortable).map(card => practiceOf(card, 'short')), written: practiceCards.map(card => practiceOf(card, 'written')) };
-export const koreanFinalWritten: WrittenQuestion[] = [...rubrics, ...koreanFinalPractice.short, ...koreanFinalPractice.written];
+// 새 단원의 연습 문제는 뒤에 붙인다 — 이미 DB에 있는 연습 문제의 순서(sort)가 밀리지 않게.
+const practiceAll = [...koreanFinalPractice.short, ...koreanFinalPractice.written];
+export const koreanFinalWritten: WrittenQuestion[] = [...rubrics, ...practiceAll.filter(q => q.topic !== T9), ...practiceAll.filter(q => q.topic === T9)];

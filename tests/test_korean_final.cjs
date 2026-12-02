@@ -1,4 +1,4 @@
-// 기말고사 · 국어(백은미T): 「춘향전」 · 「봉산 탈춤」 카드 규격, 근거, 학습지 정답 표시와 필기 내용을 확인한다.
+// 기말고사 · 국어(백은미T): 「춘향전」 · 「봉산 탈춤」 · 「우리말과 매체의 변천」 카드 규격, 근거, 학습지 정답 표시와 필기 내용을 확인한다.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -24,15 +24,20 @@ for (const c of cards) {
   assert.match(c.id, /^korean-final-\d{3}$/);
   assert.ok(topics.includes(c.topic), c.id);
   assert.equal(new Set(Object.values(c.answers)).size, 4, c.id);
-  assert.ok(len(c.question) <= 70 && Object.values(c.answers).every(a => len(a) <= 26), `${c.id} size`);
+  // 7.9.0~ 「우리말과 매체의 변천」(중세 국어)은 옛한글 문장 · 뜯어보기 보기가 길어 DB 한도(질문 200자 · 보기 100자)만 지킨다.
+  const medieval = c.topic === '우리말과 매체의 변천';
+  if (medieval) assert.ok(len(c.question) <= 200 && Object.values(c.answers).every(a => len(a) <= 100), `${c.id} size`);
+  else assert.ok(len(c.question) <= 70 && Object.values(c.answers).every(a => len(a) <= 26), `${c.id} size`);
+  assert.ok(!/[①②③④]/.test(c.explanation), `${c.id} explanation must not point at a choice number`);
   assert.ok(c.explanation.length > 16 && /다\.$/.test(c.explanation), c.id);
-  assert.match(c.sourceNote, /^백은미T · (공통국어2 교과서 1(2[89]|3[0-5])쪽|춘향전·봉산 탈춤 학습지 ([1-9]|1[01])쪽|수업 필기)$/, c.id);
+  assert.match(c.sourceNote, /^백은미T · (공통국어2 교과서 1(2[89]|3[0-5])쪽|춘향전·봉산 탈춤 학습지 ([1-9]|1[01])쪽|우리말과 매체의 변천 학습지 (2[7-9]|3[0-7])쪽|수업 필기)$/, c.id);
   assert.ok(!/(위 그림|다음 그림|학습지에서|앞 문제|위 자료|윗글|위 지문|〈보기〉)/.test(c.question), `${c.id} self-contained`);
   // 「뉴욕제과점」식: 카드 위 큰 줄에 구절 한 줄, 질문은 그 구절의 개념을 묻는다.
   if (c.passage) {
     // 지문 세트: 질문이 가리키는 ㉠~㉤은 지문에 있어야 한다.
     for (const mark of c.question.match(/[㉠-㉦]/g) ?? []) assert.ok(c.passage.includes(mark), `${c.id} ${mark} not in passage`);
-  } else assert.ok(c.subject && len(c.subject) <= 90, `${c.id} needs a short quote line`);
+  } else if (medieval) assert.ok(!c.subject || len(c.subject) <= 90, `${c.id} quote line too long`);
+  else assert.ok(c.subject && len(c.subject) <= 90, `${c.id} needs a short quote line`);
 }
 const lessons = conceptsFor('korean-final');
 assert.ok(lessons.length >= 1);
@@ -52,4 +57,12 @@ assert.equal(by('흰 창옷에 관', '차림'), '차림은 위엄, 언청이는 
 assert.equal(by('모가지를 뽑아서', '명령'), '서민에 대한 양반의 횡포');
 assert.equal(by('나랏돈 노랑돈', '계층'), '조선 후기 신흥 상인층');
 assert.equal(by('천지가 뒤집히는', '표현'), '과장 · 설의');
+// 「우리말과 매체의 변천」: 필기 정정(학습지 31쪽 정리본 '비롯 + 옴' → 필기 '비릇 + 옴'), 판단이 갈렸던 항목
+const medievalCards = cards.filter(c => c.topic === '우리말과 매체의 변천');
+assert.ok(medievalCards.length >= 48);
+assert.ok(medievalCards.some(c => c.explanation.includes('비릇 + 옴')) && !medievalCards.some(c => /비롯 ?\+ ?옴/.test(c.explanation)));
+assert.equal(by('이런 젼ᄎᆞ로 어린', '의미 변화 유형'), '의미 이동');
+assert.equal(by('얼굴이며', '같은 유형의 의미 변화'), '놈');                  // 얼굴 · 놈: 의미 축소
+assert.equal(by('새로 스믈여듧', '창제 정신'), '창조 정신');
+assert.ok(written.filter(q => q.topic === '우리말과 매체의 변천').every(q => !/(같은|예는|옳은)/.test(q.question)), 'medieval practice needs no choices');
 console.log(`PASS: 기말 국어 백은미T — 객관식 ${cards.length} (${topics.map(t => `${t} ${cards.filter(c => c.topic === t).length}`).join(', ')}) + 서술형 ${written.filter(q => q.id.startsWith('korean-final-written-')).length} + 연습 ${written.length} · 개념 ${lessons.length}`);
