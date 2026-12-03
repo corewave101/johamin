@@ -23,7 +23,7 @@ import { parkCards, joCards } from './biology-cards';
 import { geneticsCards, geneticsWritten } from './genetics-terms';
 import { parkWritten, joWritten, type WrittenQuestion } from './biology-written';
 interface MenuItem { id: string; name: string; direction: Direction; symbol: string; description: string }
-export interface SubjectDeck extends MenuItem { kind: 'deck'; cards: SwipeCard[]; fullName?: string; writtenQuestions?: WrittenQuestion[]; /** Has 그림 카드: asks for landscape and shows the figure panel. */ figures?: boolean; /** 지문 세트(5.0.0~): 같은 지문 문제를 이어서 내고, 가로 화면에서는 지문을 오른쪽 칸에 띄운다. */ passages?: boolean; /** 실습 화면: 학습 메뉴 맨 앞에 나온다(optics 빛과 렌즈 · polarization 편광 · structure 구조식). 여러 개면 배열. */ lab?: LabKind | LabKind[] }
+export interface SubjectDeck extends MenuItem { kind: 'deck'; cards: SwipeCard[]; fullName?: string; writtenQuestions?: WrittenQuestion[]; /** Has 그림 카드: asks for landscape and shows the figure panel. */ figures?: boolean; /** 지문 세트(5.0.0~): 같은 지문 문제를 이어서 내고, 가로 화면에서는 지문을 오른쪽 칸에 띄운다. */ passages?: boolean; /** 7.10.0~ 원문 준비 안내: 저작권 때문에 작품 원문을 넣지 않은 문제가 있어, 덱에 들어오면 교과서 · 학습지를 준비하라고 한 번 띄운다. */ textNotice?: boolean; /** 실습 화면: 학습 메뉴 맨 앞에 나온다(optics 빛과 렌즈 · polarization 편광 · structure 구조식). 여러 개면 배열. */ lab?: LabKind | LabKind[] }
 export interface SubjectGroup extends MenuItem { kind: 'group'; children: SubjectNode[] }
 export type SubjectNode = SubjectDeck | SubjectGroup;
 export const subjectMenu: SubjectGroup = {
