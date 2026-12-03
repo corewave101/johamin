@@ -1,6 +1,7 @@
 import type { Direction, SwipeCard } from './swipe-cards';
 import type { WrittenQuestion } from './biology-written';
 import { MEDIEVAL_TOPIC, medievalRows } from './korean-final-medieval';
+import { LITERATURE_TOPICS, literatureRows } from './korean-final-literature';
 
 // 기말고사 · 국어(백은미T): Ⅲ. 우리 문학의 어제와 오늘 — (2) 「춘향전」과 「봉산 탈춤」.
 // 근거: 『공통국어2』 교과서 128~135쪽(필기 포함 사진), 「춘향전 · 봉산 탈춤」 학습지 1~6쪽(필기 · 정답 표시 포함),
@@ -8,14 +9,20 @@ import { MEDIEVAL_TOPIC, medievalRows } from './korean-final-medieval';
 // 2차(5.0.0~): 학습지 문제 수준으로 다시 썼다 — 원문 지문(passage)을 주고 표현 · 의도 · 기능 · 사회상을 판단하게 한다.
 //   지문의 [대괄호]는 밑줄 친 부분이다(화면에서 밑줄로 보인다). 1차 카드(korean-final-001~119)는 쓰지 않고, 번호는 120부터 새로 붙였다.
 // ⚠ 카드 id는 만들어지는 순서로 붙는다. 새 카드는 맨 뒤에 붙인다.
-export const NOTE = { tb: (page: number) => `백은미T · 공통국어2 교과서 ${page}쪽`, ws: (page: number) => `백은미T · 춘향전·봉산 탈춤 학습지 ${page}쪽`, md: (page: number) => `백은미T · 우리말과 매체의 변천 학습지 ${page}쪽`, note: '백은미T · 수업 필기' };
+export const NOTE = { tb: (page: number) => `백은미T · 공통국어2 교과서 ${page}쪽`, ws: (page: number) => `백은미T · 춘향전·봉산 탈춤 학습지 ${page}쪽`, md: (page: number) => `백은미T · 우리말과 매체의 변천 학습지 ${page}쪽`, lit: (page: number) => `백은미T · ${page <= 17 ? '흰 바람벽이 있어' : '겨울 나들이'} 학습지 ${page}쪽`, note: '백은미T · 수업 필기' };
 
 const T1 = "잔치 자리와 어사의 한시", T2 = "어사 출두 장면", T3 = "춘향과의 재회와 결말", T4 = "판소리계 소설의 특징과 주제", T5 = "갈래와 재담 구조", T6 = "말뚝이의 재담과 표현", T7 = "양반들의 놀이 — 시조와 파자", T8 = "취발이 장면과 당대 사회상", T9 = MEDIEVAL_TOPIC;
-export const KOREAN_FINAL_TOPICS = [T1, T2, T3, T4, T5, T6, T7, T8, T9];
+export const KOREAN_FINAL_TOPICS: string[] = [T1, T2, T3, T4, T5, T6, T7, T8, T9, ...LITERATURE_TOPICS];
+// 7.9.0~ 새로 붙인 단원(중세 국어 · 문학): 검수받은 문장 길이를 그대로 두고, 목록 표시 앞에서 줄을 바꾼다.
+const NEW_TOPICS: string[] = [T9, ...LITERATURE_TOPICS];
+// 7.10.0~ 목록 표시(ㄱ. · (가) · ㉠) 앞 줄바꿈: ' / '는 줄을 바꾸고, 문장이 끝난 뒤(. ? ! 」 ')') 오는 표시는 새 줄에서 시작한다.
+// '㉠~㉥ 중'처럼 범위를 가리키는 말은 그대로 둔다. 카드의 구절 줄 · 질문은 white-space: pre-line이라 줄바꿈이 보인다.
+const LIST_MARK = /(?<=[.?!」)])\s+(?=(?:\((?:가|나|다|라|마|바)\)|[ㄱㄴㄷㄹㅁㅂ]\.|[㉠㉡㉢㉣㉤㉥])(?!~))/g;
+export const breakLines = (text: string) => text.replaceAll(' / ', '\n').replace(LIST_MARK, '\n');
 
-type Src = { tb: number } | { ws: number } | { md: number } | 'note';
+type Src = { tb: number } | { ws: number } | { md: number } | { lit: number } | 'note';
 type Row = { topic: string; subject?: string; passage?: string; question: string; choices: [string, string, string, string]; explanation: string; src: Src };
-const noteOf = (src: Src) => src === 'note' ? NOTE.note : 'tb' in src ? NOTE.tb(src.tb) : 'md' in src ? NOTE.md(src.md) : NOTE.ws(src.ws);
+const noteOf = (src: Src) => src === 'note' ? NOTE.note : 'tb' in src ? NOTE.tb(src.tb) : 'md' in src ? NOTE.md(src.md) : 'lit' in src ? NOTE.lit(src.lit) : NOTE.ws(src.ws);
 
 // 정답이 choices의 맨 앞이다. 게임이 판마다 네 방향을 섞는다.
 // 지문 세트(5.0.0~): 같은 지문(passage)을 쓰는 카드는 게임에서 한꺼번에, 이 순서대로 나온다. 가로 화면에서는 지문이 오른쪽 칸에 뜬다.
@@ -207,26 +214,38 @@ const rows: Row[] = [
   { topic: T6, passage: P_MALTTUGI, question: "㉢에서 드러나는 양반들의 모습은?", choices: ["변명을 그대로 믿고 따라 말함", "속뜻을 알면서 너그럽게 넘어감", "말뚝이를 엄하게 꾸짖음", "관객에게 말뚝이를 고발함"], explanation: "말뚝이가 담배를 사다 피우라던 말을 '훤화를 금하라'로 둘러대자, 양반들은 그대로 믿고 합창으로 따라 한다. 변명에 속는 양반의 어리석음이 드러난다.", src: { ws: 5 } }, // 287
   { topic: T6, passage: P_MALTTUGI, question: "이 글에 대한 이해로 알맞지 않은 것은?", choices: ["앞 재담의 결과로 다음 재담이 이어짐", "'쉬이'로 음악과 춤을 멈추게 함", "도련님의 행동으로 양반 권위가 무너짐", "극 밖의 악공까지 극에 끌어들임"], explanation: "재담은 '쉬이'로 새로 열리고 춤으로 끝나며, 인과 관계 없이 시리즈처럼 이어진다. 도련님이 형들의 면상을 치는 행동은 양반의 권위를 무너뜨린다.", src: { ws: 5 } }, // 288
   // Ⅱ-(2) 「우리말과 매체의 변천」 — 중세 국어(7.9.0~, korean-final-289부터). 카드 내용은 korean-final-medieval.ts에 있다.
-  ...medievalRows.map(({ subject, question, choices, explanation, page }): Row => ({ topic: T9, ...(subject ? { subject } : {}), question, choices, explanation, src: { md: page } })),
+  ...medievalRows.map(({ subject, passage, question, choices, explanation, page }): Row => ({ topic: T9, ...(subject ? { subject } : {}), ...(passage ? { passage } : {}), question, choices, explanation, src: { md: page } })),
+  // Ⅲ-(3) 「흰 바람벽이 있어」 · Ⅲ-(4) 「겨울 나들이」 · 대단원 어휘(7.10.0~, korean-final-347부터). 카드 내용은 korean-final-literature.ts에 있다.
+  ...literatureRows.map(({ topic, subject, question, choices, explanation, src, page }): Row => ({ topic, ...(subject ? { subject } : {}), question, choices, explanation, src: src === 'tb' ? { tb: page } : { lit: page } })),
 ];
 
 const FIRST_ID = 201;
 const directions: Direction[] = ['up', 'left', 'right', 'down'];
-export const koreanFinalCards: SwipeCard[] = rows.map(({ topic, subject, passage, question, choices, explanation, src }, index) => ({
-  id: `korean-final-${String(FIRST_ID + index).padStart(3, '0')}`,
-  topic, ...(subject ? { subject } : {}), question, ...(passage ? { passage } : {}),
-  answers: Object.fromEntries(directions.map((direction, i) => [direction, choices[i]])) as Record<Direction, string>,
-  correct: 'up' as Direction, explanation, sourceNote: noteOf(src),
-}));
+// 7.10.0~ 새 단원의 긴 자료(150자 넘는 구절 줄: ㄱ~ㄹ 진술 · 비교표 · 감상문)는 카드에 다 안 들어가서 지문 칸으로 옮긴다
+// (가로 화면 오른쪽 칸. 세로 화면에서는 다른 지문 문제처럼 빠진다).
+const DATA_LINE = 150;
+export const koreanFinalCards: SwipeCard[] = rows.map(({ topic, subject, passage, question, choices, explanation, src }, index) => {
+  const fresh = NEW_TOPICS.includes(topic);
+  const data = fresh && subject && Array.from(subject).length > DATA_LINE ? subject : undefined;
+  const text = passage ?? data;
+  return {
+    id: `korean-final-${String(FIRST_ID + index).padStart(3, '0')}`,
+    topic, ...(subject && !data ? { subject: fresh ? breakLines(subject) : subject } : {}),
+    question: fresh ? breakLines(question) : question, ...(text ? { passage: fresh ? breakLines(text) : text } : {}),
+    answers: Object.fromEntries(directions.map((direction, i) => [direction, choices[i]])) as Record<Direction, string>,
+    correct: 'up' as Direction, explanation, sourceNote: noteOf(src),
+  };
+});
 
 // 서술형 채점 카드는 검수를 거친 뒤 다시 넣는다(2차 초안의 서술형은 쓰지 않음).
 const rubrics: WrittenQuestion[] = [];
 
 // 단답형 · 이유 서술 연습(뭉탱이와 같은 방식): 답이 한 낱말 · 구로 떨어지는 카드만 고른다. 지문이 있으면 같이 보여 준다.
 // 7.9.0~ 「우리말과 매체의 변천」: 카드 위 구절(subject)이 있어야 풀리므로 연습 문제 앞에 붙이고, 보기가 있어야 답이 하나로 정해지는 질문(같은 · 예는 · 옳은)은 연습으로 내지 않는다.
-const needsChoices = (card: SwipeCard) => card.topic === T9 && /(같은|예는|옳은)/.test(card.question);
-const lead = (card: SwipeCard) => card.topic === T9 && card.subject ? `${card.subject} — ` : '';
-const writable = (card: SwipeCard) => !card.passage && !needsChoices(card) && !/[–→,·/]/.test(card.answers[card.correct]) && !/(않은|아닌|않는|거리가 먼|알맞은 것|바르게|짝지은|묶은)/.test(card.question);
+// 7.10.0~ 문학 단원도 같다. 구절 줄이 긴 카드(자료형)는 연습 문제가 200자를 넘지 않게 뺀다.
+const needsChoices = (card: SwipeCard) => NEW_TOPICS.includes(card.topic) && /(같은|예는|옳은)/.test(card.question);
+const lead = (card: SwipeCard) => NEW_TOPICS.includes(card.topic) && card.subject ? `${card.subject} — ` : '';
+const writable = (card: SwipeCard) => !card.passage && !needsChoices(card) && Array.from(lead(card) + card.question).length <= 160 && !/[–→,·/]/.test(card.answers[card.correct]) && !/(않은|아닌|않는|거리가 먼|알맞은 것|바르게|짝지은|묶은)/.test(card.question);
 const practiceOf = (card: SwipeCard, kind: 'short' | 'written'): WrittenQuestion => {
   const answer = card.answers[card.correct];
   const passage = card.passage ? { passage: card.passage } : {};
@@ -240,4 +259,5 @@ const shortable = (card: SwipeCard) => { const a = card.answers[card.correct]; r
 export const koreanFinalPractice = { short: practiceCards.filter(shortable).map(card => practiceOf(card, 'short')), written: practiceCards.map(card => practiceOf(card, 'written')) };
 // 새 단원의 연습 문제는 뒤에 붙인다 — 이미 DB에 있는 연습 문제의 순서(sort)가 밀리지 않게.
 const practiceAll = [...koreanFinalPractice.short, ...koreanFinalPractice.written];
-export const koreanFinalWritten: WrittenQuestion[] = [...rubrics, ...practiceAll.filter(q => q.topic !== T9), ...practiceAll.filter(q => q.topic === T9)];
+const LIT: string[] = [...LITERATURE_TOPICS];
+export const koreanFinalWritten: WrittenQuestion[] = [...rubrics, ...practiceAll.filter(q => !NEW_TOPICS.includes(q.topic)), ...practiceAll.filter(q => q.topic === T9), ...practiceAll.filter(q => LIT.includes(q.topic))];
