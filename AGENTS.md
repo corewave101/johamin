@@ -42,6 +42,7 @@
 | `data/` | 코드에 들어 있는 카드(번들). `swipe-subjects.ts`가 과목·덱 목록 |
 | `db/` | DB 표 정의와 카드 사본(`cards.json`, `seed.sql`) |
 | `scripts/export-cards.cjs` | `data/*.ts` → `db/cards.json`·`db/seed.sql` 생성 |
+| `dev/` · `scripts/shots.py` | 개발용 미리보기(로그인 없이 화면) · 기기 크기별 스크린샷. 사이트에는 안 나간다 |
 | `tests/test_*.cjs` | 테스트. 전부 통과해야 합칠 수 있다 |
 | `docs/` | 기능별 설명(예: `park-vocabulary.md`). 큰 기능의 코드 안내는 `physics-castle.md` · `elice.md` · `lotte.md` — 그 기능을 고칠 때만 읽는다 |
 
@@ -73,6 +74,8 @@ for t in tests/test_*.cjs; do node "$t" || break; done
 npm run build          # 타입 검사(tsc) + 빌드
 ```
 - 화면을 바꿨으면 **PC 크기(1440×900)와 폰 크기(390×844) 둘 다** 직접 눌러 본다. 방향키·스와이프·탭이 모두 되는지도.
+- **로그인 없이 화면 보기(개발용):** `npm run dev` 뒤 `http://127.0.0.1:5175/dev/game.html` — `?deck=덱id`(그 덱 문제 화면, 번들 카드), `?n=10`(앞 10장), `?screen=menu`(과목 메뉴). 개발 서버에서만 열리고 빌드에는 안 들어간다(`tests/test_dev_preview.cjs`). 개발용 페이지를 `public/`에 두지 않는다(사이트에 나간다).
+- **스크린샷 한 번에:** `python3 scripts/shots.py`(기본: 패드 가로 · 패드 세로 · 폰) → `artifacts/shots/`. `--deck` · `--sizes pad,pc` · `--answer 4`(4장 맞힌 뒤) · `--click .swipe-exit`(누른 뒤) · `--screen menu`. 크기마다 **고정 버튼 · 칩 · 보기 · 카드끼리 겹치는 곳**과 이 사이트 파일 오류를 글로 알려 주고, 전부 모은 `sheet.png` 한 장을 만든다. AI는 낱장 대신 `sheet.png` 한 장만 열어 본다(이미지는 사용량이 크다). Python playwright가 필요하다(Claude 작업 환경에는 있다).
 
 ### 2-4. PR → 합치기
 ```bash
@@ -211,6 +214,7 @@ DB와 테스트가 검사하는 것(어기면 저장·합치기가 막힌다):
 ```bash
 npm ci                                   # 의존성 설치
 npm run dev                              # 로컬 실행 (http://127.0.0.1:5175)
+python3 scripts/shots.py                 # 화면 스크린샷(패드 가로 · 세로 · 폰) + 겹침 검사 → artifacts/shots/
 for t in tests/test_*.cjs; do node "$t" || break; done   # 테스트 전부
 npm run build                            # 타입 검사 + 빌드
 node scripts/export-cards.cjs            # 카드 → db/cards.json, db/seed.sql
