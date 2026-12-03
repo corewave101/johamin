@@ -102,13 +102,14 @@ export default function MenuCard({ topic, subject, question, up, left, right, on
   </main>;
 }
 
-/** Esc goes back one step. Listens before the subject picker so it does not jump all the way out. */
+/** Esc goes back one step. Listens before the subject picker so it does not jump all the way out.
+ *  문제 화면(`in-game`)에서는 SwipeGame이 Esc를 맡는다(나가기 확인창, 7.9.1~). */
 export function useEscape(onEscape: () => void) {
   const latest = useRef(onEscape);
   latest.current = onEscape;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || modalOpen()) return;
+      if (event.key !== 'Escape' || modalOpen() || document.documentElement.classList.contains('in-game')) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) latest.current();
