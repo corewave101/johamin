@@ -90,10 +90,12 @@
   -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 12px 24px -12px rgba(0, 0, 0, .55); }
 .card-topic { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 700; color: #f6c37f; }
-.card-subject { margin-bottom: 2px; font-size: 25px; font-weight: 800; line-height: 1.3; color: #ffe3b0; overflow-wrap: anywhere; }
+.card-subject { margin-bottom: 2px; font-size: 25px; font-weight: 800; line-height: 1.3; color: #ffe3b0; overflow-wrap: anywhere; white-space: pre-line; }
 .card-subject[data-length="medium"] { font-size: 20px; line-height: 1.32; }
 .card-subject[data-length="long"] { margin-bottom: 6px; font-size: 17px; font-weight: 700; line-height: 1.38; overflow-wrap: break-word; }
-.swipe-question h2 { font-size: 20px; font-weight: 700; line-height: 1.42; letter-spacing: -.5px; word-break: keep-all; overflow-wrap: anywhere; }
+/* 7.10.0~: 자료가 긴 구절 줄(ㄱ~ㄹ 진술 · 비교표 · 감상문)은 본문처럼 작게, 왼쪽 정렬로. */
+.card-subject[data-length="xlong"] { margin-bottom: 8px; font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: -.2px; text-align: left; word-break: keep-all; overflow-wrap: break-word; }
+.swipe-question h2 { font-size: 20px; font-weight: 700; line-height: 1.42; letter-spacing: -.5px; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
 .swipe-question h2[data-length="medium"] { font-size: 19px; }
 .swipe-question h2[data-length="long"] { font-size: 17px; }
 /* 7.5.0~: 긴 질문(계산 · 그림 문제)은 카드 안에 다 들어가게 더 줄인다. */
@@ -226,6 +228,7 @@
   .card-subject { font-size: 21px; }
   .card-subject[data-length="medium"] { font-size: 17.5px; }
   .card-subject[data-length="long"] { font-size: 15px; }
+  .card-subject[data-length="xlong"] { font-size: 12.5px; }
   .swipe-question h2 { font-size: 17.5px; }
   .swipe-question h2[data-length="medium"] { font-size: 16.5px; }
   .swipe-question h2[data-length="long"] { font-size: 15.5px; }
@@ -691,6 +694,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 @keyframes rotate-phone { 0%, 25% { transform: rotate(0); } 55%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @keyframes rotate-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rotate-notice, .rotate-notice-phone { animation: none; } .rotate-notice-phone { transform: rotate(-90deg); } }
+/* 7.10.0~ 원문 준비 안내(textNotice): 가로 안내와 같은 검은 화면에 펼친 책. */
+.textbook-notice-book { display: flex; gap: 3px; }
+.textbook-notice-book i { width: 32px; height: 44px; border: 3px solid #f4efe6; border-radius: 9px 3px 3px 9px; }
+.textbook-notice-book i + i { border-radius: 3px 9px 9px 3px; }
 
 /* 로그인 (3.11.0): the same laminated card, with the action under it. */
 .login-board { display: grid; justify-items: center; gap: 34px; margin-top: 26px; }
