@@ -1,0 +1,7 @@
+# 롯데 페이지(`/johamin/lotte/`) — 코드 안내
+
+> AGENTS.md에서 옮겨 온 상세 설명이다(내용 그대로). 이 기능을 고칠 때 끝까지 읽고, 코드가 바뀌면 이 문서도 같은 PR에서 고친다.
+
+`/johamin/lotte/`(4.6.0~)는 **원중이레츠고** 롯데 페이지: 메뉴는 `data/lotte-subjects.ts`의 `lotteMenu`(덱 `lotte-giants`), 상단 이름은 `BRAND`(`lib/exam.ts`)가 페이지마다 고른다. 롯데가 아닌 페이지의 **메인 화면**(과목 메뉴 첫 화면 · 정보 문제 목록, `lib/home-screen.ts`의 `useHomeScreen`이 `<html>`에 `at-home`을 붙임)에서만 오른쪽 아래 구석에 로고(`components/swipe/LottePeek.tsx`, `lotte.css`, 그림은 `public/lotte/`)가 삐쭉 나와 있고(과목 · 문제 · 이동 메뉴 안에서는 숨음), 누르면 가운데로 날아와 반짝 · 펑펑 한 뒤 롯데 페이지로 간다. 롯데 페이지는 **롯데의 가호**(4.7.0~, `lib/theme.ts`의 kind `'lotte'`)로 고정된다: 다른 가호로 바꿀 수 없고 저장도 안 해서 다른 페이지의 가호는 그대로다. 배경은 캔버스 야구장(`components/swipe/LotteStadium.tsx`), 모습은 전부 `components/swipe/lotte-theme.css`(`:root[data-theme="lotte"]`에만 건다). 플레이리스트(`LotteRadio.tsx`, `lib/lotte-music.ts`)는 사람이 고른 음악 파일을 **그 기기의 IndexedDB에만** 저장해 끝없이 이어 튼다. 4.7.1부터 가호 파일처럼 **플리 파일**(`johamin-lotte-playlist-날짜.json`, 곡이 base64로 들어 있음)로 저장 · 불러오기가 된다(`playlistToJson`·`importPlaylist`).
+
+**음원(mp3 등)은 저작권 때문에 저장소 · `public/`에 넣지 않는다**(`tests/test_lotte.cjs`가 막는다). 롯데 문제(4.8.0~)는 `data/lotte-cards.ts`(덱 `lotte-giants`, id `lotte-giants-001`…, DB에도 있음): 단원 이름이 `찐팬`으로 시작하면 찐팬 난이도, 근거는 위키백과 문서·기사 이름과 날짜. 시즌 ‘순위’는 포스트시즌을 뺀 정규시즌 기준으로만 묻는다(위키 표의 순위는 최종 순위라 1992년이 1위로 나온다). 롯데 페이지에서 정답을 맞히면 `SwipeGame`이 보내는 `johamin:answer` 신호를 `LotteNeon`이 받아 빨강·파랑 네온 문구(`lib/lotte-neon.ts`, 4.8.1~ 부산 사투리: 5연속 “축하할 일이 있어서 축하드립니다”, 틀리면 `WONJUNG_CHANCE` 30%로 원중이 갑툭튀 “뭐라노”)를 띄운다.
