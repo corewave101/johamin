@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { swipeCards, type Direction, type SwipeCard } from '../../data/swipe-cards';
 import { answerView, onAnswerViewChange } from '../../lib/answer-view';
 import { arrows, directionOf, directions, isTyping, keyDirections, SWIPE_DISTANCE } from '../../lib/directions';
@@ -10,7 +11,7 @@ import { customScareForAnswer, newCustomTracker } from '../../lib/custom-scares'
 import { getTheme } from '../../lib/theme';
 import { answerCard, getStats, newGame, type AnswerChoice, type Attempt } from '../../lib/swipe-game';
 import LaminatedCard from './LaminatedCard';
-import StreakFlame from './StreakFlame';
+import StreakFlame, { FlameSvg, flameStyle } from './StreakFlame';
 import { modalOpen } from './MenuCard';
 import { PassageText, passageLabels } from './Passage';
 import QuestionText from './QuestionText';
@@ -41,8 +42,28 @@ function BackFace({ attempt }: { attempt: Attempt }) {
   </>;
 }
 
-type Zone = { left: number; top: number; right: number; bottom: number };
-const inside = (z: Zone | undefined, x: number, y: number) => Boolean(z && x >= z.left && x <= z.right && y >= z.top && y <= z.bottom);
+/** 나가기(7.9.1~): 오른쪽 위 빨간 네온 버튼 → "진짜요? 진짜 나가신다구요?" 확인창. 카드를 끌어 놓는 점선 칸은 없앴다
+ *  (아래로 넘길 때 손가락이 그 칸에 떨어져서 문제를 풀다 튕겨 나가곤 했다). */
+function ExitConfirm({ streak, best, mastered, total, attempts, onStay, onLeave }: { streak: number; best: number; mastered: number; total: number; attempts: number; onStay: () => void; onLeave: () => void }) {
+  const stay = useRef<HTMLButtonElement>(null);
+  useEffect(() => { stay.current?.focus(); }, []);
+  const note = streak ? `연속 정답 ${streak}개, 여기서 끊겨요.` : attempts ? `이번 판 ${mastered} / ${total}장 맞혔어요.` : '아직 한 문제도 안 풀었어요.';
+  // body에 바로 띄운다: 문제 화면(main) 밖에 있는 가호 · 설정 버튼보다 위에 덮이게.
+  return createPortal(<div className="exit-confirm" onPointerDown={event => { if (event.target === event.currentTarget) onStay(); }}>
+    <section className="exit-confirm-box glass" role="alertdialog" aria-modal="true" aria-labelledby="exit-confirm-title" aria-describedby="exit-confirm-note">
+      <div className={`exit-confirm-streak ${streak ? 'is-lit' : 'is-cool'}`} style={flameStyle(streak)} aria-label={`연속 정답 ${streak}회`}>
+        <FlameSvg /><strong>{streak}</strong><span>연속 정답{best > streak ? ` · 이번 판 최고 ${best}` : ''}</span>
+      </div>
+      <h2 id="exit-confirm-title">진짜요? 진짜 나가신다구요?</h2>
+      <p id="exit-confirm-note">{note}</p>
+      <div className="exit-confirm-actions">
+        <button ref={stay} type="button" className="exit-stay" onClick={onStay}>계속 풀래요</button>
+        <button type="button" className="exit-leave" onClick={onLeave}>나갈래요</button>
+      </div>
+    </section>
+  </div>, document.body);
+}
+
 /** 문제 화면은 스크롤 없이 한 화면에 다 들어간다(5.0.0~): 보드가 남는 높이에 맞춰 작아진다(--fit, 카드 크기 설정보다 크지 않게). */
 const MIN_FIT = 0.55;
 
@@ -60,11 +81,12 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
   const dragRef = useRef<Offset>({ x: 0, y: 0 });
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const flightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // 처음으로 돌아가기(5.0.0~): 카드 반대편의 점선 칸으로 카드를 끌어다 놓거나 그 칸을 누르면 카드 패로 돌아간다.
-  const zoneRef = useRef<HTMLButtonElement>(null);
-  const [overZone, setOverZone] = useState(false);
-  const zoneRect = () => zoneRef.current?.getBoundingClientRect() ?? undefined;
-  const goHomeZone = useCallback(() => { deck.current.onBack?.(); }, []);
+  // 나가기(7.9.1~): 판이 끝났으면 바로 나가고, 푸는 중이면 확인창을 띄운다. Esc도 같은 길.
+  const exitRef = useRef<HTMLButtonElement>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const confirmRef = useRef(false);
+  confirmRef.current = confirmExit;
+  const [round, setRound] = useState(0); // 한 판 더 → 나가기 네온이 다시 켜진다
   const mainRef = useRef<HTMLElement>(null);
   const boardRef = useRef<HTMLElement>(null);
   const card = game.queue[0];
@@ -215,7 +237,39 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
     moveCard({ x: 0, y: 0 });
     clearTimeout(flightTimer.current);
     started.current = performance.now();
+    setRound(r => r + 1);
   };
+  const askExit = useCallback(() => {
+    const leave = deck.current.onBack;
+    if (!leave) return;
+    if (!gameRef.current.queue.length) { leave(); return; }
+    pointer.current = null;
+    backPointer.current = null;
+    dragRef.current = { x: 0, y: 0 };
+    setDrag({ x: 0, y: 0 });
+    backDragRef.current = { x: 0, y: 0 };
+    setBackDrag({ x: 0, y: 0 });
+    setConfirmExit(true);
+  }, []);
+  const stayHere = useCallback(() => {
+    setConfirmExit(false);
+    requestAnimationFrame(() => exitRef.current?.focus({ preventScroll: true }));
+  }, []);
+  // Esc: 확인창이 떠 있으면 닫고(계속 풀기), 아니면 확인창을 띄운다. 과목 메뉴 · 학습 메뉴의 Esc(뒤로)보다 먼저 받는다.
+  const canLeave = Boolean(onBack);
+  useEffect(() => {
+    if (!canLeave) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (!confirmRef.current && modalOpen()) return; // 설정 · 업데이트 기록 같은 다른 창은 스스로 닫는다
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      if (confirmRef.current) stayHere(); else askExit();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [canLeave, askExit, stayHere]);
   const press = (event: PointerEvent<HTMLElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -224,18 +278,15 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
   const move = (event: PointerEvent<HTMLElement>) => {
     if (!pointer.current || event.pointerId !== pointer.current.id) return;
     moveCard({ x: event.clientX - pointer.current.x, y: event.clientY - pointer.current.y });
-    setOverZone(inside(zoneRect(), event.clientX, event.clientY));
   };
   const release = (event: PointerEvent<HTMLElement>) => {
     if (!pointer.current || event.pointerId !== pointer.current.id) return;
     const x = event.clientX - pointer.current.x, y = event.clientY - pointer.current.y;
     pointer.current = null;
-    setOverZone(false);
-    if (inside(zoneRect(), event.clientX, event.clientY)) { moveCard({ x: 0, y: 0 }); goHomeZone(); return; }
     if (Math.hypot(x, y) >= SWIPE_DISTANCE) { dragRef.current = { x, y }; choose(directionOf(x, y)); }
     else moveCard({ x: 0, y: 0 });
   };
-  const cancel = () => { pointer.current = null; setOverZone(false); moveCard({ x: 0, y: 0 }); };
+  const cancel = () => { pointer.current = null; moveCard({ x: 0, y: 0 }); };
 
   // 문제 화면 동안 <html>에 in-game을 붙여 페이지 스크롤을 잠그고(정보 · 실습 화면은 해당 없음), 위쪽 막대 자리를 바꾼다.
   useEffect(() => {
@@ -251,9 +302,7 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
     const natural = board.getBoundingClientRect().height / zoom;
     // 보드는 남는 칸 가운데에 놓이므로(margin auto), 위 기준은 보드 자신이 아니라 바로 위 요소(진행 막대 · 지문)의 아래쪽이다.
     const above = board.previousElementSibling?.getBoundingClientRect().bottom ?? main.getBoundingClientRect().top;
-    const zone = zoneRef.current;
-    const zoneInFlow = zone && getComputedStyle(zone).position !== 'fixed';
-    const below = (zoneInFlow ? zone.getBoundingClientRect().height + 10 : 0) + parseFloat(getComputedStyle(main).paddingBottom || '0') + 8;
+    const below = parseFloat(getComputedStyle(main).paddingBottom || '0') + 8;
     const room = window.innerHeight - above - 8 - below;
     if (natural > 0) main.style.setProperty('--fit', String(Math.max(MIN_FIT, room / natural).toFixed(3)));
   }, []);
@@ -275,9 +324,10 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
   const setCards = sidePassage ? cards.filter(c => c.passage === sidePassage) : [];
   const setIndex = setCards.findIndex(c => c.id === readingCard?.id) + 1;
   const panelKind = cards.some(c => c.figure) ? '그림' : '지문';
-  const zoneQuiet = game.attempts.length > 0;
-  return <main ref={mainRef} className={`swipe-app is-locked ${onBack ? 'swipe-study' : ''} ${figurePanel ? 'has-figures' : ''}`}>
+  return <main ref={mainRef} className={`swipe-app is-locked ${onBack ? 'swipe-study has-exit' : ''} ${figurePanel ? 'has-figures' : ''}`}>
     <StreakFlame streak={game.streak} />
+    {/* 나가기(7.9.1~): 오른쪽 위. 들어오면 빨간 네온으로 번쩍 켜졌다가 3초 뒤 픽 꺼져서 어둡게 남는다(app/swipe.css). */}
+    {onBack && <button ref={exitRef} key={`exit-${round}`} type="button" className="swipe-exit" onClick={askExit} aria-haspopup="dialog" aria-label={`나가기 (${backLabel.replace(/^←\s*/, '')})`}><span>나가기</span></button>}
     <div className={`swipe-game ${readingCard?.passage && !sidePassage ? 'has-passage' : ''} ${finished ? 'is-finished' : ''}`}>
       <div className="swipe-main">
       {/* 5.0.0~: 문제 화면에는 제목 · 과목 이름 · 돌아가기 버튼 없이 진행 막대만(과목 이름은 화면 읽기용으로만). */}
@@ -320,11 +370,10 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
           {back && last && <article key={`back-${back.id}`} className={`swipe-card swipe-back from-${back.from} back-${toneOf(last)} ${backPointer.current ? 'is-dragging' : ''}`} aria-label="해설 카드"
             style={{ '--tx': `calc(${backDrag.x}px / var(--board-zoom, 1))`, '--ty': `calc(${backDrag.y}px / var(--board-zoom, 1))`, '--rot': `${backDrag.x / 22}deg` } as CSSProperties}
             onPointerDown={event => { if (!event.isPrimary || event.button !== 0) return; backPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
-            onPointerMove={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; moveBack({ x: event.clientX - b.x, y: event.clientY - b.y }); setOverZone(inside(zoneRect(), event.clientX, event.clientY)); }}
-            onPointerUp={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; const x = event.clientX - b.x, y = event.clientY - b.y; backPointer.current = null; setOverZone(false);
-              if (inside(zoneRect(), event.clientX, event.clientY)) { moveBack({ x: 0, y: 0 }); goHomeZone(); return; }
+            onPointerMove={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; moveBack({ x: event.clientX - b.x, y: event.clientY - b.y }); }}
+            onPointerUp={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; const x = event.clientX - b.x, y = event.clientY - b.y; backPointer.current = null;
               if (Math.hypot(x, y) >= SWIPE_DISTANCE) { backDragRef.current = { x, y }; throwBack(directionOf(x, y)); } else moveBack({ x: 0, y: 0 }); }}
-            onPointerCancel={() => { backPointer.current = null; setOverZone(false); moveBack({ x: 0, y: 0 }); }}>
+            onPointerCancel={() => { backPointer.current = null; moveBack({ x: 0, y: 0 }); }}>
             <BackFace attempt={last} />
           </article>}
           {thrown && <article key={`thrown-${thrown.id}`} aria-hidden="true" className={`swipe-card swipe-back back-${toneOf(thrown.attempt)} swipe-flying fly-${thrown.dir}`}
@@ -333,9 +382,6 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
           </article>}
         </div>
       </section>}
-      {onBack && <button ref={zoneRef} type="button" className={`swipe-home-zone ${zoneQuiet ? 'is-quiet' : ''} ${overZone ? 'is-over' : ''}`} onClick={onBack} aria-label={`처음으로 돌아가기 (${backLabel.replace(/^←\s*/, '')})`}>
-        <span>{overZone ? '놓으면 처음으로 돌아가요' : zoneQuiet ? '처음으로' : '여기로 드래그하면 처음으로 돌아가요'}</span>
-      </button>}
       </div>
       <section className={`swipe-feedback glass ${tone}`} aria-label="결과창" aria-live="polite" aria-atomic="true">
         {last && <div className="swipe-feedback-face" key={game.attempts.length}>
@@ -361,5 +407,6 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
         <footer>{setCards.length > 1 && <b>이 지문 문제 {Math.max(setIndex, 1)} / {setCards.length}</b>}<span>{readingCard?.sourceNote}</span></footer>
       </article>}
     </aside>}
+    {confirmExit && onBack && <ExitConfirm streak={game.streak} best={game.bestStreak} mastered={game.mastered.length} total={cards.length} attempts={game.attempts.length} onStay={stayHere} onLeave={onBack} />}
   </main>;
 }

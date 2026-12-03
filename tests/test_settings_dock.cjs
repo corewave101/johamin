@@ -41,13 +41,18 @@ const dock = fs.readFileSync('components/swipe/SettingsDock.tsx', 'utf8');
 for (const label of ['소리', '답 가리기', '카드 크기', '갑툭튀', '롯데 로고', '<AppStatus />']) assert.ok(dock.includes(label), label);
 assert.ok(dock.includes('role="dialog" aria-modal="true"'), '열려 있는 동안 카드가 방향키에 반응하지 않게');
 
-// 문제 화면: 모름 · 답 가리기 버튼 · 제목 · 돌아가기 버튼이 없고, 점선 칸으로 돌아간다.
+// 문제 화면: 모름 · 답 가리기 버튼 · 제목 · 돌아가기 버튼이 없다. 나가기는 오른쪽 위 네온 버튼 → 확인창(7.9.1~).
 const game = fs.readFileSync('components/swipe/SwipeGame.tsx', 'utf8');
 assert.ok(!game.includes("choose('unknown')") && !game.includes("'Space' ? 'unknown'"), '모름 완전히 삭제');
 assert.ok(!game.includes('answer-view-toggle') && !game.includes('swipe-heading') && !game.includes('BRAND'));
-assert.ok(game.includes('여기로 드래그하면 처음으로 돌아가요') && game.includes('swipe-home-zone'));
+// 7.9.1: 점선 칸(카드를 끌어 놓으면 나가기)은 아래로 넘길 때 손가락이 떨어져 튕겨 나가서 없앴다.
+assert.ok(!game.includes('swipe-home-zone') && !game.includes('goHomeZone'), '카드를 끌어 놓아 나가는 칸 없음');
+assert.ok(game.includes('className="swipe-exit"') && game.includes('진짜요? 진짜 나가신다구요?') && game.includes('role="alertdialog" aria-modal="true"'), '나가기 → 확인창');
+assert.ok(game.includes('<FlameSvg />') && game.includes('if (!gameRef.current.queue.length) { leave(); return; }'), '확인창에 연속 정답, 다 푼 판은 바로 나감');
 assert.ok(game.includes("classList.add('in-game')") && game.includes("'--fit'"));
 const css = fs.readFileSync('app/swipe.css', 'utf8');
 assert.ok(css.includes(':root.in-game, :root.in-game body { height: 100%; overflow: hidden;'), '문제 화면은 스크롤 잠금');
+assert.ok(css.includes('@keyframes exit-neon') && css.includes('91.5%, 100% { --on: 0; }') && !css.includes('.swipe-home-zone'), '나가기 네온: 켜졌다가 꺼져서 어둡게');
+assert.ok(fs.readFileSync('components/swipe/MenuCard.tsx', 'utf8').includes("classList.contains('in-game')"), '문제 화면의 Esc는 SwipeGame이 맡는다');
 assert.ok(css.includes('calc(var(--fy) - 75vh)') && css.includes('.swipe-back.from-down { --by: 55%; }'), '위아래 넘김 · 해설 카드 동작');
-console.log('PASS: 설정(≡) 버튼, 갑툭튀 · 롯데 로고 끄기, 모름 삭제, 처음으로 칸, 한 화면 고정.');
+console.log('PASS: 설정(≡) 버튼, 갑툭튀 · 롯데 로고 끄기, 모름 삭제, 나가기 네온 · 확인창, 한 화면 고정.');
