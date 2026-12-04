@@ -4,6 +4,9 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100svh; background: #c9a87a; color: #2b2118; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
 button, input, textarea, select { font: inherit; color: inherit; }
+/* 옛한글(첫가끝 자모)이 든 글은 글자 간격 0(7.10.2~): Safari는 자모마다 간격을 넣어 아래아 · 받침이 옆으로 밀린다.
+   data-yet은 lib/old-hangul.ts가 그 글을 바로 품은 요소에 붙인다. 카드 글자 간격 규칙보다 이겨야 해서 !important. */
+[data-yet] { letter-spacing: 0 !important; }
 button { cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button:disabled { cursor: default; }
 kbd { font: inherit; }

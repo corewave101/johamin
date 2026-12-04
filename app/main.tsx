@@ -24,6 +24,7 @@ import SettingsDock from '../components/swipe/SettingsDock';
 import UpdateLog from '../components/swipe/UpdateLog';
 import { trackPromise } from '../lib/boot';
 import { isElice, isLotte } from '../lib/exam';
+import { guardOldHangulSpacing } from '../lib/old-hangul';
 import './globals.css';
 import './scene.css';
 import './swipe.css';
@@ -57,6 +58,8 @@ function IntroHost() {
   return <Intro key={run} />;
 }
 
+// 옛한글이 든 글은 글자 간격 0(Safari가 자모 사이를 벌려 글자가 깨짐, lib/old-hangul.ts).
+guardOldHangulSpacing();
 createRoot(document.getElementById('root')!).render(<>
   <Backdrop />
   {/* 5.0.0~: 소리 · 크기 · 답 가리기 · 갑툭튀 · 롯데 로고 · 업데이트 확인은 떠 있는 설정(≡) 버튼 안에 모았다. */}

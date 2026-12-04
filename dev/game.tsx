@@ -2,6 +2,8 @@
  * 개발용 미리보기(로그인 없이 화면 확인). `npm run dev` 뒤 http://127.0.0.1:5175/dev/game.html
  *   ?deck=<덱 id>   그 덱의 문제 화면(번들 카드, DB 안 읽음). 없으면 샘플 덱. 예: ?deck=biology-jo-bulk
  *   ?n=<수>         카드 앞에서부터 n장만
+ *   ?only=figure    그림 카드만 · ?only=passage 지문 카드만 (그림 칸 · 지문 칸 확인용)
+ *   ?topic=<단원>   그 단원 카드만 (예: ?deck=korean-final&topic=우리말과 매체의 변천)
  *   ?screen=menu    과목 메뉴(기말) 처음 화면
  * 빌드는 index.html만 묶어서 이 페이지는 사이트에 안 나간다. 스크린샷은 scripts/shots.py.
  */
@@ -31,6 +33,7 @@ import SwipeGame from '../components/swipe/SwipeGame';
 import { swipeCards } from '../data/swipe-cards';
 import { finalMenu } from '../data/final-subjects';
 import { subjectMenu, type SubjectDeck, type SubjectGroup } from '../data/swipe-subjects';
+import { guardOldHangulSpacing } from '../lib/old-hangul';
 
 const flatten = (group: SubjectGroup): SubjectDeck[] => group.children.flatMap(node => node.kind === 'group' ? flatten(node) : node.kind === 'deck' ? [node] : []);
 const params = new URLSearchParams(location.search);
@@ -42,6 +45,11 @@ const portrait = innerHeight > innerWidth;
 const panelDeck = Boolean(deck && (deck.figures || deck.passages));
 let cards = deck ? deck.cards : swipeCards;
 if (deck && panelDeck && portrait) cards = cards.filter(card => !card.figure && !(deck.passages && card.passage));
+const only = params.get('only');
+if (only === 'figure') cards = cards.filter(card => card.figure);
+if (only === 'passage') cards = cards.filter(card => card.passage);
+const topic = params.get('topic');
+if (topic) cards = cards.filter(card => card.topic === topic);
 const n = Number(params.get('n'));
 if (n > 0) cards = cards.slice(0, n);
 // 스크립트(scripts/shots.py)가 정답을 찾아 연속 정답 화면을 만들 수 있게.
@@ -57,6 +65,7 @@ function Game() {
     onBack={() => setLeft(true)} backLabel="← 학습 메뉴" figurePanel={panelDeck && !portrait} />;
 }
 
+guardOldHangulSpacing();
 createRoot(document.getElementById('root')!).render(<>
   <Backdrop />
   <BlessingToggle />

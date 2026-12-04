@@ -20,6 +20,8 @@ from pathlib import Path
 SIZES = {
     'pad': (1180, 820), 'pad-port': (820, 1180), 'phone': (390, 844),
     'phone-land': (844, 390), 'pc': (1440, 900),
+    # 4:3 패드(아이패드 9세대 · 에어 13 · 프로 12.9/13 · 미니 가로). Safari 주소창이 있으면 높이가 더 줄어든다.
+    'pad43': (1080, 810), 'pad43-port': (810, 1080), 'pad13': (1366, 1024), 'pad-old': (1024, 768), 'mini': (1133, 744),
 }
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 5175
@@ -70,6 +72,7 @@ def main():
     ap.add_argument('--deck', help='덱 id (없으면 샘플 덱)')
     ap.add_argument('--screen', choices=['game', 'menu'], default='game')
     ap.add_argument('--n', type=int, help='카드 앞에서부터 n장만')
+    ap.add_argument('--only', choices=['figure', 'passage'], help='그림 카드만 / 지문 카드만')
     ap.add_argument('--sizes', default='pad,pad-port,phone', help='쉼표로: ' + ', '.join(SIZES))
     ap.add_argument('--wait', type=float, default=1.0, help='들어온 뒤 찍기까지 기다리는 초')
     ap.add_argument('--answer', type=int, default=0, help='먼저 n장을 맞히고 찍기(연속 정답 화면)')
@@ -84,6 +87,7 @@ def main():
     query = [f'screen={args.screen}'] if args.screen == 'menu' else []
     if args.deck: query.append(f'deck={args.deck}')
     if args.n: query.append(f'n={args.n}')
+    if args.only: query.append(f'only={args.only}')
     url = f'http://127.0.0.1:{PORT}/dev/game.html' + ('?' + '&'.join(query) if query else '')
 
     vite = None
