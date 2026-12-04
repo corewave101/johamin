@@ -74,8 +74,8 @@ for t in tests/test_*.cjs; do node "$t" || break; done
 npm run build          # 타입 검사(tsc) + 빌드
 ```
 - 화면을 바꿨으면 **PC 크기(1440×900)와 폰 크기(390×844) 둘 다** 직접 눌러 본다. 방향키·스와이프·탭이 모두 되는지도.
-- **로그인 없이 화면 보기(개발용):** `npm run dev` 뒤 `http://127.0.0.1:5175/dev/game.html` — `?deck=덱id`(그 덱 문제 화면, 번들 카드), `?n=10`(앞 10장), `?screen=menu`(과목 메뉴). 개발 서버에서만 열리고 빌드에는 안 들어간다(`tests/test_dev_preview.cjs`). 개발용 페이지를 `public/`에 두지 않는다(사이트에 나간다).
-- **스크린샷 한 번에:** `python3 scripts/shots.py`(기본: 패드 가로 · 패드 세로 · 폰) → `artifacts/shots/`. `--deck` · `--sizes pad,pc` · `--answer 4`(4장 맞힌 뒤) · `--click .swipe-exit`(누른 뒤) · `--screen menu`. 크기마다 **고정 버튼 · 칩 · 보기 · 카드끼리 겹치는 곳**과 이 사이트 파일 오류를 글로 알려 주고, 전부 모은 `sheet.png` 한 장을 만든다. AI는 낱장 대신 `sheet.png` 한 장만 열어 본다(이미지는 사용량이 크다). Python playwright가 필요하다(Claude 작업 환경에는 있다).
+- **로그인 없이 화면 보기(개발용):** `npm run dev` 뒤 `http://127.0.0.1:5175/dev/game.html` — `?deck=덱id`(그 덱 문제 화면, 번들 카드), `?n=10`(앞 10장), `?only=figure` · `?only=passage`(그림 · 지문 카드만), `?screen=menu`(과목 메뉴). 개발 서버에서만 열리고 빌드에는 안 들어간다(`tests/test_dev_preview.cjs`). 개발용 페이지를 `public/`에 두지 않는다(사이트에 나간다).
+- **스크린샷 한 번에:** `python3 scripts/shots.py`(기본: 패드 가로 · 패드 세로 · 폰) → `artifacts/shots/`. `--deck` · `--only figure|passage` · `--sizes pad,pc`(4:3 패드는 `pad43` · `pad13` · `pad-old`, 미니 `mini`) · `--answer 4`(4장 맞힌 뒤) · `--click .swipe-exit`(누른 뒤) · `--screen menu`. 크기마다 **고정 버튼 · 칩 · 보기 · 카드끼리 겹치는 곳**과 이 사이트 파일 오류를 글로 알려 주고, 전부 모은 `sheet.png` 한 장을 만든다. AI는 낱장 대신 `sheet.png` 한 장만 열어 본다(이미지는 사용량이 크다). Python playwright가 필요하다(Claude 작업 환경에는 있다). **Chromium으로 찍으니 Safari만의 배치 차이는 못 잡는다** — grid · `aspect-ratio` · `%` 너비를 쓸 때는 줄 · 칸 크기를 `minmax(0, 1fr)`처럼 못 박는다.
 
 ### 2-4. PR → 합치기
 ```bash
@@ -146,6 +146,7 @@ git push -u origin 작업이름
 그림 카드: 객관식 카드에 `figure: { src: 'figures/…/이름.webp', alt: '그림 설명' }`를 붙이고, 덱에 `figures: true`를 준다(지금은 `biology-jo-bulk`, 6.6.0~ `chemistry-final`: 구조식 · 장치 그림을 직접 그려 `public/figures/chemistry/`에 둠, 7.4.0~ `biology-jo-final`, 7.5.0~ `biology-park-final`: DNA 복제 그림을 직접 그려 `public/figures/park-final/`에 둠).
 - 그림은 `public/figures/`에 둔다. 답이 되는 이름표는 (가)(나)로 가린 깨끗한 원본 그림을 쓴다. 질문은 "그림의 (가)…"처럼 그림을 가리킨다.
 - 가로 화면에서만 오른쪽 그림 칸에 나온다. 세로 폰에서는 회전 안내가 뜨고, 세로로 계속하면 그림 카드는 빠진다.
+- 그림 칸 · 그림 카드 · 지문 카드의 grid 줄 · 칸은 `minmax(0, 1fr)`로 못 박는다(7.10.2~, `tests/test_figure_panel.cjs`). `auto`로 두면 아이패드 Safari가 칸을 내용 크기로 넓혀 화면 밖으로 나간다(Chromium · PC에선 안 보임). 칸 안에 새 항목을 넣을 때도 같은 규칙.
 - 그림 카드 id는 같은 에디션 글 카드 뒤 번호로 붙인다(기존 id를 밀지 않는다). 단답·서술 연습으로 바꾸지 않는다.
 - DB에는 `figure_src`·`figure_alt` 열로 들어간다(`db/figures-3.8.0.sql`).
 
