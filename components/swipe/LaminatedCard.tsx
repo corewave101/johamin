@@ -7,6 +7,8 @@ type Props = HTMLAttributes<HTMLElement> & { topic: string; subject?: string; qu
 const lengthClass = (text: string) => text.length > 140 ? 'xxlong' : text.length > 90 ? 'xlong' : text.length > 38 ? 'long' : text.length > 22 ? 'medium' : 'short';
 // The big line above the question can hold a whole example sentence, so it shrinks as it grows.
 // 7.10.0~: 90자가 넘으면 자료(ㄱ~ㄹ 진술 · 비교표)라서 본문 크기로 작게 쓴다(xlong).
+// 7.13.0~ 여러 줄이거나 90자가 넘는 subject는 표 · 목록 같은 자료라서 묻는 말과 떨어진 상자로 보여 준다.
+export const isDataBlock = (text: string) => text.includes('\n') || text.length > 90;
 const subjectLength = (text: string) => text.length > 90 ? 'xlong' : text.length > 36 ? 'long' : text.length > 16 ? 'medium' : 'short';
 
 function tilt(event: PointerEvent<HTMLElement>) {
@@ -36,7 +38,7 @@ export default function LaminatedCard({ topic, subject, question, className = ''
     <div className="card-caption">
       <span className="card-topic">{topic}</span>
       <div className="swipe-question">
-        {subject && <p className="card-subject" data-length={subjectLength(subject)}>{subject}</p>}
+        {subject && <p className="card-subject" data-length={subjectLength(subject)} data-block={isDataBlock(subject) ? '' : undefined}>{subject}</p>}
         <h2 data-length={lengthClass(question)}><QuestionText text={question} /></h2>
       </div>
     </div>
