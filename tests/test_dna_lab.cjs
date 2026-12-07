@@ -44,7 +44,7 @@ assert.ok(lab.ratios(rna).r280 > pure.r280 && lab.dnaConcentration(rna.a260) > l
 // 메뉴: 생물 → 박상영T 덱(실습 dna + 개념 4단원).
 const flat = g => g.children.flatMap(n => n.kind === 'group' ? flat(n) : [n]);
 const deck = flat(finalMenu).find(d => d.id === 'biology-park-final');
-assert.ok(deck && deck.lab === 'dna');
+assert.ok(deck && [].concat(deck.lab).includes('dna')); // 7.14.0~: DNA 복제 3D 애니메이션(dnafilm)과 함께 배열
 const lessons = conceptsFor('biology-park-final');
 assert.equal(lessons.length, 4);
 for (const l of lessons) assert.ok(l.summary.length > 35 && l.sections.length >= 3 && l.sourceNote.startsWith('박상영T 수행평가 설명서'), l.id);

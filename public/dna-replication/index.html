@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<title>DNA 복제</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE  serious science visualization, NASA-style: the picture carries everything, words are labels
+   IDEA   one continuous film of DNA replication: the fork, the whole molecule and its ends, repair, then a zoom out to a person
+   PICTURE full-screen 3D at nm scale with live scale bar; four acts share one timeline and one set of controls
+   COLOUR black space with brown grain, white parental DNA, blue new DNA, yellow RNA primer, one colour per enzyme
+   TYPE   Noto Sans KR 300; level tag top left in spaced capitals
+   LAYOUT level tag top left, title top centre, labels beside objects, scale bar bottom centre, controls fade in */
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;background:#050505;color:#f2f2f2;overflow:hidden;font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:300}
+#grain,.gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:clamp(13px,1.45vw,18px);letter-spacing:.01em;will-change:transform,opacity;text-shadow:0 0 6px #000,0 0 2px #000}
+.lb i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+.lb.tag{font-size:clamp(12px,1.2vw,15px);color:#b9bcc2}
+.lb.tag i{display:none}
+.lb.seq{font-size:clamp(11px,1.05vw,13px);letter-spacing:.06em;color:#f4cf8a}
+.lb.seq i{display:none}
+.lb.pill span{background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px}
+#title::before{content:"";position:absolute;left:50%;top:-40%;width:min(720px,90vw);height:190%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(5,5,5,.55),rgba(5,5,5,0));z-index:-1}
+#title{text-shadow:0 0 10px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.5);position:fixed;z-index:1;top:calc(env(safe-area-inset-top,0px) + clamp(16px,4vh,40px));left:0;right:0;text-align:center;pointer-events:none}
+#title h1{margin:0;font-weight:300;font-size:clamp(26px,3.6vw,46px);letter-spacing:-.01em;transition:opacity .6s}
+#title p{margin:4px 0 0;font-size:clamp(12px,1.15vw,15px);color:#9a9ca1;letter-spacing:.04em;transition:opacity .6s}
+#title .cap{margin-top:10px;color:#d8d8d8;font-size:clamp(13px,1.3vw,17px);letter-spacing:0}
+#level{position:fixed;z-index:1;left:max(20px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + clamp(16px,3.4vh,34px));pointer-events:none;transition:opacity .5s}
+#level b{display:block;font-weight:400;font-size:clamp(15px,1.7vw,22px);letter-spacing:.22em}
+#level span{display:block;margin-top:3px;font-size:clamp(12px,1.1vw,14px);color:#9a9ca1}
+#scale{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(70px,9vh,96px));transform:translateX(-50%);text-align:center;pointer-events:none}
+#scale .bar{position:relative;height:2px;background:#f2f2f2;margin:0 auto 8px}
+#scale .bar::before,#scale .bar::after{content:"";position:absolute;top:-6px;border:7px solid transparent}
+#scale .bar::before{left:-8px;border-right:10px solid #f2f2f2;border-left:0}
+#scale .bar::after{right:-8px;border-left:10px solid #f2f2f2;border-right:0}
+#scale span{font-size:clamp(13px,1.3vw,17px)}
+#ctl{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);width:min(780px,calc(100vw - 32px));display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(20,20,20,.72);border:1px solid rgba(255,255,255,.12);transition:opacity .5s}
+#ctl.idle{opacity:0}
+#ctl button,#ctl a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}
+#ctl button,#home{flex:none;height:40px;min-width:40px;padding:0 8px;border-radius:10px;border:0;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:16px;font-weight:400;cursor:pointer;font-variant-numeric:tabular-nums}
+#ctl button:focus-visible,#ctl a:focus-visible,#track:focus-visible{outline:2px solid #45b6ff;outline-offset:2px}
+#track{position:relative;flex:1;height:40px;cursor:pointer;touch-action:none}
+#track .rail{position:absolute;left:0;right:0;top:19px;height:2px;background:rgba(255,255,255,.22)}
+#track .fill{position:absolute;left:0;top:19px;height:2px;background:#f2f2f2}
+#track .tick{position:absolute;top:14px;width:1px;height:12px;background:rgba(255,255,255,.45)}
+#track .knob{position:absolute;top:13px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff}
+#chap{flex:none;min-width:5.5em;font-size:13px;color:#c9c9c9;text-align:right;font-variant-numeric:tabular-nums}
+#note{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 14px);font-size:12px;color:#6f7176;pointer-events:none}
+@media (max-width:600px){#chap{display:none}#ctl{gap:8px}#level{top:calc(env(safe-area-inset-top,0px) + 158px)}}
+@media (prefers-reduced-motion:reduce){#title h1,#title p,#ctl,#level{transition:none}}
+#legend{position:fixed;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + clamp(74px,9.5vh,100px));display:flex;align-items:center;gap:7px;font-size:clamp(12px,1.15vw,14px);color:#b9bcc2;pointer-events:none;opacity:0}
+#legend i{width:9px;height:9px;border-radius:50%;background:#39c5a5;flex:none}
+#labels3 .lb.seq{font-size:clamp(15px,1.6vw,20px);font-weight:500}
+#track .tick.part{top:9px;height:22px;width:2px;background:rgba(255,255,255,.75)}
+</style>
+</head>
+<body>
+<canvas id="grain"></canvas>
+<canvas id="gl" class="gl"></canvas>
+<div id="labels1" class="labels"></div><div id="labels2" class="labels"></div><div id="labels3" class="labels"></div><div id="labels4" class="labels"></div>
+<div id="level"><b></b><span></span></div>
+<div id="title"><h1>DNA 복제</h1><p>DNA Replication</p><p class="cap"></p></div>
+<div id="scale"><div class="bar"></div><span>10 nm</span></div>
+<div id="legend"><i></i><span>SSB · 풀린 가닥에 붙어 다시 붙지 않게 막는다</span></div>
+<div id="note">1부 · 복제 분기점</div>
+<div id="ctl">
+  <a id="home" href="../" aria-label="조하민으로 돌아가기">←</a>
+  <button id="play" type="button" aria-label="재생">❚❚</button>
+  <div id="track" role="slider" tabindex="0" aria-label="시간" aria-valuemin="0"><div class="rail"></div><div class="fill"></div><div class="knob"></div></div>
+  <button id="speed" type="button" aria-label="재생 속도">1×</button>
+  <div id="chap"></div>
+</div>
+
+<script src="../physics-castle/three.min.js"></script>
+<script>
+{
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// 그리기 판은 하나만 쓴다(패드 메모리). 네 부분이 번갈아 같은 판에 그린다
+const SHARED = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, alpha: true, logarithmicDepthBuffer: true });
+const PARTS = [];
+// ═══════════ 1부 ═══════════
+PARTS.push((() => {
+// ── 단위: 1 = 1 nm. 염기쌍 간격 0.34 nm, 이중나선 지름 2 nm, 10.5 bp에 한 바퀴.
+const DX = 0.34, R = 1.0, TW = 2 * Math.PI / 10.5, PHI = Math.PI * 0.78, X0 = -86, N = 580;
+const X = i => X0 + i * DX, idx = x => Math.round((x - X0) / DX);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const keys = k => t => { if (t <= k[0][0]) return k[0][1]; for (let j = 1; j < k.length; j++) if (t <= k[j][0]) { const [t0, v0] = k[j - 1], [t1, v1] = k[j]; return lerp(v0, v1, ss(t0, t1, t)); } return k[k.length - 1][1]; };
+const win = (t, a, b, f = .6) => Math.min(ss(a, a + f, t), 1 - ss(b - f, b, t));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ── 시간: 전체 시간 T 안에 회전이성질화효소 확대 장면(D초)이 끼어든다. 그동안 본 이야기(s)는 멈춘다.
+const TA = 13, D = 22, SEND = 116, END = SEND + D;
+const story = T => T < TA ? T : T < TA + D ? TA : T - D;
+const inter = T => T >= TA && T < TA + D ? T - TA : -1;
+const mainAlpha = T => { const u = inter(T); return u < 0 ? 1 : 1 - ss(.4, 1.6, u) + ss(D - 2.0, D - .7, u); };
+const CH = [
+  { s: 0, h: 'DNA 복제', e: 'DNA Replication' },
+  { s: 8, h: '풀림', e: 'Unwinding' },
+  { T: TA, h: '회전이성질화효소', e: 'Topoisomerase' },
+  { T: TA + D, h: '풀림', e: 'Unwinding' },
+  { s: 22, h: '프라이머', e: 'Priming' },
+  { s: 32, h: '선도 가닥', e: 'Leading strand', cap: '끊김 없이 5′ → 3′' },
+  { s: 48, h: '지연 가닥', e: 'Lagging strand', cap: '풀리는 반대쪽으로, 조각조각 5′ → 3′' },
+  { s: 76, h: '교정', e: 'Proofreading' },
+  { s: 100, h: '복제 분기점', e: 'Replication fork', cap: '▶▶ 빨리 감기 · 선도와 지연이 함께' },
+].map(c => ({ ...c, T: c.T ?? (c.s < TA ? c.s : c.s + D) }));
+
+// ── 이야기(s, 초) 속 위치들
+const Fk = keys([[0, -92], [9, -92], [20, -44], [33, -44], [46, -5], [78, -5], [84, 5.5], [92, 5.5], [99, 18]]);
+const FAST0 = 103, FAST1 = 115, FA = 18, FB = 95;
+const F = s => s < FAST0 ? Fk(s) : lerp(FA, FB, clamp((s - FAST0) / (FAST1 - FAST0), 0, 1));
+const invF = x => FAST0 + (x - FA) / (FB - FA) * (FAST1 - FAST0);
+const lead0 = keys([[0, -59.2], [33, -59.2], [46, -11], [78, -11], [84, -1], [92, -1], [99, 12]]);
+const leadEndX = s => s < FAST0 ? lead0(s) : F(s) - 6;
+const fr1EndX = keys([[0, -44.3], [35.5, -44.3], [46, -70]]);
+const fr2EndX = keys([[0, -10.9], [55.5, -10.9], [62, -41.6]]);
+const P0 = idx(-62), P1 = idx(-59.2);   // 선도 가닥 프라이머
+const Q0 = idx(-44), Q1 = idx(-41.3);   // 오카자키 절편 1의 프라이머(5′ 끝, 오른쪽)
+const R0 = idx(-10.5), R1 = idx(-7.8);  // 오카자키 절편 2의 프라이머
+const E = idx(-1);                        // 교정: 잘못 짝지은 자리
+const polBack = s => -0.9 * win(s, 86, 89.6, .6);
+const EXO = V(-1.5, -.75, .75); // 중합효소 안의 교정 자리(3′ 끝이 옮겨 가는 곳)
+const toExo = s => ss(86, 87.4, s);
+
+// 빨리 감기 동안 생기는 오카자키 절편(12 nm마다): 프라이머 → 왼쪽으로 합성 → 앞 프라이머를 DNA로 → 연결
+const FRAG = 12, BX = k => X(R1) + FRAG * (k + 1);
+const frags = []; for (let k = 0; BX(k) < FB - 3; k++) frags.push({ k, b: idx(BX(k)), a: idx(BX(k)) - 7, left: idx(BX(k - 1)), tp: Math.max(FAST0 + .4 * k, invF(BX(k) + 2.5)) });
+// 이음매(앞 절편의 프라이머): a~b를 오른쪽부터 DNA로 바꾸고(c0~c1), 남은 nick을 잇는다(s0~s1)
+const joints = [{ a: Q0, b: Q1, c0: 62.5, c1: 67.5, s0: 70.6, s1: 72.6 }];
+frags.forEach((f, j) => { const prev = j === 0 ? { a: R0, b: R1 } : frags[j - 1]; joints.push({ a: prev.a, b: prev.b, c0: f.tp + 1.8, c1: f.tp + 2.4, s0: f.tp + 2.5, s1: f.tp + 2.9 }); });
+const convAt = (J, s) => Math.round(lerp(J.b + 1, J.a, ss(J.c0, J.c1, s)));
+const jointOf = i => joints.find(J => i >= J.a && i <= J.b);
+
+// 새 가닥 상태: 0 없음 · 1 DNA · 2 RNA 프라이머 · 3 틀린 염기
+function leadState(i, s) {
+  if (i >= P0 && i <= P1) return s > 23 + 3 * (i - P0) / (P1 - P0) ? 2 : 0;
+  if (i === E) { if (s >= 84 && s < 87.5) return 3; if (s >= 87.5 && s < 90.5) return 0; }
+  return i > P1 && i <= idx(leadEndX(s)) ? 1 : 0;
+}
+function lagState(i, s) {
+  const J = jointOf(i);
+  if (J) {
+    let shown;
+    if (J.a === Q0) shown = s > 33.5 + 1.5 * (Q1 - i) / (Q1 - Q0);
+    else if (J.a === R0) shown = s > 52.5 + 2.5 * (R1 - i) / (R1 - R0);
+    else { const f = frags.find(f => f.a === J.a); shown = s > f.tp + .3 * (f.b - i) / (f.b - f.a); }
+    if (!shown) return 0;
+    return i >= convAt(J, s) ? 1 : 2;
+  }
+  if (i < Q0) return i >= idx(fr1EndX(s)) && s > 35.5 ? 1 : 0;
+  if (i > Q1 && i < R0) return i >= Math.max(Q1 + 1, idx(fr2EndX(s))) && s > 55.5 ? 1 : 0;
+  if (i > R1) {
+    const f = frags.find(f => i > f.left && i <= f.b); if (!f) return 0;
+    if (i >= f.a) return s > f.tp + .3 * (f.b - i) / (f.b - f.a) ? 2 : 0; // (새 절편의 프라이머: 이음매 목록에 없는 마지막 것)
+    return s > f.tp + .3 && i >= idx(fragFront(f, s)) ? 1 : 0;
+  }
+  return 0;
+}
+const fragFront = (f, s) => lerp(X(f.a), X(f.left + 1), ss(f.tp + .3, f.tp + 1.8, s));
+
+// ── 모양: 분기점 앞은 이중나선, 뒤는 두 갈래(위: 선도, 아래: 지연)
+const armY = u => u <= 0 ? 0 : 6.8 * (1 - Math.exp(-u / 7.5));
+// 분기점 앞 이중나선은 그대로 있다. 헬리케이스를 지나는 짧은 구간(UNW)만 꼬임이 풀리며 돌고, 그 뒤 두 가닥은 갈라져 멈춘다.
+const UNW = 3.6, ang = x => (x - X0) / DX * TW;
+const untw = u => { const t = clamp(u / UNW, 0, 1); return UNW * (t - t * t * t + t * t * t * t / 2); }; // ∫(1 − w)
+const topoX = f => f + 16.5;
+function place(st, i, f, out, inner) {
+  const x = X(i), u = f - x, w = ss(0, UNW, u), th = u <= 0 ? i * TW : ang(f) - untw(u) / DX * TW;
+  const top = st === 0 || st === 2, side = top ? 1 : -1, isNew = st >= 2;
+  const a = top ? th : th + PHI, Y = armY(u), cy = side * Y, cz = side * .35 * Y, off = (isNew ? -1 : 1) * side;
+  out.set(x, lerp(R * Math.cos(a), cy + off, w), lerp(R * Math.sin(a), cz, w));
+  inner.set(x, lerp(.08 * Math.cos(a), cy + off * .08, w), lerp(.08 * Math.sin(a), cz, w));
+}
+
+// ── 장면
+const gl = document.getElementById('gl');
+const renderer = SHARED;
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, .55));
+const sun = new THREE.DirectionalLight(0xffffff, .85); sun.position.set(6, 12, 10); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x88aaff, .35); rim.position.set(-8, -6, -10); scene.add(rim);
+
+const COL = { old: 0xd9dde3, dna: 0x45b6ff, rna: 0xffd84d, err: 0xff3b3b, heli: 0xe8e2cf, topo: 0xa98bff, ssb: 0x39c5a5, prim: 0xff9a3d, pol3: 0x3f6fff, clamp: 0x9cb6ff, pol1: 0x36d07f, lig: 0xff5d8f };
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const C = {}; for (const k in COL) C[k] = new THREE.Color(COL[k]);
+const sphG = new THREE.SphereGeometry(.23, 10, 8), cylG = new THREE.CylinderGeometry(.11, .11, 1, 6), bondG = new THREE.CylinderGeometry(.075, .075, 1, 6);
+const nucMat = new THREE.MeshStandardMaterial({ roughness: .45, metalness: .05, transparent: true });
+const inst = (g, n) => { const m = new THREE.InstancedMesh(g, nucMat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let k = 0; k < n; k++) m.setColorAt(k, C.old); scene.add(m); return m; };
+const bb = inst(sphG, 4 * N), base = inst(cylG, 4 * N), bond = inst(bondG, 4 * N);
+
+const QI = new THREE.Quaternion(); let beadScale = 1, overTw = 0;
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = V(0, 1, 0), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const P = [...Array(4)].map(() => [...Array(N)].map(() => V(0, 0, 0))), IN = [...Array(4)].map(() => [...Array(N)].map(() => V(0, 0, 0)));
+function cylTo(mesh, k, a, b, r = 1) { const d = b.clone().sub(a), L = d.length(); if (L < 1e-4) { mesh.setMatrixAt(k, ZERO); return; } Q.setFromUnitVectors(UP, d.multiplyScalar(1 / L)); S.set(r, L, r); M.compose(a.clone().add(b).multiplyScalar(.5), Q, S); mesh.setMatrixAt(k, M); }
+
+// 효소
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .05, transparent: true });
+const blob = (r, c, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(c)); m.scale.set(sx, sy, sz); scene.add(m); return m; };
+const heli = new THREE.Group(); for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.62, 18, 14), mat(COL.heli)); const a = k / 6 * Math.PI * 2; s.position.set(0, Math.cos(a) * 1.55, Math.sin(a) * 1.55); heli.add(s); } scene.add(heli);
+const topo = new THREE.Mesh(new THREE.TorusGeometry(1.75, .62, 14, 30, Math.PI * 1.55), mat(COL.topo)); scene.add(topo);
+const prim = blob(1.05, COL.prim, 1.15, .9, .9);
+const pol3L = blob(1.6, COL.pol3, 1.25, 1, 1), pol3G = blob(1.6, COL.pol3, 1.25, 1, 1);
+const clampM = new THREE.Mesh(new THREE.TorusGeometry(1.45, .26, 10, 32), mat(COL.clamp)); scene.add(clampM);
+const pol1 = blob(1.25, COL.pol1, 1.2, 1, 1), lig = blob(.8, COL.lig, 1.1, 1, 1);
+const glowMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+const nickGlow = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), glowMat()); scene.add(nickGlow);
+const sealM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.06, .06, 1, 10), glowMat(), 1); sealM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(sealM);
+const ssb = new THREE.InstancedMesh(new THREE.SphereGeometry(.46, 12, 10), mat(COL.ssb), 2 * N); ssb.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(ssb);
+const ring = c => { const o = new THREE.Mesh(new THREE.TorusGeometry(.42, .05, 8, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true })); o.rotation.y = Math.PI / 2; scene.add(o); return o; };
+const siteP = ring(0x9fd8ff), siteE = ring(0xff9a3d);
+const exoLobe = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 18), mat(0xff9a3d)); scene.add(exoLobe);
+const flyer = new THREE.Group(); { const m = mat(COL.err); flyer.add(new THREE.Mesh(sphG, m)); const b = new THREE.Mesh(cylG, m); b.scale.set(1, .9, 1); b.position.y = -.45; flyer.add(b); } scene.add(flyer);
+const fade = (obj, a) => { obj.visible = a > .01; obj.traverse(o => { if (o.material) { o.material.opacity = a; o.material.depthWrite = a > .95; } }); };
+
+// ── 회전이성질화효소 확대 장면: 짧은 이중나선 모형(Topo Ⅰ · Topo Ⅱ)
+const IG = new THREE.Group(); scene.add(IG);
+const igMat = new THREE.MeshStandardMaterial({ color: COL.old, roughness: .45, transparent: true });
+function Duplex(len, step) {
+  const n = Math.round(len / step) + 1, g = new THREE.Group();
+  const beads = new THREE.InstancedMesh(sphG, igMat, 2 * n), rungs = new THREE.InstancedMesh(cylG, igMat, n), bonds = new THREE.InstancedMesh(bondG, igMat, 2 * n);
+  g.add(beads, rungs, bonds); IG.add(g);
+  const pa = [...Array(n)].map(() => V(0, 0, 0)), pb = [...Array(n)].map(() => V(0, 0, 0));
+  return { g, n, update(angle, shift, cut, axis = () => [0, 0]) { // cut(strand, j): j와 j+1 사이가 끊겼는가 · axis(x): 축이 휘는 정도(초나선)
+    for (let j = 0; j < n; j++) { const x = -len / 2 + j * step, a = angle(x), sh = shift(x), [ay, az] = axis(x); pa[j].set(x + sh, ay + Math.cos(a), az + Math.sin(a)); pb[j].set(x + sh, ay + Math.cos(a + PHI), az + Math.sin(a + PHI));
+      M.makeTranslation(pa[j].x, pa[j].y, pa[j].z); beads.setMatrixAt(j, M); M.makeTranslation(pb[j].x, pb[j].y, pb[j].z); beads.setMatrixAt(n + j, M); cylTo(rungs, j, pa[j], pb[j]); }
+    for (let j = 0; j < n - 1; j++) { cut(0, j) ? bonds.setMatrixAt(j, ZERO) : cylTo(bonds, j, pa[j], pa[j + 1]); cut(1, j) ? bonds.setMatrixAt(n + j, ZERO) : cylTo(bonds, n + j, pb[j], pb[j + 1]); }
+    bonds.setMatrixAt(n - 1, ZERO); bonds.setMatrixAt(2 * n - 1, ZERO);
+    beads.instanceMatrix.needsUpdate = rungs.instanceMatrix.needsUpdate = bonds.instanceMatrix.needsUpdate = true; } };
+}
+// 고리 모양 이중나선(Topo Ⅱ 장면): pt(φ) → [중심선 위 점, 바깥 방향, 판에 수직인 방향]
+function Ring(rr) {
+  const n = Math.round(2 * Math.PI * rr / .34), g = new THREE.Group(), tw = 2 * Math.PI * Math.round(n / 10.5) / n;
+  const beads = new THREE.InstancedMesh(sphG, igMat, 2 * n), rungs = new THREE.InstancedMesh(cylG, igMat, n), bonds = new THREE.InstancedMesh(bondG, igMat, 2 * n);
+  g.add(beads, rungs, bonds); IG.add(g);
+  const pa = [...Array(n)].map(() => V(0, 0, 0)), pb = [...Array(n)].map(() => V(0, 0, 0));
+  return { g, n, update(pt, cutAt) {
+    for (let j = 0; j < n; j++) { const f = (j + .5) / n * 2 * Math.PI, [c, nr, bi] = pt(f), a = j * tw;
+      pa[j].copy(c).addScaledVector(nr, Math.cos(a)).addScaledVector(bi, Math.sin(a)); pb[j].copy(c).addScaledVector(nr, Math.cos(a + PHI)).addScaledVector(bi, Math.sin(a + PHI));
+      M.makeTranslation(pa[j].x, pa[j].y, pa[j].z); beads.setMatrixAt(j, M); M.makeTranslation(pb[j].x, pb[j].y, pb[j].z); beads.setMatrixAt(n + j, M); cylTo(rungs, j, pa[j], pb[j]); }
+    for (let j = 0; j < n; j++) { const k = (j + 1) % n; if (cutAt(j)) { bonds.setMatrixAt(j, ZERO); bonds.setMatrixAt(n + j, ZERO); } else { cylTo(bonds, j, pa[j], pa[k]); cylTo(bonds, n + j, pb[j], pb[k]); } }
+    beads.instanceMatrix.needsUpdate = rungs.instanceMatrix.needsUpdate = bonds.instanceMatrix.needsUpdate = true; } };
+}
+const dA = Duplex(17, .34), RR = 5.2, ringA = Ring(RR), ringB = Ring(RR);
+const topo1 = new THREE.Mesh(new THREE.TorusGeometry(1.75, .6, 14, 30, Math.PI * 1.5), mat(COL.topo)); topo1.rotation.set(0, Math.PI / 2, 0); IG.add(topo1);
+const arrow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }); const arc = new THREE.Mesh(new THREE.TorusGeometry(2.3, .06, 6, 40, Math.PI * 1.4), m); const tip = new THREE.Mesh(new THREE.ConeGeometry(.22, .55, 10), m); tip.position.set(2.3, 0, 0); arrow.add(arc, tip); } IG.add(arrow);
+const lobeL = new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 18), mat(COL.topo)), lobeR = lobeL.clone(); lobeR.material = mat(COL.topo); IG.add(lobeL, lobeR);
+const atp = new THREE.Mesh(new THREE.SphereGeometry(.38, 14, 10), mat(0xffd84d)), atp2 = atp.clone(); atp2.material = mat(0xffd84d); IG.add(atp, atp2);
+const flash = new THREE.Mesh(new THREE.SphereGeometry(.5, 16, 12), glowMat()); IG.add(flash);
+let IO = V(0, 0, 0);
+const writhe = u => 2.1 * (1 - ss(4.8, 8.4, u)), coil = (x, u) => [writhe(u) * Math.sin(x * 2 * Math.PI / 8), writhe(u) * (Math.cos(x * 2 * Math.PI / 8) - 1)];
+const gateX = u => -.3 * RR * ss(18.4, 20.4, u), ringBX = u => RR + 1.5 * RR * ss(15.8, 17.4, u) + .35 * RR * ss(18.4, 20.4, u);
+function updateInter(u) {
+  const show = ss(.9, 2.0, u) * (1 - ss(D - 2.3, D - 1.1, u));
+  IG.visible = show > .01; if (!IG.visible) return;
+  // Topo Ⅰ (2 ~ 10.5초): 꼬여 뭉친 DNA → 한 가닥을 끊고 → 끊긴 가닥이 돌며 꼬임이 풀려 축이 곧게 → 다시 잇는다
+  const aA = win(u, 1.6, 10.6, .8) * show, aB = win(u, 11, 20.6, .8) * show;
+  const tw = lerp(2 * Math.PI / 1.9, 2 * Math.PI / 3.6, ss(4.6, 8.1, u)), cutA = u > 4 && u < 8.4;
+  const mid = Math.floor(dA.n / 2);
+  dA.update(x => x * tw, () => 0, (st, j) => cutA && st === 0 && j === mid, x => coil(x, u));
+  dA.g.visible = aA > .01; topo1.position.set(0, 0, 0); fade(topo1, win(u, 2.8, 9.6) * aA * .85);
+  const [ay, az] = coil(4, u); arrow.position.set(4, ay, az); arrow.rotation.set(0, Math.PI / 2, -u * 3.2); fade(arrow, win(u, 4.6, 8.1, .4) * aA * .8);
+  // Topo Ⅱ (11 ~ 20.5초): 사슬처럼 걸린 두 고리 → 한 고리의 두 가닥을 함께 끊어 문을 열고(ATP) → 다른 고리가 빠져나간 뒤 → 닫는다
+  const gap = 1.5 * (ss(14.8, 15.8, u) - ss(17.4, 18.4, u)), cutB = u > 14.8 && u < 18.4, gx = gateX(u), bx = ringBX(u);
+  ringA.update(f => { const c = V(gx + RR * Math.cos(f), RR * Math.sin(f), 0), tg = V(-Math.sin(f), Math.cos(f), 0);
+      if (f < 1.1) c.addScaledVector(tg, gap * (1 - f / 1.1)); else if (f > 2 * Math.PI - 1.1) c.addScaledVector(tg, -gap * (1 - (2 * Math.PI - f) / 1.1));
+      return [c, V(Math.cos(f), Math.sin(f), 0), V(0, 0, 1)]; }, j => cutB && j === ringA.n - 1);
+  ringB.update(f => [V(bx + RR * Math.cos(f), 0, RR * Math.sin(f)), V(Math.cos(f), 0, Math.sin(f)), V(0, 1, 0)], () => false);
+  ringA.g.visible = ringB.g.visible = aB > .01;
+  const lob = win(u, 12.4, 19, .8) * aB, gate = V(gx + RR + .3, 0, -1.3);
+  lobeL.position.copy(gate).add(V(0, -1.9 - gap, 0)); lobeR.position.copy(gate).add(V(0, 1.9 + gap, 0)); fade(lobeL, lob * .75); fade(lobeR, lob * .75);
+  const at = win(u, 13.4, 14.9, .4) * aB; atp.position.copy(gate).add(V(1.4, -1.9 - gap, 1)); atp2.position.copy(gate).add(V(1.4, 1.9 + gap, 1)); fade(atp, at); fade(atp2, at);
+  // 빛: 끊는 순간 · 잇는 순간
+  const fA = Math.max(win(u, 3.9, 4.5, .25), win(u, 8.3, 8.9, .25)), fB = Math.max(win(u, 14.7, 15.3, .25), win(u, 18.3, 18.9, .25));
+  if (fA > fB) flash.position.set(0, 1, 0); else flash.position.set(gx + RR, 0, 0);
+  flash.scale.setScalar(1 + 1.4 * Math.max(fA, fB)); fade(flash, Math.max(fA * aA, fB * aB) * .9);
+  igMat.opacity = Math.max(aA, aB); igMat.depthWrite = igMat.opacity > .95;
+}
+
+// ── 이름표
+const LB = document.getElementById('labels1');
+const labels = [];
+function label(text, color, at, vis, opt = {}) { const el = document.createElement('div'); el.className = 'lb' + (opt.tag ? ' tag' : ''); el.style.color = color; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = text; LB.appendChild(el); labels.push({ el, at, vis, inter: !!opt.inter }); }
+const tmp = V(0, 0, 0), tmp2 = V(0, 0, 0);
+const strandPos = (st, i, s) => { place(st, clamp(i, 0, N - 1), F(s), tmp, tmp2); return tmp.clone(); };
+const lagPt = (x, s) => { const Y = armY(F(s) - x); return V(x, -Y + 1, -.35 * Y); };
+const nickPos = s => strandPos(3, Q0, s).add(strandPos(3, Q0 - 1, s)).multiplyScalar(.5);
+
+// ── 한 프레임: 모든 것을 시간의 함수로 다시 놓는다(되감기 · 건너뛰기가 그대로 맞는다)
+function update(T) {
+  const s = story(T), f = F(s), mA = mainAlpha(T), nOpen = 0;
+  const kcN = ss(66.4, 68, s) * (1 - ss(73.6, 75.2, s)); beadScale = 1 - .55 * kcN;
+  const st = [new Int8Array(N).fill(1), new Int8Array(N).fill(1), new Int8Array(N), new Int8Array(N)];
+  for (let i = 0; i < N; i++) { st[2][i] = leadState(i, s); st[3][i] = lagState(i, s); }
+  // 지연 가닥 뼈대가 끊긴 곳(이음매): 0이면 없음, 0~1이면 잇는 중
+  const grow = new Float32Array(N).fill(1);
+  for (const J of joints) { const c = convAt(J, s); if (c - 1 >= 0) grow[c - 1] = ss(J.s0, J.s1, s); }
+  for (let q = 0; q < 4; q++) for (let i = 0; i < N; i++) {
+    const k = q * N + i; place(q, i, f, P[q][i], IN[q][i]);
+    if (q === 3 && nOpen > 0) { const d = i - (Q0 - .5); if (Math.abs(d) < 10) { const sh = Math.sign(d) * nOpen * (1 - ss(0, 10, Math.abs(d))); P[3][i].x += sh; IN[3][i].x += sh; } }
+    const v = st[q][i];
+    if (!v) { bb.setMatrixAt(k, ZERO); base.setMatrixAt(k, ZERO); continue; }
+    if (q === 2 && v === 3) { const m = toExo(s); IN[q][i].lerp(P[q][i], .45).add(V(0, 0, .35)); P[q][i].addScaledVector(EXO, m); IN[q][i].addScaledVector(EXO, m); }
+    if (q === 2 && i === E - 1 && s > 86 && s < 90.5) { const m = toExo(s) * (1 - ss(89.4, 90.4, s)) * .5; P[q][i].addScaledVector(EXO, m); IN[q][i].addScaledVector(EXO, m); }
+    M.compose(P[q][i], QI, S.setScalar(beadScale)); bb.setMatrixAt(k, M); cylTo(base, k, P[q][i], IN[q][i], beadScale);
+    const c = q < 2 ? C.old : v === 2 ? C.rna : v === 3 ? C.err : C.dna; bb.setColorAt(k, c); base.setColorAt(k, c);
+  }
+  for (let q = 0; q < 4; q++) for (let i = 0; i < N; i++) {
+    const k = q * N + i;
+    if (i === N - 1 || !st[q][i] || !st[q][i + 1]) { bond.setMatrixAt(k, ZERO); continue; }
+    const g = q === 3 ? grow[i] : 1; if (g <= .001) { bond.setMatrixAt(k, ZERO); continue; }
+    cylTo(bond, k, P[q][i], P[q][i].clone().lerp(P[q][i + 1], g));
+    bond.setColorAt(k, q < 2 ? C.old : st[q][i] === 2 && st[q][i + 1] === 2 ? C.rna : C.dna);
+  }
+  for (const m of [bb, base, bond]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  nucMat.opacity = mA; nucMat.depthWrite = mA > .95; bb.visible = base.visible = bond.visible = mA > .01;
+
+  // SSB: 드러난 외가닥 주형에 띄엄띄엄
+  let n = 0;
+  for (const q of [0, 1]) for (let i = 2; i < N - 2; i += 5) {
+    if (f - X(i) < 3 || st[q + 2][i] || st[q + 2][i - 1] || st[q + 2][i + 1] || st[q + 2][i - 2] || st[q + 2][i + 2]) continue;
+    const p = P[q][i]; M.makeTranslation(p.x, p.y + (q ? -.7 : .7), p.z); ssb.setMatrixAt(n++, M);
+  }
+  ssb.count = n; ssb.instanceMatrix.needsUpdate = true; fade(ssb, ss(13, 15, s) * mA);
+
+  heli.position.set(f - 1.2, 0, 0); heli.rotation.x = ang(f); fade(heli, ss(8.5, 10, s) * mA);
+  topo.position.set(topoX(f), 0, 0); topo.rotation.set(0, Math.PI / 2, 0); fade(topo, ss(9, 10.2, s) * mA);
+  // 프리메이스
+  let pa = 0, pp = null;
+  if (s < 28) { pa = win(s, 22.4, 27); pp = strandPos(2, Math.round(lerp(P0, P1, ss(23, 26, s))), s).add(V(0, -1.2, .4)); }
+  else if (s < 40) { pa = win(s, 33, 36) * .9; pp = strandPos(3, Math.round(lerp(Q1, Q0, ss(33.5, 35, s))), s).add(V(0, 1.2, -.4)); }
+  else if (s < 80) { pa = win(s, 52, 56); pp = strandPos(3, Math.round(lerp(R1, R0, ss(52.5, 55, s))), s).add(V(0, 1.25, -.4)); }
+  else { const fr = frags.filter(g => s >= g.tp - .2).pop(); if (fr) { pa = win(s, fr.tp - .2, fr.tp + .5, .2); pp = strandPos(3, fr.b, s).add(V(0, 1.25, -.4)); } }
+  if (pp) prim.position.copy(pp); fade(prim, pa * mA);
+  // 선도 가닥 중합효소 Ⅲ + 클램프
+  const le = clamp(idx(leadEndX(s)), 0, N - 1), lp = strandPos(2, le, s), pb = polBack(s);
+  const pa3 = Math.max(win(s, 27, 49), win(s, 76, 200)), split = win(s, 80, 95, 1.6);
+  pol3L.position.copy(lp).add(V(.9 + pb + .5 * split, -.9, .5)); pol3L.scale.set(lerp(1.25, .95, split), lerp(1, .85, split), lerp(1, .85, split)); fade(pol3L, pa3 * lerp(.72, .28, win(s, 83.6, 92.2, .8)) * mA);
+  exoLobe.position.copy(lp).add(EXO).add(V(-.1 + pb, -.15, .05)); fade(exoLobe, pa3 * split * .32 * mA);
+  clampM.position.copy(strandPos(2, le - 4, s)).add(V(pb, 1, 0)); clampM.rotation.set(0, Math.PI / 2, 0); fade(clampM, Math.max(win(s, 28, 49), win(s, 76, 200)) * .9 * mA);
+  // 지연 가닥 중합효소 Ⅲ
+  let ga = 0, gp = null;
+  if (s < 50) { ga = win(s, 35.5, 46.5); gp = strandPos(3, idx(fr1EndX(s)), s); }
+  else if (s < 80) { ga = win(s, 55.3, 62.4); gp = strandPos(3, idx(fr2EndX(s)), s); }
+  else { const fr = frags.filter(g => s >= g.tp).pop(); if (fr) { ga = win(s, fr.tp + .2, fr.tp + 1.9, .2); gp = strandPos(3, idx(fragFront(fr, s)), s); } }
+  if (gp) pol3G.position.copy(gp).add(V(-.9, .9, -.5)); fade(pol3G, ga * .72 * mA);
+  // 중합효소 Ⅰ · nick · 연결효소(절편 1)
+  pol1.position.copy(strandPos(3, convAt(joints[0], s), s)).add(V(-.4, 1.25, -.5)); fade(pol1, win(s, 61.6, 68.2) * mA);
+  const nk = nickPos(s);
+  nickGlow.visible = false;
+  const g = ss(70.8, 72.2, s), a0 = P[3][Q0 - 1], a1 = P[3][Q0];
+  if (st[3][Q0] && st[3][Q0 - 1] && g > .001) { cylTo(sealM, 0, a0, a0.clone().lerp(a1, g)); sealM.instanceMatrix.needsUpdate = true; } else { sealM.setMatrixAt(0, ZERO); sealM.instanceMatrix.needsUpdate = true; }
+  fade(sealM, win(s, 70.8, 73.6, .5) * mA);
+  const la = ss(68.6, 70.4, s); lig.position.copy(nk).add(V(lerp(-4, 0, la), lerp(3, .25, la), lerp(-3, -2.3, la))); fade(lig, win(s, 68.6, 74, .6) * .38 * mA);
+  // 교정: 틀린 염기가 떨어져 나간다
+  const fl = ss(87.5, 89.5, s); flyer.position.copy(strandPos(2, E, s)).add(EXO).add(V(-.4 * fl, -3.2 * fl, 2.2 * fl)); flyer.rotation.z = fl * 2; fade(flyer, (s > 87.5 && s < 89.5 ? 1 - fl : 0) * mA);
+  // 교정 자리 · 중합 자리 표시
+  const sa = win(s, 85.4, 91.4) * mA, ep = strandPos(2, E, s); siteP.position.copy(ep); siteE.position.copy(ep).add(EXO); fade(siteP, sa * .9); fade(siteE, sa * .9);
+
+  // 확대 장면은 멈춘 순간의 회전이성질화효소 자리에 놓는다
+  IO = V(topoX(F(TA)), 0, 0); IG.position.copy(IO);
+  const u = inter(T); if (u >= 0) updateInter(u); else IG.visible = false;
+}
+
+// 이름표 목록(본 이야기: 시간 s)
+label('헬리케이스', hex(COL.heli), s => heli.position.clone().add(V(0, 2.4, 0)), s => win(s, 9, 31.5));
+label('회전이성질화효소', hex(COL.topo), s => topo.position.clone().add(V(0, 2.6, 0)), s => win(s, 10.4, 31.5));
+label('프리메이스', hex(COL.prim), s => prim.position.clone(), s => Math.max(win(s, 23, 27), win(s, 52.6, 55.8)));
+label('RNA 프라이머', hex(COL.rna), s => s < 40 ? strandPos(2, P0, s).add(V(0, -1.6, 0)) : strandPos(3, R0, s).add(V(0, 1.6, 0)), s => Math.max(win(s, 25.5, 32), win(s, 54.6, 61)));
+label('DNA 중합효소 Ⅲ', hex(COL.pol3), s => pol3L.position.clone().add(V(0, -2, 0)), s => Math.max(win(s, 27.6, 40), win(s, 77, 83)));
+label('DNA 중합효소 Ⅲ', hex(COL.pol3), s => pol3G.position.clone().add(V(0, 2, 0)), s => win(s, 55.6, 62.2));
+label('슬라이딩 클램프', hex(COL.clamp), s => clampM.position.clone().add(V(0, 1.9, 0)), s => win(s, 29, 36));
+label('선도 가닥', hex(COL.dna), s => strandPos(2, idx(s > 100 ? F(s) - 22 : lerp(-59, leadEndX(s), .5)), s).add(V(0, -1.6, 0)), s => Math.max(win(s, 38, 47.5), win(s, 101.5, 200)));
+label('지연 가닥', hex(COL.dna), s => strandPos(3, idx(s > 100 ? F(s) - 22 : -55), s).add(V(0, 1.6, 0)), s => Math.max(win(s, 48.2, 53), win(s, 101.5, 200)));
+label('오카자키 절편', hex(COL.dna), s => strandPos(3, idx(-58), s).add(V(0, -1.7, 0)), s => win(s, 50, 61.5));
+label('DNA 중합효소 Ⅰ', hex(COL.pol1), s => pol1.position.clone().add(V(0, 1.9, 0)), s => win(s, 62, 67.6));
+label('nick', '#ffffff', s => nickPos(s).add(V(.06, .3, 0)), s => win(s, 67.8, 71));
+label('뼈대가 끊긴 틈', '#b9bcc2', s => nickPos(s).add(V(.06, .5, 0)), s => win(s, 68.2, 71), { tag: true });
+label('이어짐', '#ffffff', s => nickPos(s).add(V(.06, .3, 0)), s => win(s, 72.1, 74.2, .4), { tag: true });
+label('DNA 연결효소', hex(COL.lig), s => nickPos(s).add(V(-.9, .75, 0)), s => win(s, 69, 73.8));
+label('짝이 틀린 염기', hex(COL.err), s => strandPos(2, E, s).add(V(.2, -1.5, 0)), s => win(s, 84.2, 86.2, .3));
+label('중합 활성 부위 (앞)', '#9fd8ff', s => pol3L.position.clone().add(V(.2, 1.5, 0)), s => win(s, 81, 93.4));
+label('교정 활성 부위 (뒤)', '#ff9a3d', s => exoLobe.position.clone().add(V(-.6, -1.35, 0)), s => win(s, 81, 93.4));
+label('3′ 끝이 뒤쪽으로 넘어간다', '#b9bcc2', s => exoLobe.position.clone().add(V(-.6, -1.85, 0)), s => win(s, 86, 87.6, .3), { tag: true });
+label('다시 앞쪽으로 돌아와', '#b9bcc2', s => pol3L.position.clone().add(V(.2, 2, 0)), s => win(s, 89.5, 90.8, .3), { tag: true });
+label('맞는 염기를 붙인다', hex(COL.dna), s => strandPos(2, E, s).add(V(.5, 1.15, 0)), s => win(s, 90.6, 92.4, .3));
+label('3′→5′ 방향으로 떼어 냄', '#ff9a3d', s => exoLobe.position.clone().add(V(-.6, -1.85, 0)), s => win(s, 87.5, 89.5, .3), { tag: true });
+label('복제 분기점', '#ffffff', s => V(F(s) + .5, 2.8, 0), s => win(s, 101.5, 200));
+label('5′', '#b9bcc2', s => strandPos(2, P0, s).add(V(-.8, -.4, 0)), s => Math.max(win(s, 30, 47.5), win(s, 77, 83)), { tag: true });
+label('3′', '#b9bcc2', s => strandPos(2, clamp(idx(leadEndX(s)), 0, N - 1), s).add(V(.5, -1.9, 0)), s => win(s, 31, 47.5), { tag: true });
+label('5′', '#b9bcc2', s => strandPos(3, R1, s).add(V(.8, .5, 0)), s => win(s, 55, 61.8), { tag: true });
+label('3′', '#b9bcc2', s => strandPos(3, idx(fr2EndX(s)), s).add(V(-.9, .5, 0)), s => win(s, 56, 61.8), { tag: true });
+// 확대 장면(시간 u)
+const IW = v => v.clone().add(IO);
+label('꼬여 뭉친 DNA(초나선)', '#b9bcc2', u => IW(V(-2, -3.6, 0)), u => win(u, 2, 4.4, .4), { inter: true, tag: true });
+label('Topo Ⅰ', hex(COL.topo), u => IW(V(0, 2.9, 0)), u => win(u, 3, 9.8), { inter: true });
+label('한 가닥만 끊는다 · ATP 없이', '#b9bcc2', u => IW(V(0, -2.6, 0)), u => win(u, 4.1, 8.4, .4), { inter: true, tag: true });
+label('끊긴 가닥이 돌며 꼬임이 풀린다', '#b9bcc2', u => IW(V(4.2, -2.9, 0)), u => win(u, 4.8, 8.1, .4), { inter: true, tag: true });
+label('다시 잇는다', '#b9bcc2', u => IW(V(0, -2.6, 0)), u => win(u, 8.5, 10, .4), { inter: true, tag: true });
+label('사슬처럼 걸린 두 DNA 고리', '#b9bcc2', u => IW(V(-RR * .6, -RR - 1.4, 0)), u => win(u, 11.6, 14.6, .4), { inter: true, tag: true });
+label('Topo Ⅱ', hex(COL.topo), u => IW(V(gateX(u) + RR + 1.6, -4.2, -1)), u => win(u, 12.6, 19), { inter: true });
+label('ATP', '#ffd84d', u => IW(V(gateX(u) + RR + 2.2, 3.6, 0)), u => win(u, 13.5, 14.9, .4), { inter: true });
+label('두 가닥을 함께 끊는다', '#b9bcc2', u => IW(V(gateX(u) + RR + 1.6, -5, 0)), u => win(u, 14.8, 16, .4), { inter: true, tag: true });
+label('다른 고리가 틈으로 빠져나간다', '#b9bcc2', u => IW(V(gateX(u) + RR + 1.4, 4.2, 0)), u => win(u, 15.8, 17.6, .4), { inter: true, tag: true });
+label('다시 이으면 두 고리가 풀려난다', '#b9bcc2', u => IW(V(RR * .2, -RR - 1.4, 0)), u => win(u, 18.4, 20.6, .4), { inter: true, tag: true });
+
+// ── 카메라(본 이야기 s): 장면마다 함수, 바뀔 때 2초에 걸쳐 섞는다
+const add = (a, b) => a.clone().add(b);
+const shots = [
+  { s: 0, f: s => { const a = lerp(-.55, .15, s / 8); const l = V(-38, 0, 0); return [add(l, V(Math.sin(a) * 21, 6, Math.cos(a) * 21)), l]; } },
+  { s: 8, f: s => { const l = V(F(s) + 3, 0, 0); return [add(l, V(-4, 9, 27)), l]; } },
+  { s: 22, f: s => { const l = V(-58, 5.2, 1.6); return [add(l, V(3, 6, 16)), l]; } },
+  { s: 32, f: s => { const l = V(-33, 2.6, 0); return [add(l, V(-4, 11, 52)), l]; } }, // 선도 가닥: 카메라는 그대로, 가닥이 화면을 지나간다
+  { s: 48, f: s => {
+      const w2 = ss(55, 57, s) * (1 - ss(61.8, 63.5, s)), w3 = ss(61.8, 63.5, s), w1 = 1 - w2 - w3;
+      const l = add(strandPos(3, R0, s), V(-2, 3.2, 0)).multiplyScalar(w1)
+        .add(add(lagPt(fr2EndX(s), s), V(3, 1, 0)).multiplyScalar(w2))
+        .add(add(strandPos(3, Q0, s), V(1, 1, 0)).multiplyScalar(w3));
+      const kc = ss(66.4, 68, s) * (1 - ss(73.6, 75.2, s)); // nick: 바짝 다가가 본다
+      l.lerp(nickPos(s).add(V(.05, .1, 0)), kc);
+      return [add(l, V(lerp(4, .7, kc), lerp(-8, -1.4, kc), lerp(18, 4.1, kc))), l]; } },
+  { s: 76, f: s => { const k = win(s, 82.8, 92.8, 1.6); const l = add(strandPos(2, E, s), V(lerp(-.5, -.1, k), lerp(-.8, .2, k), lerp(0, .4, k))); return [add(l, V(lerp(-3, -2.4, k), lerp(4.8, 3.2, k), lerp(16, 13, k))), l]; } },
+  { s: 100, f: s => { const l = V(F(s) - 16, -1, 0); const d = lerp(16, 52, ss(100, 103, s)); return [add(l, V(-d * .08, d * .22, d)), l]; } },
+];
+function mainCam(s) {
+  let k = 0; for (let j = 0; j < shots.length; j++) if (s >= shots[j].s) k = j;
+  let [p, l] = shots[k].f(s);
+  if (k > 0 && s < shots[k].s + 2.2) { const [p0, l0] = shots[k - 1].f(s), a = ss(shots[k].s, shots[k].s + 2.2, s); p = p0.lerp(p, a); l = l0.lerp(l, a); }
+  return [p, l];
+}
+function cam(T) {
+  let [p, l] = mainCam(story(T));
+  const u = inter(T);
+  if (u >= 0) { // 다른 건 다 지우고 회전이성질화효소 쪽으로 다가간다
+    const k = ss(0, 1.9, u) * (1 - ss(D - 1.9, D, u)), b = ss(10, 11.6, u);
+    const il = add(IO, V(lerp(0, RR * .9, b), 0, 0)), ip = add(il, V(lerp(10, 5, b), lerp(5, 11, b), lerp(16, 31, b)));
+    p = p.lerp(ip, k); l = l.lerp(il, k);
+  }
+  camera.position.copy(p); camera.lookAt(l); return l;
+}
+
+// ── 배경: 검은 공간 + 갈색 먼지
+function drawGrain() {
+  const c = document.getElementById('grain'), w = c.width = innerWidth, h = c.height = innerHeight, g = c.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+  let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, q = (.25 + rnd() * .45) * Math.max(w, h); const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(120,104,86,.16)'); gr.addColorStop(1, 'rgba(120,104,86,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  const img = g.getImageData(0, 0, w, h), d = img.data; for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 22; d[p] += n; d[p + 1] += n; d[p + 2] += n; } g.putImageData(img, 0, 0);
+}
+
+// ── 화면 글자 · 눈금 막대 · 범례
+const h1 = document.querySelector('#title h1'), en = document.querySelector('#title p'), cap = document.querySelector('#title .cap');
+let shownCh = -1;
+const chapterAt = T => { let k = 0; CH.forEach((c, j) => { if (T >= c.T) k = j; }); return k; };
+function setTitle(k) { if (k === shownCh) return; shownCh = k; h1.style.opacity = en.style.opacity = cap.style.opacity = 0; setTimeout(() => { h1.textContent = CH[k].h; en.textContent = CH[k].e; cap.textContent = CH[k].cap || ''; h1.style.opacity = en.style.opacity = cap.style.opacity = 1; }, 380); }
+const scaleBar = document.querySelector('#scale .bar'), scaleTxt = document.querySelector('#scale span'), legend = document.getElementById('legend');
+function setScale(look) {
+  const dist = camera.position.distanceTo(look), ppu = innerHeight / 2 / (dist * Math.tan(camera.fov * Math.PI / 360));
+  const nice = [1, 2, 5, 10, 20, 50, 100, 200]; let v = nice[0]; for (const n of nice) if (n * ppu <= Math.min(260, innerWidth * .38)) v = n;
+  scaleBar.style.width = (v * ppu).toFixed(0) + 'px'; scaleTxt.textContent = v + ' nm';
+}
+const pv = V(0, 0, 0);
+function placeLabels(T) {
+  const W = innerWidth, H = innerHeight, s = story(T), u = inter(T), mA = mainAlpha(T);
+  for (const L of labels) {
+    const tt = L.inter ? u : s; const a = L.inter ? (u < 0 ? 0 : L.vis(u)) : L.vis(s) * mA;
+    if (a < .02) { L.el.style.opacity = 0; continue; }
+    pv.copy(L.at(tt)).project(camera); if (pv.z > 1) { L.el.style.opacity = 0; continue; }
+    const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, wEl = L.el.offsetWidth || 120, flip = x + wEl + 12 > W;
+    L.el.style.opacity = a; L.el.style.flexDirection = flip ? 'row-reverse' : 'row'; L.el.style.transform = `translate(${(flip ? x - wEl : x).toFixed(1)}px,${(y - 10).toFixed(1)}px)`;
+  }
+  legend.style.opacity = (ss(14, 15.5, s) * (1 - ss(99, 101, s)) * mA).toFixed(2);
+}
+
+
+return { END, size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 50 : 36; camera.updateProjectionMatrix(); }, step(T) { update(T); const look = cam(T); renderer.render(scene, camera); setTitle(chapterAt(T)); setScale(look); placeLabels(T); }, reset() { shownCh = -1; }, leave() { legend.style.opacity = 0; }, CHx: CH.map(c => ({ t: c.T, h: c.h })), level: false };
+})());
+// ═══════════ 2부 ═══════════
+PARTS.push((() => {
+// ── 단위: 1 = 1 nm. 염기쌍 0.34 nm, 이중나선 지름 2 nm. 대장균 DNA 460만 bp ≈ 둘레 1.56 mm.
+const DX = .34, TW = 2 * Math.PI / 10.5, PHI = Math.PI * .78;
+const RC = 4.6e6 * DX / (2 * Math.PI);      // 환형 DNA 반지름(≈ 0.25 mm)
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpLog = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
+const win = (t, a, b, f = .6) => Math.min(ss(a, a + f, t), 1 - ss(b - f, b, t));
+const keys = k => t => { if (t <= k[0][0]) return k[0][1]; for (let j = 1; j < k.length; j++) if (t <= k[j][0]) { const [t0, v0] = k[j - 1], [t1, v1] = k[j]; return lerp(v0, v1, ss(t0, t1, t)); } return k[k.length - 1][1]; };
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const add = (a, b) => a.clone().add(b);
+
+const PAN0 = 44, PAN = 3.4, END = 118 + PAN;
+const story = T => T < PAN0 ? T : T < PAN0 + PAN ? PAN0 : T - PAN;
+const LX = 2.4e6, LXV = new THREE.Vector3(LX, 0, 0); // 선형 DNA 세계는 환형 DNA 오른쪽 멀리
+const CH = [
+  { t: 0, h: '복제 분기점', e: 'Replication fork' },
+  { t: 5, h: '복제 기포', e: 'Replication bubble' },
+  { t: 18, h: '환형 DNA', e: 'Circular DNA', cap: '원핵생물 · 복제원점 1개 · 분기점 2개' },
+  { t: 34, h: '두 분기점이 만나면', e: 'Termination' },
+  { t: 44, h: '선형 DNA', e: 'Linear DNA', cap: '진핵생물 · 복제원점 여러 개' },
+  { t: 60, h: '말단으로', e: 'To the end' },
+  { t: 76, h: '말단 복제 문제', e: 'End-replication problem' },
+  { t: 90, h: '텔로미어', e: 'Telomere' },
+  { t: 92, h: '텔로머레이스', e: 'Telomerase', cap: '배아 · 태아 · 생식세포에서 일한다 · 대부분의 체세포는 꺼져 있다' },
+].map(c => ({ ...c, t: c.t < PAN0 ? c.t : c.t === PAN0 ? PAN0 : c.t + PAN }));
+const LEVELS = [[0, 'FORK', '복제 분기점'], [7.5, 'BUBBLE', '복제 기포'], [21, 'CIRCULAR DNA', '환형 DNA'], [46, 'LINEAR DNA', '선형 DNA'], [70 + PAN, 'END', '말단']];
+
+// ── 1) 환형 DNA: 복제원점(oriC)이 맨 위(원점), 두 분기점이 ±b(호의 길이)로 퍼져 맨 아래에서 만난다
+const bCirc = t => t < 18 ? lerp(120, 300, ss(0, 18, t)) : t < 33 ? lerpLog(300, .33 * Math.PI * RC, ss(18, 33, t)) : lerp(.33 * Math.PI * RC, Math.PI * RC, ss(33, 38, t));
+const arcPt = (s, r = RC) => { const a = s / RC; return [r * Math.sin(a), r * Math.cos(a) - RC]; };
+const splitC = t => ss(39.6, 43.6, t);    // 복제가 끝난 두 고리가 떨어진다
+
+// ── 2) 선형 DNA: [XL0, 0]. 복제원점 7개가 조금씩 다른 때 터지고, 기포가 커져 합쳐진다
+const XL0 = -3.2e5, VL = 2.8e3;
+const ORI = [[-2.95e5, 45.6], [-2.5e5, 46.6], [-2.05e5, 45.9], [-1.6e5, 47.2], [-1.15e5, 46.2], [-.88e5, 48.4], [-.6e5, 49.3]];
+// 가장 오른쪽 분기점: 말단(0)을 향해 달린다(쫓아가며 확대)
+const xF = t => { const b = ORI[6][0] + VL * Math.max(0, t - ORI[6][1]); if (t < 60) return Math.min(b, -3e4); if (t < 72.5) return -3e4 * Math.exp(-.53 * (t - 60)); return lerp(-3e4 * Math.exp(-.53 * 12.5), 0, ss(72.5, 74, t)); };
+function linIntervals(t) {
+  const iv = ORI.map(([o, tk], k) => { if (t < tk) return null; const h = VL * (t - tk); return [Math.max(XL0, o - h), k === 6 ? xF(t) : Math.min(0, o + h)]; }).filter(Boolean).sort((a, b) => a[0] - b[0]);
+  const out = []; for (const v of iv) { const L = out[out.length - 1]; if (L && v[0] <= L[1]) L[1] = Math.max(L[1], v[1]); else out.push([...v]); } return out;
+}
+
+// ── 3) 말단 가까이(분자 모형): 선도 가닥(위) · 지연 가닥(아래). 끝 x = 0
+const armY = u => u <= 0 ? 0 : 6.8 * (1 - Math.exp(-u / 7.5));
+const Fend = t => t < 74 ? xF(t) : lerp(0, 22, ss(74, 79, t)); // 끝에 닿은 뒤 두 이중나선이 갈라선다
+const ext = keys([[0, 0], [94.6, 0], [97, 2.04], [98.4, 2.04], [100.8, 4.08]]); // 텔로머레이스가 늘린 길이(TTAGGG 6개씩)
+const tAnch = keys([[0, 0], [97.2, 0], [98.2, 2.04]]); // RNA 주형 자리: 합성하는 동안은 가만히, 다 붙이면 6칸 옮긴다
+
+function place(q, x, Fv, out, inner) { // q: 0 위 주형, 1 아래 주형, 2 위 새 가닥, 3 아래 새 가닥
+  const i = Math.round(x / DX), u = Fv - x, w = ss(0, 3.6, u), th = i * TW;
+  const top = q === 0 || q === 2, side = top ? 1 : -1, isNew = q >= 2;
+  const a = top ? th : th + PHI, Y = armY(u), cy = side * Y, cz = side * .35 * Y, off = (isNew ? -1 : 1) * side;
+  out.set(x, lerp(Math.cos(a), cy + off, w), lerp(Math.sin(a), cz, w));
+  inner.set(x, lerp(.08 * Math.cos(a), cy + off * .08, w), lerp(.08 * Math.sin(a), cz, w));
+}
+
+// ── 그리기
+const gl = document.getElementById('gl');
+const renderer = SHARED;
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 1e8);
+scene.add(new THREE.AmbientLight(0xffffff, .55));
+const sun = new THREE.DirectionalLight(0xffffff, .85); sun.position.set(6, 12, 10); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x88aaff, .35); rim.position.set(-8, -6, -10); scene.add(rim);
+const COL = { old: 0xd9dde3, dna: 0x45b6ff, rna: 0xffd84d, telo: 0xf4cf8a, tnew: 0xff9f5a, line: 0xe9e9e9, lnew: 0x7cc8ff, pol3: 0x3f6fff, prim: 0xff9a3d, tase: 0xe07a5f };
+const C = {}; for (const k in COL) C[k] = new THREE.Color(COL[k]);
+const CODE = [null, C.old, C.dna, C.rna, C.telo, C.tnew];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const sphG = new THREE.SphereGeometry(.23, 10, 8), cylG = new THREE.CylinderGeometry(.11, .11, 1, 6), bondG = new THREE.CylinderGeometry(.075, .075, 1, 6);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = V(0, 1, 0), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function cylTo(mesh, k, a, b) { const d = b.clone().sub(a), L = d.length(); if (L < 1e-4) { mesh.setMatrixAt(k, ZERO); return; } Q.setFromUnitVectors(UP, d.multiplyScalar(1 / L)); S.set(1, L, 1); M.compose(a.clone().add(b).multiplyScalar(.5), Q, S); mesh.setMatrixAt(k, M); }
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .05, transparent: true });
+const fade = (obj, a) => { obj.visible = a > .01; obj.traverse(o => { if (o.material) { o.material.opacity = a; o.material.depthWrite = a > .95; } }); };
+
+// 분자 모형(염기 하나하나): x0부터 n개 자리
+function Beads(x0, n, parent = scene) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .45, metalness: .05, transparent: true });
+  const mk = g => { const o = new THREE.InstancedMesh(g, m, 4 * n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let k = 0; k < 4 * n; k++) o.setColorAt(k, C.old); parent.add(o); return o; };
+  const bb = mk(sphG), base = mk(cylG), bond = mk(bondG);
+  const P = [...Array(4 * n)].map(() => V(0, 0, 0)), IN = [...Array(4 * n)].map(() => V(0, 0, 0)), code = new Int8Array(4 * n);
+  return { x0, n, X: j => x0 + j * DX, pos: (q, x, Fv) => { const o = V(0, 0, 0), t = V(0, 0, 0); place(q, x, Fv, o, t); return o; },
+    update(Fv, st, alpha) {
+      const on = alpha > .01; bb.visible = base.visible = bond.visible = on; m.opacity = alpha; m.depthWrite = alpha > .95; if (!on) return;
+      for (let q = 0; q < 4; q++) for (let j = 0; j < n; j++) {
+        const k = q * n + j, x = x0 + j * DX, c = st(q, x); code[k] = c;
+        if (!c) { bb.setMatrixAt(k, ZERO); base.setMatrixAt(k, ZERO); continue; }
+        place(q, x, Fv, P[k], IN[k]); M.makeTranslation(P[k].x, P[k].y, P[k].z); bb.setMatrixAt(k, M); cylTo(base, k, P[k], IN[k]);
+        bb.setColorAt(k, CODE[c]); base.setColorAt(k, CODE[c]);
+      }
+      for (let q = 0; q < 4; q++) for (let j = 0; j < n; j++) { const k = q * n + j;
+        if (j === n - 1 || !code[k] || !code[k + 1]) { bond.setMatrixAt(k, ZERO); continue; }
+        cylTo(bond, k, P[k], P[k + 1]); bond.setColorAt(k, CODE[code[k] === 3 && code[k + 1] === 3 ? 3 : code[k] === 3 ? code[k + 1] : code[k]]); }
+      for (const o of [bb, base, bond]) { o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
+    } };
+}
+const LG = new THREE.Group(); LG.position.copy(LXV); scene.add(LG);
+const B1 = Beads(20, 600);    // 복제 기포의 오른쪽 분기점 근처
+const B2 = Beads(-130, 400, LG);
+const heli1 = new THREE.Group(); for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(new THREE.SphereGeometry(.62, 18, 14), mat(0xe8e2cf)); const a = k / 6 * Math.PI * 2; o.position.set(0, Math.cos(a) * 1.55, Math.sin(a) * 1.55); heli1.add(o); } scene.add(heli1);
+const topo1 = new THREE.Mesh(new THREE.TorusGeometry(1.75, .62, 14, 30, Math.PI * 1.55), mat(0xa98bff)); topo1.rotation.set(0, Math.PI / 2, 0); scene.add(topo1);
+const pol1L = new THREE.Mesh(new THREE.SphereGeometry(1.6, 28, 20), mat(0x3f6fff)), pol1G = pol1L.clone(); pol1G.material = mat(0x3f6fff); pol1L.scale.set(1.25, 1, 1); pol1G.scale.set(1.25, 1, 1); scene.add(pol1L, pol1G);
+const clamp1 = new THREE.Mesh(new THREE.TorusGeometry(1.45, .26, 10, 32), mat(0x9cb6ff)); clamp1.rotation.set(0, Math.PI / 2, 0); scene.add(clamp1);
+const ssb1 = new THREE.InstancedMesh(new THREE.SphereGeometry(.46, 12, 10), mat(0x39c5a5), 200); ssb1.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(ssb1);  // 선형 DNA 말단 근처(끝 x = 0, 텔로머레이스로 조금 더 늘어난다)
+
+// 먼 거리용 선: 화면에서 일정한 굵기의 띠(xy 평면)
+function Ribbon(max, color, parent = scene) {
+  const pos = new Float32Array(max * 2 * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const idx = new Uint32Array(max * 6); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.frustumCulled = false; parent.add(mesh);
+  let nv = 0, ni = 0, half = 1;
+  return { mesh, begin(w) { nv = 0; ni = 0; half = w / 2; }, poly(pts) {
+      if (pts.length < 2 || nv + pts.length > max) return;
+      const start = nv;
+      for (let k = 0; k < pts.length; k++) { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+        const nx = -ty * half, ny = tx * half; pos.set([pts[k][0] + nx, pts[k][1] + ny, 0, pts[k][0] - nx, pts[k][1] - ny, 0], nv * 6); nv++; }
+      for (let k = 0; k < pts.length - 1; k++) { const a = (start + k) * 2; idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], ni); ni += 6; } },
+    end(alpha) { geo.setDrawRange(0, ni); geo.attributes.position.needsUpdate = true; geo.index.needsUpdate = true; mesh.material.opacity = alpha; mesh.visible = alpha > .01 && ni > 0; } };
+}
+const rOld = Ribbon(24000, COL.line), rNew = Ribbon(24000, COL.lnew), lOld = Ribbon(12000, COL.line, LG), lNew = Ribbon(12000, COL.lnew, LG);
+
+// 효소 몇 개(말단 장면)
+const blob = (r, c) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(c)); scene.add(o); return o; };
+const polL = blob(1.6, COL.pol3), polG = blob(1.4, COL.pol3), prim = blob(1.0, COL.prim), tase = blob(1.7, COL.tase);
+polL.scale.set(1.25, 1, 1); polG.scale.set(1.2, 1, 1); tase.scale.set(1.3, 1, 1.1);
+const rnaT = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 10, 8), mat(0xffffff), 10); for (let k = 0; k < 10; k++) rnaT.setColorAt(k, new THREE.Color(k < 4 ? 0xfff0c8 : 0xffb347)); LG.add(rnaT, polL, polG, prim, tase);
+// 세포질 배경: 환형에서 선형으로 넘어갈 때 지나가는 흐릿한 세포 속
+const cyto = (() => { const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d');
+  let r = 5; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; const cols = ['38,64,72', '70,50,36', '48,38,70', '34,54,44', '60,58,50'];
+  for (let k = 0; k < 190; k++) { const x = rnd() * 2048, y = rnd() * 1024, q = 30 + rnd() * 240, cc = cols[k % cols.length], gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${cc},${.25 + rnd() * .35})`); gr.addColorStop(1, `rgba(${cc},0)`); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+  g.lineWidth = 2; for (let k = 0; k < 46; k++) { g.strokeStyle = `rgba(170,160,140,${.05 + rnd() * .06})`; g.beginPath(); const x = rnd() * 2048, y = rnd() * 1024; g.moveTo(x, y); g.bezierCurveTo(x + rnd() * 400 - 200, y + rnd() * 300 - 150, x + rnd() * 600 - 300, y + rnd() * 400 - 200, x + rnd() * 800 - 400, y + rnd() * 400 - 200); g.stroke(); }
+  for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(210,200,180,${.06 + rnd() * .12})`; g.beginPath(); g.arc(rnd() * 2048, rnd() * 1024, .8 + rnd() * 1.8, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'destination-in'; g.save(); g.scale(1, .5); const m = g.createRadialGradient(1024, 1024, 300, 1024, 1024, 1024); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(0, 0, 2048, 2048); g.restore();
+  const tex = new THREE.CanvasTexture(c); const o = new THREE.Mesh(new THREE.PlaneGeometry(LX + 3.4e6, 3.2e6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  o.position.set(LX / 2, -RC * .6, -3.5e5); o.renderOrder = -1; scene.add(o); return o; })();
+
+// ── 이름표
+const LB = document.getElementById('labels2'), labels = [];
+function label(text, color, at, vis, cls = '') { const el = document.createElement('div'); el.className = 'lb ' + cls; el.style.color = color; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = text; LB.appendChild(el); labels.push({ el, at, vis }); }
+const P3 = (x, y, z = 0) => V(x, y, z);
+const cpt = (s, r) => { const [x, y] = arcPt(s, r); return P3(x, y); };
+
+// 분자 모형 상태(시간 t)
+const crossT = (Ff, v, t1) => { for (let t = -.01; t <= t1; t += .02) if (Ff(Math.max(0, t)) >= v) return t <= 0 ? -10 : t; return Infinity; };
+const frags = (Ff, base, k0, k1, t1) => { const o = {}; for (let k = k0; k <= k1; k++) o[k] = crossT(Ff, base + 12 * k + 4, t1); return o; };
+function lagGrid(x, t, fr, base) { // 2 DNA · 3 RNA 프라이머 · 0 없음
+  const k = Math.ceil((x - base) / 12 - 1e-9), Ek = base + 12 * k, tk = fr[k]; if (tk === undefined || !isFinite(tk)) return 0;
+  if (x > Ek - 2.7) { if (t < tk + .3 * (Ek - x) / 2.7) return 0; const tn = fr[k + 1]; return tn !== undefined && isFinite(tn) && t >= tn + 1.1 + .4 * (Ek - x) / 2.7 ? 2 : 3; }
+  return t >= tk + .3 && x >= lerp(Ek - 2.7, Ek - 12, ss(tk + .3, tk + 1.1, t)) - 1e-6 ? 2 : 0;
+}
+const lagFront = (t, fr, base) => { let best = null; for (const k in fr) if (isFinite(fr[k]) && fr[k] <= t && (best === null || +k > best)) best = +k; if (best === null) return null; const Ek = base + 12 * best, tk = fr[best]; return { x: lerp(Ek - 2.7, Ek - 12, ss(tk + .3, tk + 1.1, t)), busy: t < tk + 1.2 }; };
+const FR1 = frags(t => bCirc(Math.min(t, 18)), 113, -8, 8, 18), FR2 = frags(t => Fend(t), 0, -11, 0, 80);
+function st1(t) { // 기포 오른쪽 분기점: F = b
+  const F = bCirc(t);
+  return (q, x) => { if (q < 2) return 1; if (q === 2) return x < F - 6 ? 2 : 0; return x > 20 ? lagGrid(x, t, FR1, 113) : 0; };
+}
+function st2(t) { // 말단
+  const F = Fend(t), atEnd = t >= 74, e = ext(t);
+  const lastPrimer = t >= 74.3 && t < 84.2 ? 1 : 0, primerGone = x => t >= 82 && x > lerp(0, -2.7, ss(82, 84, t));
+  const fillPrimer = t >= 102.4 && t < 109, fillTo = lerp(e - 2.7, -2.7, ss(104, 106.2, t)), primer2Gone = x => t >= 107.5 && x > lerp(e, e - 2.7, ss(107.5, 109, t));
+  return (q, x) => {
+    if (q === 0) return x <= 0 ? 1 : 0;
+    if (q === 1) { if (x <= 0) return t >= 88 && x > -24 ? 4 : 1; return x <= e + 1e-6 ? 5 : 0; }
+    if (q === 2) return x <= 0 && x < (atEnd ? lerp(-6, 0.01, ss(74, 75, t)) : F - 6) ? 2 : 0;
+    // 지연 가닥(아래 새 가닥)
+    if (x > 0) { // 텔로머레이스가 늘린 부분에 다시 프라이머 → 채우기
+      if (!fillPrimer && t < 109) return 0; if (x > e - 2.7) return t >= 102.4 + .8 * (e - x) / 2.7 && !primer2Gone(x) && t < 109 ? 3 : 0;
+      return t >= 104 && x >= fillTo ? 2 : 0;
+    }
+    if (x > -2.7) { if (t >= 104 && x >= fillTo && x <= 0) return 2; if (primerGone(x)) return 0; return lagGrid(x, t, FR2, 0); }
+    return lagGrid(x, t, FR2, 0);
+  };
+}
+
+// ── 장면 갱신
+let wpp = 1; // 화면 1px의 세계 길이(nm)
+function update(t, T) {
+  cyto.material.opacity = win(T, 40.8, 51.5, 2.6) * .95; cyto.visible = cyto.material.opacity > .01;
+  // 분자 모형 B1(기포 앞부분)
+  const a1 = t < 20 ? 1 - ss(95, 150, camDist) : 0;
+  B1.update(bCirc(t), st1(t), a1);
+  { const b = bCirc(t), ea = a1 * (1 - ss(4, 8, t)); // 효소는 확대를 시작하면 사라진다
+    heli1.position.set(b + .6, -.2, -.1); heli1.rotation.x = t * 2.2; fade(heli1, ea);
+    topo1.position.set(b + 13, 0, 0); fade(topo1, ea);
+    pol1L.position.copy(B1.pos(2, b - 6, b)).add(V(.9, -.9, .5)); fade(pol1L, ea * .72);
+    clamp1.position.copy(B1.pos(2, b - 7.4, b)).add(V(0, 1, 0)); fade(clamp1, ea * .9);
+    const lf = lagFront(t, FR1, 113); if (lf) pol1G.position.copy(B1.pos(3, lf.x, b)).add(V(-.9, .9, -.5)); fade(pol1G, ea * .72 * (lf && lf.busy ? 1 : .0));
+    const st = st1(t); let n = 0;
+    for (let x = b - 3; x > b - 60 && n < 200; x -= 1.7) { if (st(3, x) || st(3, x - .34) || st(3, x + .34)) continue; const p = B1.pos(1, x, b); M.makeTranslation(p.x, p.y - .7, p.z); ssb1.setMatrixAt(n++, M); }
+    ssb1.count = n; ssb1.instanceMatrix.needsUpdate = true; fade(ssb1, ea); }
+  // 분자 모형 B2(말단)
+  const a2 = t > 62 ? 1 - ss(95, 150, camDist) : 0;
+  B2.update(Fend(t), st2(t), a2);
+  // 먼 거리 선
+  const la = ss(105, 170, camDist), sep = Math.max(6.8, 5 * wpp), tau = Math.max(7.5, 14 * wpp), w = Math.max(.6, 1.7 * wpp);
+  rOld.begin(w); rNew.begin(w);
+  const circA = T < 50 ? la : 0;
+  if (circA > .01) drawCircle(t, sep, tau);
+  rOld.end(circA); rNew.end(circA);
+  const linA = T > 42 ? la : 0;
+  lOld.begin(w); lNew.begin(w); if (linA > .01) drawLinear(t, sep, tau); lOld.end(linA); lNew.end(linA);
+  // 효소(말단)
+  const F = Fend(t);
+  polL.position.copy(B2.pos(2, Math.min(F - 6, 0), Fend(t))).add(V(.9, -.9, .5)); fade(polL, win(t, 66, 75.2) * a2 * .72);
+  const lf2 = lagFront(t, FR2, 0); if (lf2) polG.position.copy(B2.pos(3, lf2.x, Fend(t))).add(V(-.9, .9, -.5)); fade(polG, (lf2 && lf2.busy ? 1 : 0) * win(t, 66, 76.4) * a2 * .72);
+  const e = ext(t), endP = B2.pos(1, e, F);
+  prim.position.copy(t < 90 ? B2.pos(3, -1.3, F).add(V(0, 1.2, -.4)) : B2.pos(3, e - 1.3, F).add(V(0, 1.2, -.4))); fade(prim, Math.max(win(t, 73.9, 75.4, .3), win(t, 102, 104, .4)) * a2);
+  tase.position.copy(endP).add(V(lerp(5, .2, ss(91.8, 93.6, t)) + lerp(0, 3, ss(101, 102.6, t)), lerp(-3, -.7, ss(91.8, 93.6, t)), -.6)); fade(tase, win(t, 91.6, 102.4) * a2 * .6);
+  // 텔로머레이스 안의 RNA 주형(10개): 앞 4개는 DNA 3′ 끝 4개와 짝지어 붙잡고, 뒤 6개를 주형으로 TTAGGG를 붙인다
+  const A = tAnch(t); for (let k = 0; k < 10; k++) { const p = B2.pos(1, A + (k - 3.5) * DX, F).add(V(0, -.95, 0)); M.makeTranslation(p.x, p.y, p.z); rnaT.setMatrixAt(k, M); } rnaT.instanceMatrix.needsUpdate = true; fade(rnaT, win(t, 93, 101.4) * a2);
+}
+function drawCircle(t, sep, tau) {
+  const b = Math.min(bCirc(t), Math.PI * RC), full = Math.PI * RC, sp = splitC(t), relax = ss(37.6, 39.2, t);
+  const off = (s, sign) => { const d = Math.min(s + b, b - s); return sign * sep * lerp(ss(0, tau, d), 1, relax); };
+  const samples = (s0, s1, forks) => { const out = []; const n = 1600; for (let k = 0; k <= n; k++) out.push(lerp(s0, s1, k / n)); for (const f of forks) for (let k = -40; k <= 40; k++) { const s = f + k * tau * .15; if (s > s0 && s < s1) out.push(s); } return out.sort((a, c) => a - c); };
+  if (t < 39.4) { // 복제 안 된 호(남은 만큼) + 복제된 두 갈래. 분기점이 만나면 이음매가 스르르 펴진다
+    if (full - b > 1) rOld.poly(samples(b, 2 * full - b, [b, 2 * full - b]).map(s => arcPt(s)));
+    for (const sg of [1, -1]) rNew.poly(samples(-b, b, [-b, b]).map(s => { const a = s / RC, r = RC + off(s, sg); return [r * Math.sin(a), r * Math.cos(a) - RC]; }));
+  } else { // 두 고리가 떨어진다
+    for (const sg of [1, -1]) { const dx = sg * RC * 1.15 * sp, r = RC + sg * sep * (1 - sp); const pts = []; for (let k = 0; k <= 1600; k++) { const a = k / 1600 * 2 * Math.PI; pts.push([dx + r * Math.sin(a), r * Math.cos(a) - RC]); } rNew.poly(pts); }
+  }
+}
+function drawLinear(t, sep, tau) {
+  const iv = linIntervals(t); let x = XL0;
+  const seg = (a, c) => { const pts = []; const n = Math.max(2, Math.ceil((c - a) / Math.max(tau * .2, (c - a) / 800))); for (let k = 0; k <= Math.min(n, 1600); k++) pts.push([lerp(a, c, k / Math.min(n, 1600)), 0]); return pts; };
+  for (const [a, c] of iv) {
+    if (a > x) lOld.poly(seg(x, a));
+    for (const sg of [1, -1]) { const pts = []; const n = 900; const xs = []; for (let k = 0; k <= n; k++) xs.push(lerp(a, c, k / n)); for (const f of [a, c]) for (let k = 0; k <= 40; k++) { const s = f + (f === a ? 1 : -1) * k * tau * .15; if (s > a && s < c) xs.push(s); } xs.sort((p, q) => p - q);
+      for (const s of xs) { const da = a <= XL0 + 1 ? 1e9 : s - a, dc = c >= -1 ? 1e9 : c - s; pts.push([s, sg * sep * Math.min(ss(0, tau, da), ss(0, tau, dc))]); } lNew.poly(pts); }
+    x = c;
+  }
+  if (x < 0) lOld.poly(seg(x, 0));
+}
+
+// ── 이름표 목록
+const forkB1 = t => V(bCirc(t) + .6, 2.8, 0);
+label('복제 분기점', '#ffffff', forkB1, t => win(t, .5, 6.5));
+label('선도 가닥', hex(COL.dna), t => B1.pos(2, bCirc(t) - 22, bCirc(t)).add(V(0, -1.6, 0)), t => win(t, 1.2, 6.5));
+label('지연 가닥', hex(COL.dna), t => B1.pos(3, bCirc(t) - 22, bCirc(t)).add(V(0, 1.6, 0)), t => win(t, 1.2, 6.5));
+label('복제원점', '#ffffff', t => P3(0, 0), t => win(t, 10, 21));
+label('복제 분기점', '#ffffff', t => cpt(bCirc(t)), t => win(t, 9, 37.6));
+label('복제 분기점', '#ffffff', t => cpt(-bCirc(t)), t => win(t, 11, 37.6));
+label('oriC', '#ffffff', t => P3(0, 0), t => win(t, 22, 37.6));
+label('두 분기점이 만나 복제가 끝난다', '#b9bcc2', t => P3(RC * .08, -2 * RC + RC * .05), t => win(t, 37.6, 40.4), 'tag');
+label('걸려 있는 두 고리는 Topo Ⅱ가 풀어 준다', '#b9bcc2', t => P3(-RC * .55, -RC * .95), t => win(t, 39.4, 42.2), 'tag');
+label('환형 DNA 2개', '#b9bcc2', t => P3(-RC * .2, -RC * .95), t => win(t, 42.4, 44.4), 'tag');
+const B2w = (q, x, F) => B2.pos(q, x, F).add(LXV);
+ORI.forEach(([o, tk], k) => { if (innerWidth < 700 ? k % 3 === 0 : k % 2 === 0 || k === 6) label('복제원점', '#ffffff', t => P3(o + LX, 0), t => win(t, tk + .3, 54.5)); });
+label('말단', '#ffffff', t => P3(LX, 0), t => win(t, 46.5, 59.5));
+label('말단', '#ffffff', t => P3(XL0 + LX, 0), t => win(t, 46.5, 59.5));
+label('복제 분기점', '#ffffff', t => P3(xF(t) + LX, 0), t => win(t, 58.5, 70));
+label('선도 가닥', hex(COL.dna), t => B2w(2, -18, Fend(t)).add(V(0, -1.6, 0)), t => win(t, 74.6, 81));
+label('지연 가닥 · 마지막 프라이머', hex(COL.rna), t => B2w(3, -1.4, Fend(t)).add(V(0, 1.6, 0)), t => win(t, 75.2, 81.6));
+label('프라이머가 빠진 빈자리', '#ffffff', t => B2w(3, -1.4, Fend(t)).add(V(0, 1.4, 0)), t => win(t, 84, 89.6));
+label('중합효소가 이어 붙일 곳이 없어 비어 있다', '#b9bcc2', t => B2w(3, -1.4, Fend(t)).add(V(0, 2.1, 0)), t => win(t, 84.6, 89.6), 'tag');
+label('새 가닥이 그만큼 짧다 · 복제할 때마다 짧아진다', '#b9bcc2', t => B2w(1, -1.4, Fend(t)).add(V(0, -1.4, 0)), t => win(t, 85.4, 89.6), 'tag');
+label('텔로미어', hex(COL.telo), t => B2w(1, -12, Fend(t)).add(V(0, -1.4, 0)), t => win(t, 88.5, 96));
+label('유전자 없는 TTAGGG 반복', '#b9bcc2', t => B2w(1, -12, Fend(t)).add(V(0, -2.1, 0)), t => win(t, 89, 96), 'tag');
+for (let k = 0; k < 4; k++) label('TTAGGG', hex(COL.telo), t => B2w(1, -2.04 * (k + 1) + .3, Fend(t)).add(V(0, -1.05, .2)), t => win(t, 89.2 + k * .2, 93), 'seq');
+label('텔로머레이스', hex(COL.tase), t => tase.position.clone().add(LXV).add(V(2.4, .4, 0)), t => win(t, 92.4, 101.8));
+label('RNA 주형', '#ffb347', t => B2w(1, tAnch(t) + .4, Fend(t)).add(V(0, -1.7, 0)), t => win(t, 93.4, 100.8));
+label('끝 4개와 짝지어 붙잡는다', '#fff0c8', t => B2w(1, tAnch(t) - 1.3, Fend(t)).add(V(0, -2.4, 0)), t => win(t, 93.6, 95.2, .4), 'tag');
+label('RNA를 주형으로 6개(TTAGGG)를 붙인다', '#b9bcc2', t => B2w(1, tAnch(t) + .4, Fend(t)).add(V(0, -2.4, 0)), t => win(t, 95, 97.2, .4), 'tag');
+label('6칸 자리를 옮긴다', '#b9bcc2', t => B2w(1, tAnch(t) + .4, Fend(t)).add(V(0, -2.4, 0)), t => win(t, 97.1, 98.5, .3), 'tag');
+label('다시 4개 붙잡고 6개 · 반복', '#b9bcc2', t => B2w(1, tAnch(t) + .4, Fend(t)).add(V(0, -2.4, 0)), t => win(t, 98.4, 100.9, .4), 'tag');
+label('TTAGGG', hex(COL.tnew), t => B2w(1, 1.02, Fend(t)).add(V(0, -1.05, .2)), t => win(t, 101.5, 112), 'seq');
+label('TTAGGG', hex(COL.tnew), t => B2w(1, 3.06, Fend(t)).add(V(0, -1.05, .2)), t => win(t, 101.5, 112), 'seq');
+label('프리메이스', hex(COL.prim), t => prim.position.clone().add(LXV).add(V(0, 1.4, 0)), t => win(t, 102.2, 104));
+label('DNA 중합효소', hex(COL.pol3), t => B2w(3, lerp(ext(t) - 2.7, -2.7, ss(104, 106.2, t)), Fend(t)).add(V(0, 1.7, 0)), t => win(t, 104, 106.6));
+label('끝이 다시 길어졌다', '#ffffff', t => B2w(1, 2, Fend(t)).add(V(0, -2.2, 0)), t => win(t, 109.2, 200));
+polG.position.set(0, 0, 0);
+
+// ── 카메라: 보는 곳 l, 거리 d, 방향 dir
+let camDist = 30;
+const DIR_NEAR = V(-.15, .35, 1).normalize(), DIR_FAR = V(0, .05, 1).normalize(), DIR_P1 = V(-.08, .22, 1).normalize();
+const dH = H => H / (2 * Math.tan(camera.fov * Math.PI / 360));
+const fitC = (w, h) => Math.max(dW(w), dH(h));
+const dW = W => W / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .7)); // 화면 너비 W를 보려면 필요한 거리
+const shots = [
+  { t: 0, f: t => [V(bCirc(t) - 16, -1, 0), 52, DIR_P1] }, // 1부 마지막 장면과 같은 자리
+  { t: 5, f: t => { const k = ss(5, 17, t); return [V(lerp(bCirc(t) - 16, 0, ss(7, 17, t)), lerp(-1, 0, k), 0), lerpLog(52, 900, k), DIR_P1.clone().lerp(DIR_FAR, k).normalize()]; } },
+  { t: 18, f: t => { const k = ss(18, 32, t), d = lerpLog(900, fitC(RC * 2.9, RC * 3.5), k), vh = 2 * d * Math.tan(camera.fov * Math.PI / 360); return [V(0, -Math.min(RC * .9, .3 * vh), 0), d, DIR_FAR]; } },
+  { t: 34, f: t => [V(0, -RC * .9, 0), fitC(RC * lerp(2.9, 5.4, splitC(t)), RC * 3.5), DIR_FAR] },
+  { t: 44, noBlend: true, f: t => [V(LX + XL0 / 2, 0, 0), dW(-XL0 * 1.12), DIR_FAR] },
+  { t: 60, f: t => { const x = xF(t), W = 2.4 * Math.abs(x) + 60; return [V(LX + x - .12 * Math.abs(x), 0, 0), dW(W), DIR_FAR.clone().lerp(DIR_NEAR, ss(70, 74, t)).normalize()]; } },
+  { t: 74, f: t => [V(LX - 9, -1, 0), 44, DIR_NEAR] },
+  { t: 80, f: t => [V(LX - 1.5, -5.8, 0), 17, V(-.25, -.35, 1).normalize()] },
+  { t: 90, f: t => [V(LX + lerp(-3, ext(t) - 1, ss(92, 101, t)), -6.9, 0), lerp(21, 17, ss(92, 96, t)), V(-.2, -.3, 1).normalize()] },
+];
+function shotAt(t) {
+  let k = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].t) k = j;
+  let [l, d, dir] = shots[k].f(t);
+  if (k > 0 && !shots[k].noBlend && t < shots[k].t + 2.2) { const [l0, d0, r0] = shots[k - 1].f(t), a = ss(shots[k].t, shots[k].t + 2.2, t); l = l0.lerp(l, a); d = lerpLog(d0, d, a); dir = r0.clone().lerp(dir, a).normalize(); }
+  return [l, d, dir];
+}
+function cam(t, T) {
+  let [l, d, dir] = shotAt(t);
+  if (T >= PAN0 - .4 && T < PAN0 + PAN + .2) { // 환형 → 선형: 세포질을 가로질러 옮겨 간다
+    const [l0, d0] = shots[3].f(PAN0 - .4), [l1, d1] = shots[4].f(PAN0), a = ss(PAN0, PAN0 + PAN, T);
+    l = l0.clone().lerp(l1, a); d = lerpLog(d0, d1, a) * (1 + .55 * Math.sin(Math.PI * a)); dir = DIR_FAR;
+  }
+  camDist = d;
+  camera.position.copy(l).addScaledVector(dir, d); camera.near = d / 200; camera.far = d * 50; camera.updateProjectionMatrix(); camera.lookAt(l);
+  wpp = 2 * d * Math.tan(camera.fov * Math.PI / 360) / innerHeight; return l;
+}
+
+// ── 배경 · 글자 · 눈금 막대
+function drawGrain() {
+  const c = document.getElementById('grain'), w = c.width = innerWidth, h = c.height = innerHeight, g = c.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+  let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, q = (.25 + rnd() * .45) * Math.max(w, h); const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(120,104,86,.16)'); gr.addColorStop(1, 'rgba(120,104,86,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  const img = g.getImageData(0, 0, w, h), d = img.data; for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 22; d[p] += n; d[p + 1] += n; d[p + 2] += n; } g.putImageData(img, 0, 0);
+}
+const h1 = document.querySelector('#title h1'), en = document.querySelector('#title p'), cap = document.querySelector('#title .cap');
+const lvB = document.querySelector('#level b'), lvS = document.querySelector('#level span'), lvBox = document.getElementById('level');
+let shownCh = -1, shownLv = -1;
+const chapterAt = t => { let k = 0; CH.forEach((c, j) => { if (t >= c.t) k = j; }); return k; };
+const levelAt = t => { let k = 0; LEVELS.forEach((c, j) => { if (t >= c[0]) k = j; }); return k; };
+function setTitle(t) {
+  const k = chapterAt(t); if (k !== shownCh) { shownCh = k; h1.style.opacity = en.style.opacity = cap.style.opacity = 0; setTimeout(() => { h1.textContent = CH[k].h; en.textContent = CH[k].e; cap.textContent = CH[k].cap || ''; h1.style.opacity = en.style.opacity = cap.style.opacity = 1; }, 380); }
+  const v = levelAt(t); if (v !== shownLv) { shownLv = v; lvBox.style.opacity = 0; setTimeout(() => { lvB.textContent = LEVELS[v][1]; lvS.textContent = LEVELS[v][2]; lvBox.style.opacity = 1; }, 300); }
+}
+const scaleBar = document.querySelector('#scale .bar'), scaleTxt = document.querySelector('#scale span');
+function setScale() {
+  const ppu = 1 / wpp, lim = Math.min(260, innerWidth * .38); let v = 1;
+  for (let e = 0; e < 9; e++) for (const m of [1, 2, 5]) { const n = m * 10 ** e; if (n * ppu <= lim) v = n; }
+  scaleBar.style.width = (v * ppu).toFixed(0) + 'px';
+  scaleTxt.textContent = v >= 1e6 ? v / 1e6 + ' mm' : v >= 1e3 ? v / 1e3 + ' μm' : v + ' nm';
+}
+const pv = V(0, 0, 0);
+function placeLabels(t) {
+  const W = innerWidth, H = innerHeight;
+  for (const L of labels) {
+    const a = L.vis(t); if (a < .02) { L.el.style.opacity = 0; continue; }
+    pv.copy(L.at(t)).project(camera); if (pv.z > 1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { L.el.style.opacity = 0; continue; }
+    const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, wEl = L.el.offsetWidth || 120, flip = x + wEl + 12 > W;
+    L.el.style.opacity = a; L.el.style.flexDirection = flip ? 'row-reverse' : 'row'; L.el.style.transform = `translate(${(flip ? x - wEl : x).toFixed(1)}px,${(y - 10).toFixed(1)}px)`;
+  }
+}
+
+
+return { END, size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 50 : 36; camera.updateProjectionMatrix(); }, step(T) { const s = story(T); cam(s, T); update(s, T); renderer.render(scene, camera); setTitle(T); setScale(); placeLabels(s); }, reset() { shownCh = -1; shownLv = -1; }, leave() {}, CHx: CH.map(c => ({ t: c.t, h: c.h })), level: true };
+})());
+// ═══════════ 3부 ═══════════
+PARTS.push((() => {
+// ── 단위: 1 = 1 nm. 방금 복제를 마친 이중나선 하나를 따라가며 세 가지 수선을 본다.
+// 위 가닥(0) = 주형(흰색), 아래 가닥(1) = 새 가닥(파란색). 고친 자리는 초록.
+const DX = .34, TW = 2 * Math.PI / 10.5, PHI = Math.PI * .78, N = 660;
+const X = i => i * DX, idx = x => Math.round(x / DX);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lin = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+const lerp = (a, b, t) => a + (b - a) * t;
+const win = (t, a, b, f = .6) => Math.min(ss(a, a + f, t), 1 - ss(b - f, b, t));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const add = (a, b) => a.clone().add(b);
+
+const END = 88;
+const CH = [
+  { t: 0, h: 'DNA 수선', e: 'DNA repair', cap: '방금 복제를 마친 DNA · 흰색은 주형 가닥, 파란색은 새 가닥' },
+  { t: 6, h: '염기 절제 수선', e: 'BER · Base excision repair', cap: '염기 하나가 조금 바뀐 손상' },
+  { t: 24, h: '뉴클레오타이드 절제 수선', e: 'NER · Nucleotide excision repair', cap: '자외선이 만든 부피 큰 손상' },
+  { t: 48, h: '짝틀림 수선', e: 'MMR · Mismatch repair', cap: '손상이 아니라 복제 때 남은 실수' },
+  { t: 78, h: '세 가지 수선', e: 'BER · NER · MMR', cap: '초록색이 고친 자리' },
+];
+const B = 116, D = 326, Mm = 536;     // 손상 자리: C→U(위 가닥), T–T(아래 가닥), A–G(아래 가닥 A)
+const Gm = Mm - 30; // GATC: 옛 가닥(주형)에만 메틸기
+const NW = [D - 5, D + 6], MW = [Gm + 1, Mm + 3];  // NER로 떼어 낼 조각 · MMR로 뜯어낼 구간
+
+// ── 상태(시간 t): 0 없음 · 1 주형 · 2 새 가닥 · 3 U · 4 이량체 T · 5 틀린 A · 6 고친 것 · 7 짝 G(강조)
+function state(q, i, t) {
+  if (q === 0 && i === B) { if (t < 9.2) return 1; if (t < 16) return 3; if (t < 18.6) return 0; return 6; }
+  if (q === 1 && i >= NW[0] && i <= NW[1]) {
+    if (t < 40) return (i === D || i === D + 1) && t >= 30.2 ? 4 : 2;
+    return i <= NW[0] - 1 + Math.floor(12 * lin(40, 44.4, t) + 1e-6) ? 6 : 0;
+  }
+  if (q === 1 && i >= MW[0] && i <= MW[1]) {
+    const rm = MW[0] + (MW[1] - MW[0] + 1) * lin(63.6, 68.4, t), fl = MW[0] - 1 + Math.floor((MW[1] - MW[0] + 1) * lin(68.6, 73.6, t) + 1e-6);
+    if (t < 68.6) { if (t >= 63.6 && i < rm) return 0; return i === Mm && t >= 53 ? 5 : 2; }
+    return i <= fl ? 6 : 0;
+  }
+  if (q === 0 && i === Mm && t >= 53 && t < 74) return 7;
+  if (q === 1 && i === B && t >= 8.6 && t < 22.5) return 7;
+  return q === 0 ? 1 : 2;
+}
+const hasBase = (q, i, t) => !(q === 0 && i === B && t >= 13.2 && t < 18.6);
+// 뼈대가 끊긴 곳(i와 i+1 사이): from부터 없다가 s0~s1 동안 다시 이어진다
+const BREAKS = [
+  { q: 0, i: B, from: 15.9, s0: 20.6, s1: 21.9 }, { q: 0, i: B - 1, from: 15.9, s0: 18.6, s1: 18.8 },
+  { q: 1, i: NW[0] - 1, from: 35.8, s0: 40, s1: 40.3 }, { q: 1, i: NW[1], from: 37, s0: 44.7, s1: 46.1 },
+  { q: 1, i: Gm, from: 62.5, s0: 68.6, s1: 68.9 }, { q: 1, i: MW[1], from: 68.2, s0: 73.8, s1: 75.2 },
+];
+
+// ── 모양: 곧은 이중나선 + 손상에 따른 뒤틀림
+const flipU = t => ss(10.5, 12, t);
+const dimer = t => ss(30.2, 31, t) * (t < 40 ? 1 : 0);
+const bend = t => .26 * ss(30.2, 31.4, t) * (1 - ss(38, 40, t));
+const bulge = t => ss(53.5, 55, t) * (1 - ss(67.4, 68.2, t));
+const lift = t => ss(37.6, 39.8, t);
+const radial = (q, i) => { const a = i * TW + (q ? PHI : 0); return V(0, Math.cos(a), Math.sin(a)); };
+function place(q, i, t, out, inner) {
+  const a = i * TW + (q ? PHI : 0), x = X(i);
+  let r = 1 + .28 * bulge(t) * Math.exp(-(((i - Mm) / 1.3) ** 2));
+  out.set(x, r * Math.cos(a), r * Math.sin(a)); inner.set(x, .08 * Math.cos(a), .08 * Math.sin(a));
+  if (q === 0 && i === B) { const f = flipU(t) * (t < 18.6 ? 1 : 0); inner.lerp(out.clone().add(V(0, Math.cos(a), Math.sin(a)).multiplyScalar(.95)), f); }
+  if (q === 1 && (i === D || i === D + 1)) { const k = dimer(t); inner.x += (i === D ? 1 : -1) * .14 * k; inner.lerp(out, .25 * k); }
+  if (q === 1 && i >= NW[0] && i <= NW[1] && t < 40) { const l = lift(t); const o = V(-3.4 * l, -.2 * l, -2.6 * l); out.add(o); inner.add(o); }
+  // 이량체 자리에서 축이 꺾인다
+  const b = bend(t); if (b > 0) for (const p of [out, inner]) { const ang = b * ss(X(D) - 1.5, X(D) + 1.5, p.x); if (ang > 0) { const dx = p.x - X(D), dy = p.y; p.x = X(D) + dx * Math.cos(ang) - dy * Math.sin(ang); p.y = dx * Math.sin(ang) + dy * Math.cos(ang); } }
+}
+
+// ── 그리기
+const gl = document.getElementById('gl');
+const renderer = SHARED;
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 4000);
+scene.add(new THREE.AmbientLight(0xffffff, .55));
+const sun = new THREE.DirectionalLight(0xffffff, .85); sun.position.set(6, 12, 10); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x88aaff, .35); rim.position.set(-8, -6, -10); scene.add(rim);
+const COL = { old: 0xd9dde3, dna: 0x45b6ff, u: 0xffd84d, dim: 0xc792ff, wrong: 0xff9a3d, fix: 0x36d07f, pair: 0xf2f2f2, ber: 0xa98bff, ner: 0x8a7dff, mmr: 0xff9a3d, pol: 0x36d07f, lig: 0xff5d8f, uv: 0xb48cff };
+const C = {}; for (const k in COL) C[k] = new THREE.Color(COL[k]);
+const CODE = [null, C.old, C.dna, C.u, C.dim, C.wrong, C.fix, new THREE.Color(0xfff2c2)];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const sphG = new THREE.SphereGeometry(.23, 10, 8), cylG = new THREE.CylinderGeometry(.11, .11, 1, 6), bondG = new THREE.CylinderGeometry(.075, .075, 1, 6);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = V(0, 1, 0), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function cylTo(mesh, k, a, b) { const d = b.clone().sub(a), L = d.length(); if (L < 1e-4) { mesh.setMatrixAt(k, ZERO); return; } Q.setFromUnitVectors(UP, d.multiplyScalar(1 / L)); S.set(1, L, 1); M.compose(a.clone().add(b).multiplyScalar(.5), Q, S); mesh.setMatrixAt(k, M); }
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .05, transparent: true });
+const fade = (obj, a) => { obj.visible = a > .01; obj.traverse(o => { if (o.material) { o.material.opacity = a; o.material.depthWrite = a > .95; } }); };
+const nucMat = new THREE.MeshStandardMaterial({ roughness: .45, metalness: .05 });
+const inst = (g, n) => { const m = new THREE.InstancedMesh(g, nucMat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let k = 0; k < n; k++) m.setColorAt(k, C.old); scene.add(m); return m; };
+const bb = inst(sphG, 2 * N), base = inst(cylG, 2 * N), bond = inst(bondG, 2 * N);
+const P = [...Array(2 * N)].map(() => V(0, 0, 0)), IN = [...Array(2 * N)].map(() => V(0, 0, 0)), code = new Int8Array(2 * N);
+const blob = (r, c, sx = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(c)); o.scale.set(sx, 1, 1); scene.add(o); return o; };
+const enzBER = blob(.85, COL.ber, 1.15), enzNER = blob(1.1, COL.ner, 1.3), enzMMR = blob(1.05, COL.mmr, 1.2), pol = blob(.9, COL.pol, 1.2), lig = blob(.75, COL.lig, 1.1);
+const ABOVE = V(0, .95, -2.1); // 효소는 손상 자리 바로 위(뒤쪽)에 앉는다
+const glow = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .09, 1, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), 1); glow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(glow);
+const flash = new THREE.Mesh(new THREE.SphereGeometry(.45, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })); scene.add(flash);
+const flash2 = flash.clone(); flash2.material = flash.material.clone(); scene.add(flash2);
+const exo = new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 18), mat(0x39c5a5)); exo.scale.set(1.1, 1, 1); scene.add(exo);
+const meth0 = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), mat(0xff6f61)), meth1 = meth0.clone(); meth1.material = mat(0xff6f61); scene.add(meth0, meth1);
+const mutH = new THREE.Mesh(new THREE.SphereGeometry(.8, 24, 18), mat(0xe6b84d)); mutH.scale.set(1.15, 1, 1); scene.add(mutH);
+const dnmp = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 10, 8), mat(COL.dna), 14); dnmp.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(dnmp);
+const uFly = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .9, 8), mat(COL.u)); scene.add(uFly);
+const bar = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1, 8), new THREE.MeshBasicMaterial({ color: COL.dim, transparent: true })); scene.add(bar);
+const rays = new THREE.Group(); for (let k = 0; k < 7; k++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 14, 6), new THREE.MeshBasicMaterial({ color: COL.uv, transparent: true })); r.position.set((k - 3) * 1.1, 7, (k % 2) * .8 - .4); r.rotation.z = (k - 3) * .06; rays.add(r); } scene.add(rays);
+const tmpA = V(0, 0, 0), tmpB = V(0, 0, 0);
+const pos = (q, i, t) => { place(q, clamp(i, 0, N - 1), t, tmpA, tmpB); return tmpA.clone(); };
+const inPos = (q, i, t) => { place(q, clamp(i, 0, N - 1), t, tmpA, tmpB); return tmpB.clone(); };
+const outward = (q, i) => radial(q, i).multiplyScalar(2.3);
+
+function update(t) {
+  for (let q = 0; q < 2; q++) for (let i = 0; i < N; i++) {
+    const k = q * N + i, c = state(q, i, t); code[k] = c;
+    if (!c) { bb.setMatrixAt(k, ZERO); base.setMatrixAt(k, ZERO); continue; }
+    place(q, i, t, P[k], IN[k]); M.makeTranslation(P[k].x, P[k].y, P[k].z); bb.setMatrixAt(k, M);
+    hasBase(q, i, t) ? cylTo(base, k, P[k], IN[k]) : base.setMatrixAt(k, ZERO);
+    const col = c === 7 ? (q === 0 ? C.old : C.dna) : CODE[c];
+    bb.setColorAt(k, c === 3 || c === 4 || c === 5 ? (q === 0 ? C.old : C.dna) : col); base.setColorAt(k, col);
+  }
+  for (let q = 0; q < 2; q++) for (let i = 0; i < N; i++) {
+    const k = q * N + i; if (i === N - 1 || !code[k] || !code[k + 1]) { bond.setMatrixAt(k, ZERO); continue; }
+    let g = 1; for (const br of BREAKS) if (br.q === q && br.i === i && t >= br.from) g = Math.min(g, ss(br.s0, br.s1, t));
+    if (g <= .001) { bond.setMatrixAt(k, ZERO); continue; }
+    cylTo(bond, k, P[k], P[k].clone().lerp(P[k + 1], g)); bond.setColorAt(k, code[k] === 6 || code[k + 1] === 6 ? C.fix : q === 0 ? C.old : C.dna);
+  }
+  for (const m of [bb, base, bond]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+
+  // BER 효소: 다가와 U를 떼고(13.2) 빈자리를 자른다(16)
+  const sB = pos(0, B, t), oB = outward(0, B);
+  enzBER.position.copy(sB).add(ABOVE.clone().multiplyScalar(lerp(2.2, 1, ss(12, 12.9, t)))); fade(enzBER, win(t, 12, 17.6) * .5);
+  const uf = ss(13.2, 14.8, t); uFly.position.copy(sB).add(oB.clone().multiplyScalar(.5)).add(V(-.6 * uf, 3.4 * uf, -1.2 * uf)); uFly.scale.setScalar(.7); uFly.rotation.z = uf * 3; fade(uFly, t > 13.2 && t < 14.8 ? 1 - uf : 0);
+  pol.position.copy(t < 30 ? sB.clone() : t < 50 ? pos(1, clamp(NW[0] - 1 + Math.floor(12 * lin(40, 44.4, t)), NW[0], NW[1]), t) : pos(1, clamp(MW[0] - 1 + Math.floor((MW[1] - MW[0] + 1) * lin(68.6, 73.6, t)), MW[0], MW[1]), t)).add(ABOVE);
+  fade(pol, Math.max(win(t, 17.6, 20.4), win(t, 39.8, 44.8), win(t, 68.4, 73.9)) * .5);
+  // 연결효소
+  const ligAt = t < 30 ? [pos(0, B, t), pos(0, B + 1, t), oB] : t < 50 ? [pos(1, NW[1], t), pos(1, NW[1] + 1, t), outward(1, NW[1])] : [pos(1, MW[1], t), pos(1, MW[1] + 1, t), outward(1, MW[1])];
+  const lw = Math.max(win(t, 20.2, 22.6), win(t, 44.4, 46.8), win(t, 73.6, 76));
+  lig.position.copy(ligAt[0]).lerp(ligAt[1], .5).add(ABOVE); fade(lig, lw * .5);
+  const g = t < 30 ? ss(20.6, 21.9, t) : t < 50 ? ss(44.7, 46.1, t) : ss(73.8, 75.2, t);
+  if (lw > .02 && g > .001 && g < 1) { cylTo(glow, 0, ligAt[0], ligAt[0].clone().lerp(ligAt[1], g)); glow.instanceMatrix.needsUpdate = true; glow.visible = true; } else glow.visible = false;
+  // NER: 자외선 → 이량체 → 찾기 → 양쪽 자르기 → 조각 떼기
+  rays.position.copy(pos(1, D, t)); rays.children.forEach((r, k) => { r.material.opacity = win(t, 29, 31, .3) * (.35 + .35 * Math.sin(t * 20 + k)); }); rays.visible = t > 29 && t < 31;
+  const d0 = inPos(1, D, t), d1 = inPos(1, D + 1, t); cylTo2(bar, d0, d1); fade(bar, dimer(t) * (t < 39.8 ? 1 : 0));
+  { const l = lift(t); enzNER.position.copy(pos(1, D, t)).add(ABOVE.clone().multiplyScalar(lerp(2.2, 1.05, ss(33.6, 34.6, t)))).add(V(-3.4 * l, -.2 * l, -2.6 * l)); fade(enzNER, win(t, 33.6, 40.4) * .5); }
+  const f1 = Math.max(win(t, 35.6, 36.2, .25), win(t, 37, 37.6, .25));
+  if (t < 30) { flash.position.copy(sB); fade(flash, win(t, 15.8, 16.5, .25) * .9); }
+  else { flash.position.copy(pos(1, NW[0], t)).lerp(pos(1, NW[0] - 1, t), .5); fade(flash, win(t, 35.6, 36.3, .25) * .9); }
+  if (t < 50) { flash2.position.copy(pos(1, NW[1], t)).lerp(pos(1, NW[1] + 1, t), .5); fade(flash2, win(t, 37, 37.7, .25) * .9); }
+  else { flash2.position.copy(pos(1, Gm, t)).lerp(pos(1, Gm + 1, t), .5); fade(flash2, win(t, 62.3, 63, .25) * .9); }
+  // MMR 엑소뉴클레아제: 칼집 낸 곳부터 새 가닥을 한 개씩 떼어 내며 짝틀림 너머까지 간다
+  const ex = MW[0] + (MW[1] - MW[0] + 1) * lin(63.6, 68.4, t), exP = pos(1, clamp(Math.floor(ex), MW[0], MW[1]), t).lerp(pos(1, clamp(Math.floor(ex) + 1, MW[0], MW[1]), t), ex % 1);
+  exo.position.copy(exP).add(V(0, -.55, .9)); fade(exo, win(t, 63.2, 68.8, .4) * .6);
+  let nd = 0; if (t > 63.6 && t < 69.4) for (let j = 0; j < 14; j++) { const tj = 63.6 + j * .36, u = (t - tj) / 1.1; if (u < 0 || u > 1) continue; const i0 = MW[0] + Math.floor((MW[1] - MW[0] + 1) * lin(63.6, 68.4, tj)), p = pos(1, clamp(i0, MW[0], MW[1]), tj).add(V(-.4 * u, -2.6 * u, 1.6 * u)); M.compose(p, Q.set(0, 0, 0, 1), S.setScalar(1 - .6 * u)); dnmp.setMatrixAt(nd++, M); }
+  dnmp.count = nd; dnmp.instanceMatrix.needsUpdate = true; dnmp.visible = nd > 0;
+  // 메틸기(CH₃): 옛 가닥에는 처음부터, 새 가닥에는 다 고친 뒤에
+  meth0.position.copy(pos(0, Gm, t)).add(V(0, .55, .35)); fade(meth0, ss(58.6, 59.6, t) * (t < 80 ? 1 : 0));
+  meth1.position.copy(pos(1, Gm, t)).add(V(0, -.55, .35)); fade(meth1, ss(75.8, 76.8, t) * (t < 80 ? 1 : 0));
+  mutH.position.copy(pos(1, Gm, t)).add(ABOVE.clone().multiplyScalar(lerp(2.2, 1.05, ss(61.4, 62.1, t)))); fade(mutH, win(t, 61.4, 63.6) * .55);
+  // MMR 단백질
+  enzMMR.position.copy(pos(1, Mm, t)).add(ABOVE.clone().multiplyScalar(lerp(2.2, 1.05, ss(57.2, 58.2, t)))); fade(enzMMR, win(t, 57.2, 66.8) * .5);
+}
+function cylTo2(mesh, a, b) { const d = b.clone().sub(a), L = d.length(); if (L < 1e-4) { mesh.visible = false; return; } mesh.position.copy(a).add(b).multiplyScalar(.5); mesh.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / L)); mesh.scale.set(1, L, 1); }
+
+// ── 이름표
+const LB = document.getElementById('labels3'), labels = [];
+function label(text, color, at, vis, cls = '') { const el = document.createElement('div'); el.className = 'lb ' + cls; el.style.color = color; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = text; LB.appendChild(el); labels.push({ el, at, vis }); }
+const tagAt = (q, i, t, k = 1.7) => k < 2.4 ? inPos(q, i, t).lerp(pos(q, i, t), .55).add(V(.32, 0, .7)) : V(pos(q, i, t).x - .4, -1.75 - .5 * (k - 2.4), 0);
+// BER
+label('C', '#f2f2f2', t => tagAt(0, B, t), t => win(t, 7.6, 9.4, .3), 'seq');
+label('U', hex(COL.u), t => tagAt(0, B, t), t => win(t, 9.2, 13.4, .3), 'seq');
+label('G', '#fff2c2', t => tagAt(1, B, t), t => win(t, 8.6, 22.4, .4), 'seq');
+label('C → U · 탈아미노', hex(COL.u), t => tagAt(0, B, t, 2.8), t => win(t, 9.4, 12, .4));
+label('손상된 염기만 떼어 낸다', '#b9bcc2', t => tagAt(0, B, t, 3.6), t => win(t, 12.8, 15.4, .4), 'tag');
+label('빈자리를 잘라 낸다', '#b9bcc2', t => tagAt(0, B, t, 3), t => win(t, 15.6, 17.8, .4), 'tag');
+label('DNA 중합효소가 채운다', hex(COL.pol), t => tagAt(0, B, t, 3), t => win(t, 17.8, 20.3, .4));
+label('C', hex(COL.fix), t => tagAt(0, B, t), t => win(t, 18.8, 23.5, .3), 'seq');
+label('DNA 연결효소가 잇는다', hex(COL.lig), t => tagAt(0, B, t, 3), t => win(t, 20.4, 22.6, .4));
+// NER
+label('자외선', hex(COL.uv), t => V(X(D) + 1.4, 3.6, 0), t => win(t, 29, 31.2, .3));
+label('T', hex(COL.dim), t => tagAt(1, D, t), t => win(t, 28, 37.6, .3), 'seq');
+label('T', hex(COL.dim), t => tagAt(1, D + 1, t), t => win(t, 28, 37.6, .3), 'seq');
+label('이웃한 T끼리 붙었다 · 타이민 이량체', hex(COL.dim), t => tagAt(1, D, t, 3.2), t => win(t, 30.6, 33.6, .4));
+label('여러 효소가 뒤틀린 곳을 찾는다', hex(COL.ner), t => tagAt(1, D, t, 3.6), t => win(t, 33.8, 35.6, .4));
+label('핵산분해효소가 손상 가닥의 두 곳을 자른다', hex(COL.ner), t => tagAt(1, D, t, 3.6), t => win(t, 35.6, 37.6, .4));
+label('손상 부분이 조각째 빠져나간다', '#b9bcc2', t => tagAt(1, D, t, 3.6), t => win(t, 37.6, 40, .4), 'tag');
+label('DNA 중합효소가 반대 가닥을 주형으로 채운다', hex(COL.pol), t => tagAt(1, D, t, 3), t => win(t, 40.2, 44.4, .4));
+label('DNA 연결효소가 잇는다', hex(COL.lig), t => tagAt(1, NW[1], t, 3), t => win(t, 44.6, 46.8, .4));
+// MMR
+label('A', hex(COL.wrong), t => tagAt(1, Mm, t, 1.9), t => win(t, 53.2, 67.8, .3), 'seq');
+label('G', '#fff2c2', t => tagAt(0, Mm, t, 1.9), t => win(t, 53.2, 77.6, .3), 'seq');
+label('A–G · 퓨린끼리 짝지었다', hex(COL.wrong), t => tagAt(1, Mm, t, 3.1), t => win(t, 53.8, 57, .4));
+label('폭이 2 nm보다 넓다', '#ffffff', t => tagAt(1, Mm, t, 3.7), t => win(t, 55.4, 57.4, .4));
+label('짝틀림 수선 효소가 붙는다', hex(COL.mmr), t => tagAt(1, Mm, t, 3.1), t => win(t, 57.4, 59.4, .4));
+label('그런데 어느 쪽이 새 가닥일까?', '#ffffff', t => V((X(Gm) + X(Mm)) / 2 - 2, -2.3, 0), t => win(t, 59.4, 61, .4));
+label('CH₃', '#ff6f61', t => meth0.position.clone().add(V(.35, .3, 0)), t => win(t, 59, 77.6, .4), 'seq');
+label('메틸기는 옛 가닥(주형)에만 붙어 있다', '#ff9b8f', t => V(X(Gm) + .6, 2.3, 0), t => win(t, 60, 63.4, .4), 'tag');
+label('메틸기 없는 새 가닥에 칼집을 낸다', hex(0xe6b84d), t => V(X(Gm) - .6, -2.3, 0), t => win(t, 61.6, 63.6, .4));
+label('엑소뉴클레아제가 새 가닥을 오류 너머까지 뜯어낸다', hex(0x39c5a5), t => V((X(Gm) + X(Mm)) / 2 - 3, -2.3, 0), t => win(t, 63.6, 68.4, .4));
+label('DNA 중합효소 Ⅲ가 다시 채운다 · G 맞은편에 C', hex(COL.pol), t => V((X(Gm) + X(Mm)) / 2 - 3, -2.3, 0), t => win(t, 68.8, 73.6, .4));
+label('C', hex(COL.fix), t => tagAt(1, Mm, t, 1.9), t => win(t, 72.6, 77.6, .3), 'seq');
+label('DNA 연결효소가 잇는다', hex(COL.lig), t => V(X(MW[1]) - 2, -2.3, 0), t => win(t, 73.8, 75.8, .4));
+label('나중에 새 가닥에도 메틸기가 붙는다', '#ff9b8f', t => V(X(Gm) - .6, -2.3, 0), t => win(t, 75.8, 77.6, .4), 'tag');
+// 끝
+label('BER', hex(COL.fix), t => pos(0, B, t).add(V(0, 2.6, 0)), t => win(t, 80, 200));
+label('NER', hex(COL.fix), t => pos(1, D, t).add(V(0, 2.6, 0)), t => win(t, 80.4, 200));
+label('MMR', hex(COL.fix), t => pos(1, Mm, t).add(V(0, 2.6, 0)), t => win(t, 80.8, 200));
+
+// ── 카메라
+const DIR0 = V(-.25, .35, 1).normalize();
+const SITE = V(-.18, .24, 1).normalize(); const siteDir = () => SITE;
+const dW = W => W / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .7));
+const shots = [
+  { t: 0, f: t => [V(lerp(8, 34, ss(.5, 7.5, t)), 0, 0), 22, DIR0] },
+  { t: 7.5, f: t => [V(X(B) + .3, -.2, 0), lerp(13, 10, ss(8, 10, t)), SITE] },
+  { t: 23.5, f: t => [V(lerp(X(B), X(D) + .3, ss(23.5, 28.5, t)), -.2 * ss(26, 29, t), 0), lerp(22, 11, ss(26, 29.5, t)), DIR0.clone().lerp(SITE, ss(26, 29.5, t)).normalize()] },
+  { t: 47.5, f: t => { const k = ss(59, 61.2, t); return [V(lerp(lerp(X(D), X(Mm) + .3, ss(47.5, 52.5, t)), (X(Gm) + X(Mm)) / 2, k), -.2 * ss(50, 53, t), 0), lerp(lerp(22, 11, ss(50, 53.5, t)), 19, k), SITE]; } },
+  { t: 77.5, f: t => [V(lerp((X(Gm) + X(Mm)) / 2, X(Math.round((B + Mm) / 2)), ss(77.5, 82, t)), 0, 0), lerp(19, dW(X(Mm) - X(B) + 46), ss(77.5, 82, t)), SITE.clone().lerp(V(0, .3, 1).normalize(), ss(78, 82, t)).normalize()] },
+];
+function cam(t) {
+  let k = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].t) k = j;
+  let [l, d, dir] = shots[k].f(t);
+  if (k > 0 && t < shots[k].t + 1.6) { const [l0, d0, r0] = shots[k - 1].f(t), a = ss(shots[k].t, shots[k].t + 1.6, t); l = l0.lerp(l, a); d = lerp(d0, d, a); dir = r0.clone().lerp(dir, a).normalize(); }
+  camera.position.copy(l).addScaledVector(dir, d); camera.lookAt(l); return [l, d];
+}
+
+// ── 배경 · 글자 · 눈금
+function drawGrain() {
+  const c = document.getElementById('grain'), w = c.width = innerWidth, h = c.height = innerHeight, g = c.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+  let r = 13; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, q = (.25 + rnd() * .45) * Math.max(w, h); const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(120,104,86,.16)'); gr.addColorStop(1, 'rgba(120,104,86,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  const img = g.getImageData(0, 0, w, h), d = img.data; for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 22; d[p] += n; d[p + 1] += n; d[p + 2] += n; } g.putImageData(img, 0, 0);
+}
+const h1 = document.querySelector('#title h1'), en = document.querySelector('#title p'), cap = document.querySelector('#title .cap');
+let shownCh = -1;
+const chapterAt = t => { let k = 0; CH.forEach((c, j) => { if (t >= c.t) k = j; }); return k; };
+function setTitle(t) { const k = chapterAt(t); if (k === shownCh) return; shownCh = k; h1.style.opacity = en.style.opacity = cap.style.opacity = 0; setTimeout(() => { h1.textContent = CH[k].h; en.textContent = CH[k].e; cap.textContent = CH[k].cap || ''; h1.style.opacity = en.style.opacity = cap.style.opacity = 1; }, 380); }
+const scaleBar = document.querySelector('#scale .bar'), scaleTxt = document.querySelector('#scale span');
+function setScale(d) {
+  const ppu = innerHeight / 2 / (d * Math.tan(camera.fov * Math.PI / 360)), lim = Math.min(260, innerWidth * .38); let v = 1;
+  for (const n of [1, 2, 5, 10, 20, 50, 100]) if (n * ppu <= lim) v = n;
+  scaleBar.style.width = (v * ppu).toFixed(0) + 'px'; scaleTxt.textContent = v + ' nm';
+}
+const pv = V(0, 0, 0);
+function placeLabels(t) {
+  const W = innerWidth, H = innerHeight;
+  for (const L of labels) {
+    const a = L.vis(t); if (a < .02) { L.el.style.opacity = 0; continue; }
+    pv.copy(L.at(t)).project(camera); if (pv.z > 1) { L.el.style.opacity = 0; continue; }
+    const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, wEl = L.el.offsetWidth || 120, flip = x + wEl + 12 > W;
+    L.el.style.opacity = a; L.el.style.flexDirection = flip ? 'row-reverse' : 'row'; L.el.style.transform = `translate(${(flip ? x - wEl : x).toFixed(1)}px,${(y - 10).toFixed(1)}px)`;
+  }
+}
+
+
+return { END, size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 50 : 36; camera.updateProjectionMatrix(); }, step(T) { update(T); const [, d] = cam(T); renderer.render(scene, camera); setTitle(T); setScale(d); placeLabels(T); }, reset() { shownCh = -1; }, leave() {}, CHx: CH.map(c => ({ t: c.t, h: c.h })), level: false };
+})());
+// ═══════════ 4부 ═══════════
+PARTS.push((() => {
+// ── 4부: 수선이 일어나는 DNA에서 끝없이 멀어진다. 1 = 1 nm. 모든 층은 같은 점(원점: 가을이 오른팔 위 한 점)을 품는다.
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpLog = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
+const win = (t, a, b, f = .6) => Math.min(ss(a, a + f, t), 1 - ss(b - f, b, t));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+// 카메라 거리(nm): DNA · DNA 사슬에서는 잠깐 머물고, 염색체부터는 멈추지 않고 끝까지 물러난다
+const ZT0 = 10.5, ZT1 = 42, DA = 1000, DB = 4.2e9, END = 50;
+const DK = [[0, 22], [4.5, 22], [8, DA], [ZT0, DA]];
+const ZP = (() => { const n = 400, v = k => Math.max(0, Math.min(1, k / n / .1, (1 - k / n) / .22)), c = [0]; for (let k = 1; k <= n; k++) c.push(c[k - 1] + v(k - .5)); return c.map(x => x / c[n]); })();
+const camD = t => {
+  if (t >= ZT0) { const u = clamp((t - ZT0) / (ZT1 - ZT0), 0, 1) * 400, k = Math.min(399, Math.floor(u)); return lerpLog(DA, DB, lerp(ZP[k], ZP[k + 1], u - k)); }
+  for (let j = 1; j < DK.length; j++) if (t <= DK[j][0]) { const [t0, d0] = DK[j - 1], [t1, d1] = DK[j]; return lerpLog(d0, d1, ss(t0, t1, t)); } return DA; };
+const tAt = d => { let a = ZT0, b = ZT1; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; camD(m) < d ? a = m : b = m; } return a; };
+const dw = (t, d0, d1) => { const l = Math.log(camD(t)); return Math.min(ss(Math.log(d0), Math.log(d0) + .5, l), 1 - ss(Math.log(d1) - .5, Math.log(d1), l)); };
+const CH = [
+  { t: 0, h: '수선은 쉬지 않는다', e: 'Repair never stops' },
+  { t: 5.5, h: 'DNA 사슬', e: 'DNA strands', cap: '반짝이는 곳마다 복제나 수선이 일어나고 있다' },
+  { t: tAt(4e3), h: '염색체', e: 'Chromosome', cap: '연출 · 실제 복제는 염색체가 풀려 있는 S기에 일어난다' },
+  { t: tAt(3.5e4), h: '세포', e: 'Cell', cap: '세포 하나의 DNA는 하루 수만 번 손상되고, 그때마다 고쳐진다' },
+  { t: tAt(5e5), h: '피부', e: 'Skin' },
+  { t: tAt(6e7), h: '팔', e: 'Arm' },
+  { t: tAt(1.2e9), h: '가을이', e: 'Gaeul', cap: '몸을 이루는 약 37조 개 세포, 그 하나하나에서' },
+];
+const LEVELS = [[0, 'DNA', '이중나선'], [100, 'DNA STRANDS', 'DNA 사슬'], [4e3, 'CHROMOSOME', '염색체'], [4e4, 'CELL', '세포'], [5e5, 'SKIN', '피부'], [4e7, 'ARM', '팔'], [1.5e9, 'HUMAN', '사람']];
+
+// ── 그리기
+const gl = document.getElementById('gl');
+const renderer = SHARED;
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 1e12);
+scene.add(new THREE.AmbientLight(0xffffff, .32));
+scene.add(new THREE.HemisphereLight(0xfff2e0, 0x30264a, .35));
+const sun = new THREE.DirectionalLight(0xfff4e8, .75); sun.position.set(4, 9, 10); scene.add(sun);
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .05, transparent: true, ...o });
+const setA = (obj, a) => { obj.visible = a > .01; obj.traverse(o => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m.opacity = a * (m.userData.base ?? 1); m.depthWrite = a > .97 && !m.userData.noDepth; }); } }); };
+const base = (m, b) => { m.userData.base = b; return m; };
+
+// L1 이중나선(염기 하나하나)
+const L1 = new THREE.Group(); scene.add(L1);
+{ const DX = .34, TW = 2 * Math.PI / 10.5, PHI = Math.PI * .78, n = 600;
+  const sph = new THREE.InstancedMesh(new THREE.SphereGeometry(.23, 10, 8), mat(0xffffff), 2 * n), cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .11, 1, 6), mat(0xffffff), 2 * n);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = V(0, 1, 0);
+  const cols = [0xd9dde3, 0x45b6ff, 0x36d07f];
+  for (let q = 0; q < 2; q++) for (let i = 0; i < n; i++) { const x = (i - n / 2) * DX, a = i * TW + q * PHI, p = V(x, Math.cos(a), Math.sin(a)), c = V(x, .08 * Math.cos(a), .08 * Math.sin(a)), k = q * n + i;
+    M.makeTranslation(p.x, p.y, p.z); sph.setMatrixAt(k, M); const d = c.clone().sub(p), L = d.length(); Q.setFromUnitVectors(UP, d.normalize()); S.set(1, L, 1); M.compose(p.clone().add(c).multiplyScalar(.5), Q, S); cyl.setMatrixAt(k, M);
+    const col = new THREE.Color(cols[q === 1 && (i + 20) % 47 > 41 ? 2 : q]); sph.setColorAt(k, col); cyl.setColorAt(k, col); }
+  L1.add(sph, cyl); }
+
+// L2 DNA 사슬 밭: 이리저리 휜 이중나선들(관) + 반짝이는 수선 자리
+const L2 = new THREE.Group(); scene.add(L2);
+const sparkPos = [];
+L2.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(V(-900, 0, 0), V(900, 0, 0)), 4, 1.1, 8), base(mat(0x7cc8ff, { roughness: .7 }), .9)));
+for (let k = 0; k < 170; k++) {
+  const p0 = V((rnd() - .5) * 3400, (rnd() - .5) * 2300, -40 - rnd() * 460), pts = [p0];
+  for (let j = 0; j < 7; j++) pts.push(pts[j].clone().add(V((rnd() - .5) * 300, (rnd() - .5) * 300, (rnd() - .5) * 90)));
+  const curve = new THREE.CatmullRomCurve3(pts), m = base(mat(k % 3 ? 0xd9dde3 : 0x7cc8ff, { roughness: .7 }), .9);
+  L2.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 1.1, 6), m));
+  for (let j = 0; j < 7; j++) sparkPos.push(curve.getPoint(rnd()));
+}
+for (let j = 0; j < 40; j++) sparkPos.push(V((rnd() - .5) * 70, (rnd() - .5) * 2, (rnd() - .5) * 2)); // 가운데 이중나선 위
+// 반짝임(수선): 화면 크기 그대로인 점
+function Sparks(points, size) {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(points.length * 3), col = new Float32Array(points.length * 3);
+  points.forEach((p, k) => pos.set([p.x, p.y, p.z], k * 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+  o.userData.ph = points.map(() => [rnd() * 6.28, .8 + rnd() * 2.2, [[.2, 1, .55], [1, .85, .3], [1, .4, .6]][Math.floor(rnd() * 3)]]); scene.add(o); return o;
+}
+function twinkle(o, t, a) { const c = o.geometry.attributes.color; o.userData.ph.forEach(([ph, sp, rgb], k) => { const b = Math.pow(Math.max(0, Math.sin(ph + t * sp)), 10) * a; c.setXYZ(k, rgb[0] * b, rgb[1] * b, rgb[2] * b); }); c.needsUpdate = true; o.visible = a > .01; }
+const spark2 = Sparks(sparkPos, 6);
+const SPOT = sparkPos.slice(0, -40).reduce((b, p) => p.distanceTo(V(260, 140, -200)) < b.distanceTo(V(260, 140, -200)) ? p : b);
+
+// L3 염색체(연출): 굵게 감긴 섬유 네 가닥이 X자. 오른쪽 위 팔의 앞면이 원점 근처
+const L3 = new THREE.Group(); scene.add(L3);
+const chromoPts = [];
+{ const m = base(mat(0xc3c8ff, { roughness: .65 }), 1);
+  for (const c of [-1, 1]) for (const up of [-1, 1]) {
+    const cl = u => V(c * (300 + 950 * u * u), up * 2900 * u, 0), path = [];
+    for (let k = 0; k <= 900; k++) { const u = k / 900, a = u * 2 * Math.PI * 19, r = 300 * (1 - .25 * u * u); path.push(cl(u).add(V(r * Math.cos(a), 0, r * Math.sin(a)))); }
+    L3.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 1400, 125, 8), m));
+    for (let k = 0; k < 110; k++) chromoPts.push(path[Math.floor(rnd() * path.length)].clone().add(V(0, 0, 140)));
+  }
+  L3.position.set(-(300 + 950 * .25) - 300, -2900 * .5, -560); }
+const CHC = L3.position.clone(); // 염색체 가운데(세계 좌표)
+const spark3 = Sparks(chromoPts.map(p => p.clone().add(CHC)), 4);
+
+// L4 세포: 막 · 핵 · 다른 염색체들 · 미토콘드리아
+const L4 = new THREE.Group(); scene.add(L4);
+const MITO = V(0, 0, 0);
+const NUC = CHC.clone().add(V(1800, -900, -2500)), CELL = NUC.clone().add(V(5200, 2600, -500));
+{ const blobShape = (cx, cy, r, n, jit) => { const s = new THREE.Shape(); for (let k = 0; k <= n; k++) { const a = k / n * 2 * Math.PI, rr = r * (1 + jit * Math.sin(3 * a + 1) + jit * .6 * Math.sin(5 * a + 2)); const x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a); k ? s.lineTo(x, y) : s.moveTo(x, y); } return s; };
+  const fillLine = (shape, z, fill, line, fa) => { const g = new THREE.ShapeGeometry(shape, 64); const f = new THREE.Mesh(g, base(new THREE.MeshBasicMaterial({ color: fill, transparent: true }), fa)); f.position.z = z; f.material.userData.noDepth = true; const pts = shape.getPoints(200).map(p => V(p.x, p.y, z + 10)); const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), base(new THREE.LineBasicMaterial({ color: line, transparent: true }), .9)); L4.add(f, l); };
+  fillLine(blobShape(CELL.x, CELL.y, 15500, 120, .05), CELL.z - 1500, 0xe8c9b0, 0xf3dcc8, .12);
+  fillLine(blobShape(NUC.x, NUC.y, 7600, 90, .03), NUC.z, 0xb48cff, 0xcbb2ff, .12);
+  const xm = base(mat(0xc3c8ff), .85);
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + .6, r = 3900 + rnd() * 1400, g = new THREE.Group(), s = .55 + rnd() * .25;
+    for (const c of [-1, 1]) for (const up of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(260, 300, 2700, 10), xm); arm.position.set(c * 380, up * 1300, 0); arm.rotation.z = -c * up * .22; g.add(arm); }
+    g.scale.setScalar(s); g.rotation.z = rnd() * 3; g.position.set(NUC.x + r * Math.cos(a), NUC.y + r * Math.sin(a), NUC.z + 300); L4.add(g); }
+  const mm = base(mat(0xf2a65a, { roughness: .6 }), .8); let mk = 0;
+  for (let k = 0; k < 12; k++) { const a = rnd() * 6.28, r = 9500 + rnd() * 4000, o = new THREE.Mesh(new THREE.SphereGeometry(700, 16, 12), mm); o.scale.set(2.2, 1, .8); o.rotation.z = rnd() * 3; o.position.set(CELL.x + r * Math.cos(a), CELL.y + r * Math.sin(a), CELL.z - 800); L4.add(o); if (o.position.distanceTo(NUC) > mk) { mk = o.position.distanceTo(NUC); MITO.copy(o.position); } }
+  const er = base(new THREE.LineBasicMaterial({ color: 0xffd6a5, transparent: true }), .35);
+  for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, r = 8600 + rnd() * 1800, pts = []; for (let j = 0; j < 30; j++) { const b = a + j * .035, rr = r + 260 * Math.sin(j * .9); pts.push(V(CELL.x + rr * Math.cos(b), CELL.y + rr * Math.sin(b), CELL.z - 700)); } L4.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), er)); }
+}
+const nucSpark = []; for (let k = 0; k < 160; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 7000; nucSpark.push(V(NUC.x + r * Math.cos(a), NUC.y + r * Math.sin(a), NUC.z + 600)); }
+const spark4 = Sparks(nucSpark, 3);
+
+// L5 피부: 세포가 조약돌처럼 깔린 표피(위에서 본 모습)
+const L5 = new THREE.Group(); scene.add(L5);
+const SK = 30000, SKZ = CELL.z - 6000; // 세포 하나 약 30 μm
+{ const W = 200, H = 140, ox = CELL.x, oy = CELL.y, pos = [], col = [], line = [];
+  const hexC = (i, j) => [ox + (i + (j % 2) * .5) * SK * .98, oy + j * SK * .85];
+  for (let j = -H / 2; j < H / 2; j++) for (let i = -W / 2; i < W / 2; i++) {
+    const [cx0, cy0] = hexC(i, j), jx = (rnd() - .5) * SK * .12, jy = (rnd() - .5) * SK * .12, cx = cx0 + jx, cy = cy0 + jy;
+    const tone = .9 + rnd() * .12, cc = [.96 * tone, .78 * tone, .66 * tone], ce = [.86 * tone, .64 * tone, .54 * tone], cn = [.72, .52, .5];
+    const vs = []; for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3, r = SK * .56 * (.94 + rnd() * .1); vs.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    for (let k = 0; k < 6; k++) { const a = vs[k], b = vs[(k + 1) % 6]; pos.push(cx, cy, SKZ, a[0], a[1], SKZ, b[0], b[1], SKZ); col.push(...cn, ...ce, ...ce); line.push(a[0], a[1], SKZ + 50, b[0], b[1], SKZ + 50); }
+    void cc;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const fm = base(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }), 1); fm.userData.noDepth = true; L5.add(new THREE.Mesh(g, fm));
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(line, 3)); L5.add(new THREE.LineSegments(lg, base(new THREE.LineBasicMaterial({ color: 0x9c6a58, transparent: true }), .55)));
+  // 피부 결(주름)
+  const wm = base(new THREE.LineBasicMaterial({ color: 0x8a5a48, transparent: true }), .5);
+  for (let k = 0; k < 26; k++) { const y0 = oy + (rnd() - .5) * H * SK * .8, pts = []; for (let j = 0; j <= 60; j++) { const x = ox + (j / 60 - .5) * W * SK; pts.push(V(x, y0 + Math.sin(j * .3 + k) * SK * 1.2 + (rnd() - .5) * SK * .2, SKZ + 80)); } L5.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wm)); }
+}
+
+const oneCell = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 6 + k * Math.PI / 3; return V(CELL.x + SK * .56 * Math.cos(a), CELL.y + SK * .56 * Math.sin(a), SKZ + 120); })), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false }));
+scene.add(oneCell);
+
+// 팔 피부 결: 가까이서 본 피부 주름 그물(약 1 mm 칸)
+function skinTex() {
+  const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+  const k = 40, s = n / k, P = []; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) P.push([(i + .5 + (rnd() - .5) * .7) * s, (j + .5 + (rnd() - .5) * .7) * s]);
+  const at = (i, j) => P[((j + k) % k) * k + (i + k) % k];
+  g.strokeStyle = 'rgba(120,70,50,.24)'; g.lineWidth = 2;
+  for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) for (const [di, dj] of [[1, 0], [0, 1], [1, 1]]) { if (di && dj && rnd() < .5) continue; const p = at(i, j), q = at(i + di, j + dj), qx = q[0] + (i + di >= k ? n : 0), qy = q[1] + (j + dj >= k ? n : 0); for (const [ox, oy] of [[0, 0], [-n, 0], [0, -n], [-n, -n]]) { g.beginPath(); g.moveTo(p[0] + ox, p[1] + oy); g.lineTo(qx + ox, qy + oy); g.stroke(); } }
+  g.fillStyle = 'rgba(110,60,40,.25)'; for (let m = 0; m < 160; m++) { g.beginPath(); g.arc(rnd() * n, rnd() * n, 1.6, 0, 6.3); g.fill(); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(12, 16); tx.anisotropy = 4; return tx;
+}
+
+// L6 · L7 가을이(미터 단위로 만들고 1e9배): 오른팔 아래팔 앞면이 원점
+const ZA = .045, Z0 = ZA + .0336; // 아래팔 중심선 z, 그 앞면(원점)
+const L6 = new THREE.Group(); L6.scale.setScalar(1e9); L6.position.set(0, 0, -Z0 * 1e9); scene.add(L6);
+const PM = (x, y, z) => V(x * 1e9, y * 1e9, (z - Z0) * 1e9);
+const ACT = {};
+{ const C = { skin: 0xe0a47c, hood: 0xf28c28, hoodD: 0xd9731a, hair: 0x9a4f22, pants: 0x2b2d3a, shoe: 0xf2f2f2, eye: 0xffaa00, lap: 0xc9ccd3 };
+  const M = c => base(mat(c, { roughness: .7 }), 1);
+  const add = (geo, c, p, r = [0, 0, 0], s = [1, 1, 1], parent = L6) => { const o = new THREE.Mesh(geo, typeof c === 'number' ? M(c) : c); Array.isArray(p) ? o.position.set(...p) : o.position.copy(p); o.rotation.set(...r); o.scale.set(...s); parent.add(o); return o; };
+  const limb = (a, b, r0, r1, c, parent = L6) => { const d = b.clone().sub(a), L = d.length(), o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, L, 18), typeof c === 'number' ? M(c) : c); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); parent.add(o); return o; };
+  const ball = (p, r, c, s = [1, 1, 1], parent = L6) => add(new THREE.SphereGeometry(r, 24, 18), c, p, [0, 0, 0], s, parent);
+  // 다리 · 신발
+  limb(V(.035, -.36, -.15), V(.03, -1.08, -.15), .075, .062, C.pants); limb(V(.175, -.36, -.15), V(.18, -1.08, -.15), .075, .062, C.pants);
+  add(new THREE.BoxGeometry(.1, .06, .2), C.shoe, [.03, -1.12, -.12]); add(new THREE.BoxGeometry(.1, .06, .2), C.shoe, [.18, -1.12, -.12]);
+  // 오버핏 주황 후드
+  add(new THREE.CylinderGeometry(.215, .235, .66, 28), C.hood, [.105, -.04, -.15], [0, 0, 0], [1, 1, .66]);
+  ball(V(.105, .27, -.15), .215, C.hood, [1, .3, .66]);
+  ball(V(-.09, .22, -.15), .068, C.hood); ball(V(.3, .22, -.15), .068, C.hood);
+  add(new THREE.BoxGeometry(.22, .1, .02), C.hoodD, [.105, -.24, -.005]);                 // 앞주머니
+  add(new THREE.TorusGeometry(.12, .055, 12, 24, Math.PI * 1.2), C.hoodD, [.105, .29, -.24], [-.5, 0, Math.PI * -.1]); // 모자
+  limb(V(.08, .26, -.06), V(.07, .14, -.03), .006, .006, 0xfafafa); limb(V(.13, .26, -.06), V(.14, .15, -.03), .006, .006, 0xfafafa); // 끈
+  limb(V(.105, .27, -.15), V(.105, .33, -.15), .05, .045, C.skin);                         // 목
+  // 머리 · 얼굴
+  const head = new THREE.Group(); head.position.set(.105, .41, -.15); L6.add(head); ACT.head = head;
+  ball(V(0, 0, 0), .115, C.skin, [1, 1.05, 1], head);
+  ball(V(0, .03, -.025), .123, C.hair, [1.03, 1.02, 1], head);                            // 뒤통수 머리
+  for (const [x, y, s] of [[-.06, .085, .05], [-.015, .1, .055], [.035, .095, .052], [.075, .075, .045]]) ball(V(x, y, .075), s, C.hair, [1.1, .6, .6], head); // 앞머리
+  limb(V(-.105, .03, .03), V(-.112, -.06, .045), .012, .004, C.hair, head); limb(V(.105, .03, .03), V(.11, -.07, .04), .012, .004, C.hair, head); // 잔머리
+  for (const x of [-.04, .04]) { ball(V(x, -.005, .1), .019, C.eye, [1, 1.15, .6], head); ball(V(x + .006, .006, .11), .006, 0xffffff, [1, 1, 1], head); }
+  for (const x of [-.06, .06]) ball(V(x, -.04, .095), .016, 0xff9aa2, [1.4, .7, .3], head).material.userData.base = .55;
+  add(new THREE.TorusGeometry(.018, .0035, 6, 16, Math.PI), 0x9b3b2b, [0, -.05, .108], [0, 0, Math.PI], [1, 1, 1], head); // 웃는 입
+  // 낮은 포니테일 + 주황 끈
+  const tail = new THREE.Group(); tail.position.set(0, -.04, -.11); head.add(tail); ACT.tail = tail;
+  ball(V(0, 0, 0), .028, C.hood, [1, 1, 1], tail);
+  limb(V(0, -.01, -.01), V(0, -.2, -.05), .04, .012, C.hair, tail);
+  // 오른팔: 걷어 올린 소매 → 아래팔(원점이 이 위에 있다) → 손
+  limb(V(-.105, .22, -.15), V(-.125, .01, ZA - .01), .062, .056, C.hood);
+  add(new THREE.TorusGeometry(.04, .013, 10, 24), C.hoodD, [-.118, .0, ZA], [0, Math.PI / 2, 0]);  // 걷어 올린 소매 끝
+  { const fa = limb(V(-.115, 0, ZA), V(.17, 0, ZA), .036, .03, C.skin); fa.geometry.dispose(); fa.geometry = new THREE.CylinderGeometry(.03, .036, .285, 64); fa.material = base(mat(C.skin, { roughness: .75, map: skinTex() }), 1); }
+  ball(V(.195, 0, ZA), .036, C.skin, [1.25, .8, .9]);
+  // 왼팔: 노트북을 옆구리에 낀다
+  limb(V(.325, .22, -.15), V(.375, -.02, -.13), .06, .055, C.hood);
+  add(new THREE.TorusGeometry(.04, .013, 10, 20), C.hoodD, [.377, -.035, -.13], [Math.PI / 2, 0, .2]);
+  limb(V(.377, -.04, -.13), V(.36, -.25, -.06), .034, .029, C.skin); ball(V(.357, -.275, -.055), .033, C.skin, [.9, 1.2, .9]);
+  add(new THREE.BoxGeometry(.022, .23, .32), C.lap, [.425, -.14, -.12], [0, 0, .08]);
+  add(new THREE.BoxGeometry(.004, .05, .05), 0xf28c28, [.437, -.1, -.03], [0, 0, .08]);   // 노트북 스티커
+  // 발밑 그림자
+  const sh = add(new THREE.CircleGeometry(.34, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true }), [.105, -1.15, -.12], [-Math.PI / 2, 0, 0], [1, .55, 1]); sh.material.userData.base = .35;
+}
+
+// ── 이름표 · 카메라
+const LB = document.getElementById('labels4'), labels = [];
+function label(text, color, at, vis, cls = '') { const el = document.createElement('div'); el.className = 'lb ' + cls; el.style.color = color; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = text; LB.appendChild(el); labels.push({ el, at, vis }); }
+label('고친 자리', '#36d07f', () => V(-.7, 1.6, 0), t => win(t, .8, 4.6));
+label('수선 중인 곳', '#ffe08a', () => SPOT, t => win(t, 7.2, 11));
+label('핵', '#cbb2ff', () => NUC.clone().add(V(6400, -3800, 300)), t => dw(t, 4e4, 3e5));
+label('세포막', '#f3dcc8', () => CELL.clone().add(V(-11200, 10400, -1500)), t => dw(t, 4.5e4, 3e5));
+label('미토콘드리아', '#f2a65a', () => MITO, t => dw(t, 5e4, 3e5));
+label('표피 세포 하나', '#ffffff', () => CELL.clone().add(V(0, -SK * .42, SKZ - CELL.z)), t => dw(t, 6e5, 5e6), 'pill');
+label('가을이', '#f28c28', () => PM(.26, .44, -.15), t => dw(t, 2e9, 1e13));
+
+const DIR = V(-.08, .14, 1).normalize(), BODY = PM(.105, -.25, -.15), ORG = V(0, 0, 0);
+const CHL = CHC.clone().add(V(0, 600, 0));
+const LOOK = [[1500, ORG], [8e3, CHL], [2.4e4, CHL], [7e4, CELL], [6e5, CELL], [5e6, ORG], [3e8, ORG], [3e9, BODY]];
+function lookAt(d) { const l = Math.log(d); if (l <= Math.log(LOOK[0][0])) return ORG.clone();
+  for (let j = 1; j < LOOK.length; j++) if (d <= LOOK[j][0]) return LOOK[j - 1][1].clone().lerp(LOOK[j][1], ss(Math.log(LOOK[j - 1][0]), Math.log(LOOK[j][0]), l));
+  return BODY.clone(); }
+function cam(t) {
+  const d = camD(t), look = lookAt(d), sway = t > ZT1 ? Math.sin((t - ZT1) * .25) * .12 : 0, dir = DIR.clone().applyAxisAngle(V(0, 1, 0), sway);
+  camera.position.copy(look).addScaledVector(dir, d); camera.near = d / 300; camera.far = d * 200; camera.updateProjectionMatrix(); camera.lookAt(look);
+  return d;
+}
+
+function update(t, d) {
+  const al = (a, b, c, e) => ss(a, b, d) * (1 - ss(c, e, d));
+  setA(L1, 1 - ss(70, 160, d));
+  const a2 = al(30, 110, 6e3, 1.6e4); setA(L2, a2); twinkle(spark2, t, a2 + (1 - ss(70, 160, d)));
+  const a3 = al(2.5e3, 7e3, 7e4, 1.8e5); setA(L3, a3); twinkle(spark3, t, a3 * (1 - ss(2.5e4, 6e4, d)));
+  const a4 = al(3e4, 7e4, 6e5, 2e6); setA(L4, a4); twinkle(spark4, t, a4 * (1 - ss(3e5, 8e5, d)));
+  setA(L5, al(1.2e5, 5e5, 4e6, 1.1e7));
+  setA(L6, ss(2.2e6, 7e6, d));
+  const oc = dw(t, 4e5, 6e6); oneCell.material.opacity = oc; oneCell.visible = oc > .01;
+  // 가을이: 숨쉬기 · 고개 · 포니테일
+  ACT.head.rotation.z = Math.sin(t * .9) * .05; ACT.head.rotation.x = Math.sin(t * .6) * .03; ACT.tail.rotation.x = .1 + Math.sin(t * 1.3) * .08;
+}
+
+// ── 배경 · 글자 · 눈금
+function drawGrain() {
+  const c = document.getElementById('grain'), w = c.width = innerWidth, h = c.height = innerHeight, g = c.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+  let r = 13; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, q = (.25 + rnd() * .45) * Math.max(w, h); const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(120,104,86,.16)'); gr.addColorStop(1, 'rgba(120,104,86,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  const img = g.getImageData(0, 0, w, h), d = img.data; for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 22; d[p] += n; d[p + 1] += n; d[p + 2] += n; } g.putImageData(img, 0, 0);
+}
+const h1 = document.querySelector('#title h1'), en = document.querySelector('#title p'), cap = document.querySelector('#title .cap');
+let shownCh = -1;
+const chapterAt = t => { let k = 0; CH.forEach((c, j) => { if (t >= c.t) k = j; }); return k; };
+function setTitle(t) { const k = chapterAt(t); if (k === shownCh) return; shownCh = k; h1.style.opacity = en.style.opacity = cap.style.opacity = 0; setTimeout(() => { h1.textContent = CH[k].h; en.textContent = CH[k].e; cap.textContent = CH[k].cap || ''; h1.style.opacity = en.style.opacity = cap.style.opacity = 1; }, 380); }
+const lvB = document.querySelector('#level b'), lvS = document.querySelector('#level span'); let shownLv = -1;
+function setLevel(d) { let k = 0; LEVELS.forEach((L, j) => { if (d >= L[0]) k = j; }); if (k === shownLv) return; shownLv = k; lvB.textContent = LEVELS[k][1]; lvS.textContent = LEVELS[k][2]; }
+const scaleBar = document.querySelector('#scale .bar'), scaleTxt = document.querySelector('#scale span');
+const UNITS = [[1e9, 'm'], [1e7, 'cm'], [1e6, 'mm'], [1e3, 'μm'], [1, 'nm']];
+function setScale(d) {
+  const ppu = innerHeight / 2 / (d * Math.tan(camera.fov * Math.PI / 360)), lim = Math.min(260, innerWidth * .38);
+  let v = Math.pow(10, Math.floor(Math.log10(lim / ppu)));
+  for (const m of [5, 2, 1]) if (m * v * ppu <= lim) { v *= m; break; }
+  const [u, name] = UNITS.find(([u]) => v >= u);
+  scaleBar.style.width = (v * ppu).toFixed(0) + 'px'; scaleTxt.textContent = +(v / u).toPrecision(3) + ' ' + name;
+}
+const pv = V(0, 0, 0);
+function placeLabels(t) {
+  const W = innerWidth, H = innerHeight;
+  for (const L of labels) {
+    const a = L.vis(t); if (a < .02) { L.el.style.opacity = 0; continue; }
+    pv.copy(L.at(t)).project(camera); if (pv.z > 1) { L.el.style.opacity = 0; continue; }
+    const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, wEl = L.el.offsetWidth || 120, flip = x + wEl + 12 > W;
+    L.el.style.opacity = a; L.el.style.flexDirection = flip ? 'row-reverse' : 'row'; L.el.style.transform = `translate(${(flip ? x - wEl : x).toFixed(1)}px,${(y - 10).toFixed(1)}px)`;
+  }
+}
+
+
+return { END, size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 50 : 36; camera.updateProjectionMatrix(); }, step(T) { const d = cam(T); update(T, d); renderer.render(scene, camera); setTitle(T); setLevel(d); setScale(d); placeLabels(T); }, reset() { shownCh = -1; shownLv = -1; }, leave() {}, CHx: CH.map(c => ({ t: c.t, h: c.h })), level: true };
+})());
+
+
+// ═══════════ 하나로 잇기: 네 부분을 한 시간 축에 차례로 놓는다 ═══════════
+const NOTES = ['1부 · 복제 분기점', '2부 · 분기점에서 말단까지', '3부 · 수선', '4부 · 멀어지기'];
+const OFF = []; { let o = 0; for (const p of PARTS) { OFF.push(o); o += p.END; } }
+const END = OFF[3] + PARTS[3].END;
+const CH = []; PARTS.forEach((p, k) => p.CHx.forEach((c, j) => CH.push({ t: OFF[k] + c.t, h: c.h, part: k, first: j === 0 })));
+const partAt = G => { let k = 0; OFF.forEach((o, j) => { if (G >= o) k = j; }); return k; };
+function drawGrain() {
+  const c = document.getElementById('grain'), w = c.width = innerWidth, h = c.height = innerHeight, g = c.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+  let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 7; k++) { const x = rnd() * w, y = rnd() * h, q = (.25 + rnd() * .45) * Math.max(w, h); const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(120,104,86,.16)'); gr.addColorStop(1, 'rgba(120,104,86,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  const img = g.getImageData(0, 0, w, h), d = img.data; for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 22; d[p] += n; d[p + 1] += n; d[p + 2] += n; } g.putImageData(img, 0, 0);
+}
+const chapterAt = G => { let k = 0; CH.forEach((c, j) => { if (G >= c.t) k = j; }); return k; };
+const glEl = document.getElementById('gl'), lbs = [1, 2, 3, 4].map(k => document.getElementById('labels' + k));
+const levelBox = document.getElementById('level'), noteEl = document.getElementById('note'), legendEl = document.getElementById('legend');
+let active = -1, lastG = -1, dip = false;
+function enter(k, G) {
+  dip = active === k - 1 && G - OFF[k] < 1 && G >= lastG; // 이어서 재생해 넘어왔을 때만 새 장면이 서서히 떠오른다
+  if (active >= 0) PARTS[active].leave();
+  active = k; glEl.style.opacity = dip ? 0 : 1;
+  lbs.forEach((l, j) => { l.style.display = j === k ? 'block' : 'none'; });
+  PARTS[k].reset(); levelBox.style.opacity = PARTS[k].level ? 1 : 0; if (k !== 0) legendEl.style.opacity = 0; noteEl.textContent = NOTES[k];
+}
+// ── 재생 · 속도 · 되감기
+const params = new URLSearchParams(location.search);
+let T = Number(params.get('t')) || 0, playing = !params.has('t'), last = performance.now(), rate = 1;
+const RATES = [1, 1.25, 1.5, 2];
+const playBtn = document.getElementById('play'), speedBtn = document.getElementById('speed'), track = document.getElementById('track'), fill = track.querySelector('.fill'), knob = track.querySelector('.knob'), chap = document.getElementById('chap'), ctl = document.getElementById('ctl');
+CH.forEach(c => { const d = document.createElement('div'); d.className = 'tick'; d.style.left = (c.t / END * 100) + '%'; track.appendChild(d); });
+track.setAttribute('aria-valuemax', END);
+try { rate = RATES.includes(+localStorage.getItem('johamin-dna-rate')) ? +localStorage.getItem('johamin-dna-rate') : 1; } catch (e) { rate = 1; }
+const showRate = () => { speedBtn.textContent = rate + '×'; speedBtn.setAttribute('aria-label', `재생 속도 ${rate}배`); };
+showRate();
+speedBtn.onclick = () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; showRate(); try { localStorage.setItem('johamin-dna-rate', rate); } catch (e) {} wake(); };
+const setPlay = v => { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; playBtn.setAttribute('aria-label', v ? '멈춤' : '재생'); };
+setPlay(playing);
+playBtn.onclick = () => { if (T >= END) T = 0; setPlay(!playing); wake(); };
+const seekTo = e => { const r = track.getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width, 0, 1) * END; wake(); };
+track.addEventListener('pointerdown', e => { track.setPointerCapture(e.pointerId); seekTo(e); track.onpointermove = seekTo; });
+track.addEventListener('pointerup', () => { track.onpointermove = null; });
+const jump = d => { const k = chapterAt(T) + d; T = CH[clamp(k, 0, CH.length - 1)].t + .01; wake(); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { location.href = '../'; return; }
+  if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
+  else if (e.key === 'ArrowRight') jump(1); else if (e.key === 'ArrowLeft') jump(T - CH[chapterAt(T)].t < 1.5 ? -1 : 0);
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); rate = RATES[clamp(RATES.indexOf(rate) + (e.key === 'ArrowUp' ? 1 : -1), 0, RATES.length - 1)]; showRate(); wake(); }
+});
+let idle; function wake() { ctl.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => { if (playing) ctl.classList.add('idle'); }, 2600); }
+addEventListener('pointermove', wake); addEventListener('pointerdown', wake); wake();
+
+
+track.querySelectorAll('.tick').forEach((el, j) => { if (CH[j].first && CH[j].part) el.classList.add('part'); });
+function resize() { for (const p of PARTS) p.size(); drawGrain(); }
+addEventListener('resize', resize); resize();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (playing) { T += dt * rate; if (T >= END) { T = END; setPlay(false); wake(); } }
+  const k = partAt(Math.min(T, END - 1e-6)); if (k !== active) enter(k, T);
+  const local = Math.min(T - OFF[k], PARTS[k].END);
+  PARTS[k].step(local);
+  if (dip) { const a = ss(0, .8, local); glEl.style.opacity = a.toFixed(3); if (a >= 1 || T < lastG) { glEl.style.opacity = 1; dip = false; } }
+  lastG = T;
+  fill.style.width = knob.style.left = (T / END * 100) + '%'; track.setAttribute('aria-valuenow', T.toFixed(0));
+  chap.textContent = `${k + 1}부 · ${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

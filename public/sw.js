@@ -52,8 +52,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    // 피직스 캐슬 · 별의 일생은 따로 된 페이지: 앱 첫 화면(SHELL)으로 저장하면 안 된다. 인터넷 먼저, 안 되면 저장해 둔 것.
-    if (/\/(physics-castle|stellar-life)(\/|$)/.test(url.pathname)) event.respondWith(castle(request));
+    // 피직스 캐슬 · 별의 일생 · DNA 복제는 따로 된 페이지: 앱 첫 화면(SHELL)으로 저장하면 안 된다. 인터넷 먼저, 안 되면 저장해 둔 것.
+    if (/\/(physics-castle|stellar-life|dna-replication)(\/|$)/.test(url.pathname)) event.respondWith(castle(request));
     else if (request.mode === 'navigate') event.respondWith(page(request));
     else event.respondWith(asset(request));
   } else if (url.hostname === 'cdn.jsdelivr.net') {

@@ -34,8 +34,8 @@ export const finalMenu: SubjectGroup = {
         // 7.5.0~: 기말 「05 DNA 복제」 카드(교과서 046~049쪽 · 판서 · 수업 필기 정리). 실험은 학습 메뉴 맨 앞 그대로.
         // 7.11.0~: 박상영T는 왼쪽 기본 개념(개념 하나만 짧게) · 오른쪽 실전(원래 덱, id 그대로)으로 나뉜다.
         { id: 'biology-park-final-group', kind: 'group', name: '박상영T', direction: 'left', symbol: '✳', description: '왼쪽은 개념 하나만 짧게 묻는 기본 개념, 오른쪽은 실전 문제와 수행평가 실험.', children: [
-          { id: 'biology-park-final', kind: 'deck', name: '실전', fullName: '생물(박상영T · 기말)', direction: 'right', symbol: '✳', description: 'DNA 복제: 메셀슨-스탈 · 복제원점 · 선도와 지연 가닥 · 교정과 수선 · 텔로미어 · 원핵과 진핵 + 수행평가 대비 실험(DNA 추출 · NanoDrop).', cards: biologyParkFinalCards, lab: 'dna', figures: true },
-          { id: 'biology-park-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(박상영T · 기본 개념)', direction: 'left', symbol: '✳', description: 'DNA 복제의 개념 하나만 짧게 물어요. 메셀슨-스탈 · 복제원점 · 풀림 · 합성 · 교정과 수선 · 텔로미어 · 염색질까지 10단원.', cards: biologyParkBasicFinalCards },
+          { id: 'biology-park-final', kind: 'deck', name: '실전', fullName: '생물(박상영T · 기말)', direction: 'right', symbol: '✳', description: 'DNA 복제: 메셀슨-스탈 · 복제원점 · 선도와 지연 가닥 · 교정과 수선 · 텔로미어 · 원핵과 진핵 + 수행평가 대비 실험(DNA 추출 · NanoDrop).', cards: biologyParkFinalCards, lab: ['dnafilm', 'dna'], figures: true },
+          { id: 'biology-park-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(박상영T · 기본 개념)', direction: 'left', symbol: '✳', description: 'DNA 복제의 개념 하나만 짧게 물어요. 메셀슨-스탈 · 복제원점 · 풀림 · 합성 · 교정과 수선 · 텔로미어 · 염색질까지 10단원.', cards: biologyParkBasicFinalCards, lab: 'dnafilm' },
         ] },
         // 기말 조용민T: 「Ⅱ. 유전자의 발현」 2·3단원(26~44쪽). 중간고사 때 지운 카드를 씨앗으로 새로 씀.
         // 7.13.0~: 조용민T도 박상영T처럼 왼쪽 기본 개념(개념 하나만 짧게) · 오른쪽 실전(원래 덱, id 그대로)으로 나뉜다.

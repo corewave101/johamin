@@ -13,7 +13,7 @@ assert.equal(park.direction, 'left');
 const deck = park.children.find(n => n.id === 'biology-park-final');
 assert.equal(deck.direction, 'right');
 assert.equal(deck.cards, cards);
-assert.equal(deck.lab, 'dna');
+assert.deepEqual(deck.lab, ['dnafilm', 'dna']); // 7.14.0~: DNA 복제 3D 애니메이션 + 수행평가 실험
 assert.equal(deck.figures, true);
 assert.equal(deck.fullName, '생물(박상영T · 기말)');
 
