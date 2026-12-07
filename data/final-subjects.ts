@@ -9,8 +9,9 @@ import { astronomyJeonFinalCards, astronomyJeonFinalWritten } from './astronomy-
 import { astronomyHwangFinalCards, astronomyHwangFinalWritten } from './astronomy-hwang-final-cards';
 import { physicsYangFinalCards, physicsYangFinalWritten } from './physics-yang-final-cards';
 import { koreanFinalCards, koreanFinalWritten } from './korean-final-cards';
-import { biologyJoFinalCards, biologyJoFinalWritten } from './biology-jo-final-cards';
+import { biologyJoFinalCards, biologyJoFinalWritten, biologyJoBasicFinalCards } from './biology-jo-final-cards';
 import { biologyParkFinalCards } from './biology-park-final-cards';
+import { biologyParkBasicFinalCards } from './biology-park-basic-final-cards';
 
 // 기말고사 메뉴. 중간고사 카드(data/swipe-subjects.ts의 subjectMenu)는 /midterm/ 보관함으로 옮겼다.
 // 처음 화면에서 ↓는 뒤로 갈 곳이 없어서 수학 자리로 쓴다(↑는 중간고사 바로가기).
@@ -31,9 +32,17 @@ export const finalMenu: SubjectGroup = {
       { id: 'biology-final-group', kind: 'group', name: '생물', direction: 'up', symbol: '✳', description: '공부할 선생님 파트를 골라요.', children: [
         // 5.0.0~: 박상영T 수행평가(구강상피세포 DNA 추출 · NanoDrop) 대비 실험 장면 + 개념 정리.
         // 7.5.0~: 기말 「05 DNA 복제」 카드(교과서 046~049쪽 · 판서 · 수업 필기 정리). 실험은 학습 메뉴 맨 앞 그대로.
-        { id: 'biology-park-final', kind: 'deck', name: '박상영T', fullName: '생물(박상영T · 기말)', direction: 'left', symbol: '✳', description: 'DNA 복제: 메셀슨-스탈 · 복제원점 · 선도와 지연 가닥 · 교정과 수선 · 텔로미어 · 원핵과 진핵 + 수행평가 대비 실험(DNA 추출 · NanoDrop).', cards: biologyParkFinalCards, lab: 'dna', figures: true },
+        // 7.11.0~: 박상영T는 왼쪽 기본 개념(개념 하나만 짧게) · 오른쪽 실전(원래 덱, id 그대로)으로 나뉜다.
+        { id: 'biology-park-final-group', kind: 'group', name: '박상영T', direction: 'left', symbol: '✳', description: '왼쪽은 개념 하나만 짧게 묻는 기본 개념, 오른쪽은 실전 문제와 수행평가 실험.', children: [
+          { id: 'biology-park-final', kind: 'deck', name: '실전', fullName: '생물(박상영T · 기말)', direction: 'right', symbol: '✳', description: 'DNA 복제: 메셀슨-스탈 · 복제원점 · 선도와 지연 가닥 · 교정과 수선 · 텔로미어 · 원핵과 진핵 + 수행평가 대비 실험(DNA 추출 · NanoDrop).', cards: biologyParkFinalCards, lab: 'dna', figures: true },
+          { id: 'biology-park-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(박상영T · 기본 개념)', direction: 'left', symbol: '✳', description: 'DNA 복제의 개념 하나만 짧게 물어요. 메셀슨-스탈 · 복제원점 · 풀림 · 합성 · 교정과 수선 · 텔로미어 · 염색질까지 10단원.', cards: biologyParkBasicFinalCards },
+        ] },
         // 기말 조용민T: 「Ⅱ. 유전자의 발현」 2·3단원(26~44쪽). 중간고사 때 지운 카드를 씨앗으로 새로 씀.
-        { id: 'biology-jo-final', kind: 'deck', name: '조용민T', fullName: '생물(조용민T · 기말)', direction: 'right', symbol: '✳', description: '유전자 발현 조절(젖당 오페론 · 염색질 · 특수전사인자 · 선택적 스플라이싱) · 세포 분화와 발생(myoD · Hox · iPS).', cards: biologyJoFinalCards, writtenQuestions: biologyJoFinalWritten, figures: true },
+        // 7.13.0~: 조용민T도 박상영T처럼 왼쪽 기본 개념(개념 하나만 짧게) · 오른쪽 실전(원래 덱, id 그대로)으로 나뉜다.
+        { id: 'biology-jo-final-group', kind: 'group', name: '조용민T', direction: 'right', symbol: '✳', description: '왼쪽은 개념 하나만 짧게 묻는 기본 개념, 오른쪽은 상황 · 표 · 그림을 읽는 실전 문제.', children: [
+          { id: 'biology-jo-final', kind: 'deck', name: '실전', fullName: '생물(조용민T · 기말)', direction: 'right', symbol: '✳', description: '유전자 발현 조절(젖당 오페론 · 염색질 · 특수전사인자 · 선택적 스플라이싱) · 세포 분화와 발생(myoD · Hox · iPS).', cards: biologyJoFinalCards, writtenQuestions: biologyJoFinalWritten, figures: true },
+          { id: 'biology-jo-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(조용민T · 기본 개념)', direction: 'left', symbol: '✳', description: '유전자 발현의 개념 하나만 짧게 물어요. 젖당 오페론 · 염색질 · 인핸서 · 스플라이싱과 분해 · 세포 분화 · Hox · iPS까지 7단원.', cards: biologyJoBasicFinalCards },
+        ] },
       ] },
       { id: 'astronomy-final-group', kind: 'group', name: '지구과학', direction: 'left', symbol: '✦', description: '왼쪽은 황윤환T, 오른쪽은 전효진T. 공부할 파트를 골라요.', children: [
         { id: 'astronomy-hwang-final', kind: 'deck', name: '황윤환T', fullName: '행성우주과학(황윤환T · 기말)', direction: 'left', symbol: '✦', description: 'CCD와 CMOS · 노출 · DSLR 천체 촬영 · 토성 관측과 영상 처리 · 태양 자전 주기.', cards: astronomyHwangFinalCards, writtenQuestions: astronomyHwangFinalWritten },

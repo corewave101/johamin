@@ -14,4 +14,13 @@ assert.deepEqual(hits('"쉬이."가 아니라 굿거리장단 춤이 하는 일�
 assert.deepEqual(hits('잃은 것과 든 것의 대비가 드러내는 것은?'), []);
 assert.ok(fs.readFileSync('components/swipe/LaminatedCard.tsx', 'utf8').includes('<QuestionText text={question} />'));
 assert.ok(fs.readFileSync('app/swipe.css', 'utf8').includes('.q-negation'));
-console.log('PASS: 틀린 것 고르기 강조');
+// 7.13.0~ 묻는 말 줄: 물음표로 끝나는 마지막 줄만 굵게(q-ask), 앞뒤 상황 · 자료 줄은 q-given. 물음표 줄이 없으면 그대로.
+const askSrc = src.match(/export const askLine = (.+);\n/)[1];
+const askLine = eval(askSrc.replace(": string[]", ""));
+assert.equal(askLine(['포도당이 다 떨어졌다.', '늘어나는 것끼리 묶은 것은?']), 1);
+assert.equal(askLine(['짝지은 것은?', '(가)는 「흰 바람벽이 있어」, (나)는 「별 헤는 밤」이다.']), 0);
+assert.equal(askLine(['「뉴욕제과점」', '이 작품의 갈래는? (답을 하나만 쓰세요.)']), 1);
+assert.equal(askLine(['ㄱ. 첫째', 'ㄴ. 둘째']), -1);
+const css = fs.readFileSync('app/swipe.css', 'utf8');
+assert.ok(css.includes('.q-ask') && css.includes('.q-given'));
+console.log('PASS: 틀린 것 고르기 강조 · 묻는 말 줄');

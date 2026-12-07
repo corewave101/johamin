@@ -3,15 +3,21 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
 require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, f);
-const { biologyJoFinalCards: cards, biologyJoFinalWritten: written, BIOLOGY_JO_FINAL_TOPICS: topics } = require('../data/biology-jo-final-cards.ts');
+const { biologyJoFinalCards: cards, biologyJoFinalWritten: written, biologyJoBasicFinalCards: basic, BIOLOGY_JO_FINAL_TOPICS: topics } = require('../data/biology-jo-final-cards.ts');
 const { finalMenu } = require('../data/final-subjects.ts');
 
-// 과학(→) → 생물(↑) → 조용민T(→), 박상영T(←) 자리는 그대로
+// 과학(→) → 생물(↑) → 조용민T(→) → 실전(→) · 기본 개념(←). 박상영T(←) 자리는 그대로
 const bio = finalMenu.children.find(n => n.id === 'science').children.find(n => n.id === 'biology-final-group');
 assert.equal(bio.direction, 'up');
-const deck = bio.children.find(n => n.id === 'biology-jo-final');
+const jo = bio.children.find(n => n.id === 'biology-jo-final-group');
+assert.equal(jo.direction, 'right');
+assert.equal(new Set(jo.children.map(n => n.direction)).size, jo.children.length, 'directions differ');
+const deck = jo.children.find(n => n.id === 'biology-jo-final');
 assert.equal(deck.direction, 'right');
-assert.equal(bio.children.find(n => n.id === 'biology-park-final').direction, 'left');
+const basicDeck = jo.children.find(n => n.id === 'biology-jo-basic-final');
+assert.equal(basicDeck.direction, 'left');
+assert.equal(basicDeck.cards, basic);
+assert.equal(bio.children.find(n => n.id === 'biology-park-final-group').direction, 'left');
 assert.equal(deck.cards, cards);
 assert.equal(deck.writtenQuestions, written);
 
@@ -73,4 +79,23 @@ assert.equal(ab.answers[ab.correct], '단백질 ' + mrnas.map((m, i) => m.split(
 const mut = cards.find(c => c.question.includes('억제자를 못 만드는'));
 assert.equal(mut.answers[mut.correct], 'Ⅱ와 Ⅲ');
 
-console.log(`PASS: 생물 조용민T 기말 26~44쪽 ${cards.length}장 · 서술형 ${written.length}`);
+// 기본 개념: 개념 하나만 짧게(질문 60자 · 보기 30자 이하), 실전 문제를 그대로 다시 쓰지 않고, 단원을 빠짐없이.
+assert.ok(basic.length >= 40, `${basic.length} basic cards`);
+assert.equal(new Set(basic.map(c => c.id)).size, basic.length);
+assert.ok(basic.every(c => /^biology-jo-basic-final-\d{3}$/.test(c.id)), 'basic ids');
+assert.equal(new Set(basic.map(c => c.question)).size, basic.length);
+const hard = new Set(cards.map(c => c.question));
+for (const c of basic) {
+  assert.ok(!hard.has(c.question) && !c.figure, c.id);
+  assert.ok(topics.includes(c.topic), c.id);
+  assert.equal(new Set(Object.values(c.answers)).size, 4, c.id);
+  assert.ok([...c.question].length <= 60, `${c.id} question`);
+  assert.ok(Object.values(c.answers).every(a => [...a].length <= 30), `${c.id} answers`);
+  assert.ok(c.explanation.length > 16 && c.explanation.endsWith('.') && !/[①②③④]/.test(c.explanation), c.id);
+  assert.ok(c.source.page >= 26 && c.source.page <= 44, c.id);
+}
+for (const t of topics) assert.ok(basic.some(c => c.topic === t), `basic topic ${t}`);
+const { cards: exported } = require('../scripts/export-cards.cjs');
+assert.equal(exported.filter(r => r.deck_id === 'biology-jo-basic-final').length, basic.length);
+
+console.log(`PASS: 생물 조용민T 기말 26~44쪽 실전 ${cards.length}장 · 기본 개념 ${basic.length}장 · 서술형 ${written.length}`);

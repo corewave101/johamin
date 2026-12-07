@@ -1,7 +1,14 @@
 /* Base reset shared by every screen. Card game styles live in scene.css and swipe.css. */
+/* 옛한글 글꼴(7.13.1~): 첫가끝 자모만 담은 글꼴(Noto Sans CJK KR에서 떼어 냄, public/fonts/OFL.txt). unicode-range라서
+   옛한글이 화면에 나올 때만 받고, 다른 글자는 그대로 Pretendard다. 아이패드 기본 글꼴은 일부 옛자모를 한 글자로 못 모아서
+   아래아 · 받침이 흩어졌다. 이 글꼴은 조합 규칙을 모든 브라우저가 켜는 ccmp에 넣어 두었다(scripts/make-old-hangul-font.py). */
+@font-face { font-family: "Johamin Old Hangul"; src: url('/fonts/old-hangul-400.woff2') format('woff2'); font-weight: 100 549; font-display: block;
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF, U+3165-318E, U+302E-302F; }
+@font-face { font-family: "Johamin Old Hangul"; src: url('/fonts/old-hangul-700.woff2') format('woff2'); font-weight: 550 950; font-display: block;
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF, U+3165-318E, U+302E-302F; }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100svh; background: #c9a87a; color: #2b2118; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+body { margin: 0; min-height: 100svh; background: #c9a87a; color: #2b2118; font-family: "Johamin Old Hangul", "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
 button, input, textarea, select { font: inherit; color: inherit; }
 /* 옛한글(첫가끝 자모)이 든 글은 글자 간격 0(7.10.2~): Safari는 자모마다 간격을 넣어 아래아 · 받침이 옆으로 밀린다.
