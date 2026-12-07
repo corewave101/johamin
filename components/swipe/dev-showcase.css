@@ -1,0 +1,58 @@
+/* 개발자 모드 · 카드 진열장(7.12.0~). 위쪽 막대(거르기 · 정렬) + 4열 진열장. 칸은 minmax(0, 1fr)로 못 박는다(Safari가 내용 크기로 넓히지 않게). */
+.dev-shelf { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr); background: rgba(18, 22, 30, .78);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--ink); }
+.dev-shelf-bar { display: grid; gap: 8px; padding: max(10px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 10px max(14px, env(safe-area-inset-left, 0px));
+  background: rgba(250, 245, 236, .96); box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .6); }
+.dev-shelf-title { display: flex; align-items: baseline; gap: 10px; }
+.dev-shelf-title strong { font-size: 17px; font-weight: 800; }
+.dev-shelf-title small { font-size: 13px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.dev-shelf-close { margin-left: auto; padding: 6px 14px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 800; color: var(--theme-ink, #4a2b00);
+  background: var(--theme-soft, #f6d266); cursor: pointer; }
+.dev-shelf-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.dev-field { display: grid; gap: 2px; min-width: 0; flex: 0 1 auto; }
+.dev-field span { font-size: 11px; font-weight: 800; color: var(--ink-soft); }
+.dev-field select, .dev-field input { min-width: 0; max-width: 100%; height: 34px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(42, 31, 22, .22);
+  font: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+.dev-field-deck { flex: 1 1 260px; }
+.dev-field-deck select { width: 100%; }
+.dev-field-search { flex: 0 1 160px; }
+.dev-field-search input { width: 100%; }
+.dev-toggles { display: flex; gap: 6px; }
+.dev-toggles button { height: 34px; padding: 0 12px; border-radius: 9px; border: 1.5px solid rgba(42, 31, 22, .22); font: inherit; font-size: 13px; font-weight: 800;
+  color: var(--ink-soft); background: #fff; cursor: pointer; }
+.dev-toggles button[aria-pressed="true"] { border-color: var(--theme-deep, #b67c14); color: var(--theme-ink, #4a2b00); background: var(--theme-light, #fff4c4); }
+.dev-shelf-close:focus-visible, .dev-toggles button:focus-visible, .dev-field select:focus-visible, .dev-field input:focus-visible, .dev-no:focus-visible {
+  outline: 2px solid var(--theme-base, #e8b931); outline-offset: 2px; }
+
+.dev-shelf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 12px; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; padding: 14px max(14px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+@media (max-width: 900px) { .dev-shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dev-shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+@media (max-width: 420px) { .dev-shelf-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.dev-tile { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 10px 11px 11px; border-radius: 14px; background: #fbf7ef;
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, .7); border-top: 4px solid var(--theme-base, #e8b931); }
+.dev-tile.is-written { border-top-color: #6b7fd6; }
+.dev-tile-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dev-no { flex-shrink: 0; padding: 2px 8px; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #fff; background: #2a1f16; cursor: pointer; }
+.dev-topic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; color: var(--theme-deep, #b67c14); }
+.dev-badge { flex-shrink: 0; margin-left: auto; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; color: #3d4ea8; background: #e4e8fb; }
+.dev-badge.is-missed { color: #a3221b; background: #fbe3e1; }
+.dev-badge + .dev-badge { margin-left: 0; }
+.dev-figure { display: block; width: 100%; height: auto; max-height: 160px; object-fit: contain; border-radius: 8px; background: #fff; }
+.dev-passage { margin: 0; max-height: 7.5em; overflow-y: auto; padding: 6px 8px; border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-line;
+  color: var(--ink-soft); background: rgba(42, 31, 22, .06); }
+.dev-question { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.dev-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dev-answers li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 4px 7px; border-radius: 7px;
+  font-size: 13px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; background: rgba(42, 31, 22, .05); }
+.dev-answers li b { font-size: 11px; color: var(--ink-soft); }
+.dev-answers li.is-correct { font-weight: 800; color: #14532d; background: #d6f0dc; box-shadow: inset 0 0 0 1.5px #3c9a5a; }
+.dev-note { padding-top: 6px; border-top: 1px dashed rgba(42, 31, 22, .2); font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+.dev-note p { margin: 0; }
+.dev-note ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-soft); }
+.dev-source { margin: 0; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.dev-empty { grid-column: 1 / -1; margin: 40px 0; text-align: center; font-weight: 700; color: #fff; }
+.dev-toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 61; translate: -50% 0; max-width: calc(100vw - 32px);
+  padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(20, 16, 12, .88); overflow-wrap: anywhere; }

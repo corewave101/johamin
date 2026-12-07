@@ -1,13 +1,17 @@
 // 설정(≡) 버튼(5.0.0~): 소리 · 답 가리기 · 카드 크기 · 갑툭튀 · 롯데 로고 · 업데이트 확인을 한곳에 모았다.
 // 버튼은 화면 위에 떠 있고, 끌어서 옮기면 왼쪽 · 오른쪽 가장자리에 붙는다(위치는 이 기기에 기억, lib/settings.ts).
 // 정보 코딩 연습장(/elice/)은 위쪽 막대의 elice-dock을 그대로 쓴다.
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+// 7.12.0~: 맨 아래 '개발자 모드' → 비밀번호 → 카드 진열장(DevShowcase, 처음 화면에 안 섞이게 import()로 불러온다).
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from 'react';
 import AppStatus from './AppStatus';
 import { isMuted, onMutedChange, setMuted } from '../../lib/sound';
 import { answerView, onAnswerViewChange, setAnswerView } from '../../lib/answer-view';
 import { CARD_SIZES, DEFAULT_CARD_SIZE, cardSize, onCardSizeChange, setCardSize, stepCardSize } from '../../lib/card-size';
 import { dockSpot, isOn, onToggle, saveDockSpot, setOn, snapDock, type DockSpot, type ToggleKey } from '../../lib/settings';
 import { isLotte } from '../../lib/exam';
+import { isUnlocked, unlock } from '../../lib/dev-mode';
+
+const DevShowcase = lazy(() => import('./DevShowcase'));
 
 const DRAG_START = 6;
 /** 기본 자리: 오른쪽 가장자리. 넓은 화면은 위쪽 막대(가호 · 진행 막대 · 연속 정답) 바로 아래,
@@ -31,7 +35,7 @@ function useToggle(key: ToggleKey) {
   return [on, (value: boolean) => setOn(key, value)] as const;
 }
 
-function Panel({ onClose, side, lower }: { onClose: () => void; side: 'left' | 'right'; lower: boolean }) {
+function Panel({ onClose, onDev, side, lower }: { onClose: () => void; onDev: () => void; side: 'left' | 'right'; lower: boolean }) {
   const [muted, setMutedState] = useState(isMuted);
   useEffect(() => onMutedChange(setMutedState), []);
   const [hidden, setHidden] = useState(() => answerView() === 'hidden');
@@ -58,6 +62,9 @@ function Panel({ onClose, side, lower }: { onClose: () => void; side: 'left' | '
     </div>,
     <Switch key="scares" label="갑툭튀" note={scares ? '하민의 가호 · 직접 만든 가호에서 나와요' : '꺼져 있어요'} on={scares} set={setScares} />,
     ...(isLotte ? [] : [<Switch key="peek" label="롯데 로고" note={peek ? '메인 화면 구석에 보여요' : '숨겨져 있어요'} on={peek} set={setPeek} />]),
+    <button key="dev" type="button" className="settings-row settings-switch settings-dev" onClick={onDev}>
+      <span><strong>개발자 모드</strong><small>카드 진열장 · 비밀번호가 필요해요</small></span>
+    </button>,
   ];
   return <>
     <div className="settings-scrim" onClick={onClose} aria-hidden="true" />
@@ -70,6 +77,37 @@ function Panel({ onClose, side, lower }: { onClose: () => void; side: 'left' | '
   </>;
 }
 
+/** 개발자 모드 비밀번호 창. 보안이 아니라 학생이 실수로 들어오지 않게 막는 문이다(lib/dev-mode.ts). */
+function DevPin({ onPass, onCancel }: { onPass: () => void; onCancel: () => void }) {
+  const [pin, setPin] = useState('');
+  const [wrong, setWrong] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => {
+    const guard = (event: KeyboardEvent) => {
+      if (event.key === 'Tab' || event.key === 'Enter') return;
+      if (event.key === 'Escape') { event.preventDefault(); onCancel(); }
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', guard, true);
+    return () => window.removeEventListener('keydown', guard, true);
+  }, [onCancel]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (unlock(pin)) onPass();
+    else { setWrong(true); setPin(''); input.current?.focus(); }
+  };
+  return <div className="dev-pin" role="dialog" aria-modal="true" aria-label="개발자 모드 비밀번호" onClick={event => { if (event.target === event.currentTarget) onCancel(); }}>
+    <form onSubmit={submit}>
+      <strong>개발자 모드</strong>
+      <input ref={input} type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={pin} aria-label="비밀번호"
+        onChange={event => { setPin(event.target.value); setWrong(false); }} />
+      <small role="alert">{wrong ? '비밀번호가 달라요' : ''}</small>
+      <div className="dev-pin-actions"><button type="button" onClick={onCancel}>닫기</button><button type="submit">열기</button></div>
+    </form>
+  </div>;
+}
+
 export default function SettingsDock() {
   const [spot, setSpot] = useState<DockSpot>(() => dockSpot() ?? defaultSpot());
   const [open, setOpen] = useState(false);
@@ -77,6 +115,9 @@ export default function SettingsDock() {
   const pointer = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => { setOpen(false); button.current?.focus(); }, []);
+  const [dev, setDev] = useState<'off' | 'pin' | 'shelf'>('off');
+  const closeDev = useCallback(() => { setDev('off'); button.current?.focus(); }, []);
+  const openDev = useCallback(() => { setOpen(false); setDev(isUnlocked() ? 'shelf' : 'pin'); }, []);
   useEffect(() => {
     if (!open) return;
     // 열려 있는 동안 방향키 · Esc가 카드나 메뉴를 움직이지 않게 막는다.
@@ -121,6 +162,8 @@ export default function SettingsDock() {
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setOpen(o => !o); } }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
     </button>
-    {open && <Panel onClose={close} side={spot.side} lower={spot.y > 0.5} />}
+    {open && <Panel onClose={close} onDev={openDev} side={spot.side} lower={spot.y > 0.5} />}
+    {dev === 'pin' && <DevPin onPass={() => setDev('shelf')} onCancel={closeDev} />}
+    {dev === 'shelf' && <Suspense fallback={null}><DevShowcase onClose={closeDev} /></Suspense>}
   </>;
 }
