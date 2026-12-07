@@ -11,7 +11,7 @@ const bio = finalMenu.children.find(n => n.id === 'science').children.find(n => 
 assert.equal(bio.direction, 'up');
 const deck = bio.children.find(n => n.id === 'biology-jo-final');
 assert.equal(deck.direction, 'right');
-assert.equal(bio.children.find(n => n.id === 'biology-park-final').direction, 'left');
+assert.equal(bio.children.find(n => n.id === 'biology-park-final-group').direction, 'left');
 assert.equal(deck.cards, cards);
 assert.equal(deck.writtenQuestions, written);
 

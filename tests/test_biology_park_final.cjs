@@ -6,10 +6,12 @@ require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileS
 const { biologyParkFinalCards: cards, BIOLOGY_PARK_FINAL_TOPICS: topics } = require('../data/biology-park-final-cards.ts');
 const { finalMenu } = require('../data/final-subjects.ts');
 
-// 과학(→) → 생물(↑) → 박상영T(←). 수행평가 실험(lab 'dna')은 그대로 둔다.
+// 과학(→) → 생물(↑) → 박상영T(←) → 실전(→). 수행평가 실험(lab 'dna')은 그대로 둔다. 7.11.0~ 왼쪽은 기본 개념.
 const bio = finalMenu.children.find(n => n.id === 'science').children.find(n => n.id === 'biology-final-group');
-const deck = bio.children.find(n => n.id === 'biology-park-final');
-assert.equal(deck.direction, 'left');
+const park = bio.children.find(n => n.id === 'biology-park-final-group');
+assert.equal(park.direction, 'left');
+const deck = park.children.find(n => n.id === 'biology-park-final');
+assert.equal(deck.direction, 'right');
 assert.equal(deck.cards, cards);
 assert.equal(deck.lab, 'dna');
 assert.equal(deck.figures, true);
