@@ -55,3 +55,15 @@
 }
 @keyframes settings-sheet { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) { .settings-panel, .settings-fab { animation: none; transition: none; } }
+
+/* 개발자 모드(7.12.0~): 비밀번호 창(SettingsDock) */
+.dev-pin { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(10, 14, 24, .5); }
+.dev-pin form { display: grid; gap: 10px; width: min(300px, 100%); padding: 18px; border-radius: 18px; background: rgba(250, 245, 236, .98); color: var(--ink);
+  box-shadow: 0 20px 40px -18px rgba(0, 0, 0, .7); }
+.dev-pin strong { font-size: 16px; font-weight: 800; }
+.dev-pin input { height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(42, 31, 22, .25); font: inherit; font-size: 20px; letter-spacing: .3em; text-align: center; background: #fff; }
+.dev-pin small { min-height: 1.2em; font-size: 12px; font-weight: 700; color: #a3221b; }
+.dev-pin-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.dev-pin-actions button { padding: 7px 14px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; color: var(--ink); background: rgba(42, 31, 22, .08); }
+.dev-pin-actions button[type="submit"] { color: var(--theme-ink, #4a2b00); background: var(--theme-soft, #f6d266); }
+.dev-pin input:focus-visible, .dev-pin-actions button:focus-visible { outline: 2px solid var(--theme-base, #e8b931); outline-offset: 2px; }
