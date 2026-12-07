@@ -6,12 +6,19 @@ const examplesFor = (topic: string) => socialSungFinalCards
   .filter(card => card.topic === topic)
   .map(card => ({ id: card.id, context: card.question, explanation: card.explanation, sourceNote: `성신제T · ${card.source?.label} · ${card.source?.page}쪽` }));
 
+// DB 카드의 단원(topic): 학습지 대주제로 나눈 이름(2026-12-07). 에디션 이름은 코드 카드에만 남아 있다.
+// '관련 문제 연습'은 DB 카드를 단원으로 거르므로 둘 다 넣는다.
+const dbTopics: Record<string, string[]> = {
+  '213': ['세계의 인구 분포와 성장', '인구 구조', '인구 피라미드와 인구 문제'],
+  '214': ['인구 변천과 인구 지표', '국제 인구 이동'],
+};
+
 const lessonOf = (key: string, summary: string, sections: ConceptLesson['sections']): ConceptLesson => {
   const edition = socialSungFinalEditions.find(e => e.key === key);
   if (!edition) throw new Error(`No edition ${key}`);
   return {
     id: `social-sung-final-concept-${key}`, deckId: 'social-sung-final', title: `${edition.name} · ${edition.source.label}`, summary, sections,
-    topicKeys: [edition.name], sourceNote: `성신제T 학습지 ${key} · ${edition.source.label}`,
+    topicKeys: [edition.name, ...(dbTopics[key] ?? [])], sourceNote: `성신제T 학습지 ${key} · ${edition.source.label}`,
     examplesLabel: '이 에디션의 문제', examples: examplesFor(edition.name),
   };
 };
