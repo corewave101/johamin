@@ -9,7 +9,7 @@ import { astronomyJeonFinalCards, astronomyJeonFinalWritten } from './astronomy-
 import { astronomyHwangFinalCards, astronomyHwangFinalWritten } from './astronomy-hwang-final-cards';
 import { physicsYangFinalCards, physicsYangFinalWritten } from './physics-yang-final-cards';
 import { koreanFinalCards, koreanFinalWritten } from './korean-final-cards';
-import { biologyJoFinalCards, biologyJoFinalWritten } from './biology-jo-final-cards';
+import { biologyJoFinalCards, biologyJoFinalWritten, biologyJoBasicFinalCards } from './biology-jo-final-cards';
 import { biologyParkFinalCards } from './biology-park-final-cards';
 import { biologyParkBasicFinalCards } from './biology-park-basic-final-cards';
 
@@ -38,7 +38,11 @@ export const finalMenu: SubjectGroup = {
           { id: 'biology-park-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(박상영T · 기본 개념)', direction: 'left', symbol: '✳', description: 'DNA 복제의 개념 하나만 짧게 물어요. 메셀슨-스탈 · 복제원점 · 풀림 · 합성 · 교정과 수선 · 텔로미어 · 염색질까지 10단원.', cards: biologyParkBasicFinalCards },
         ] },
         // 기말 조용민T: 「Ⅱ. 유전자의 발현」 2·3단원(26~44쪽). 중간고사 때 지운 카드를 씨앗으로 새로 씀.
-        { id: 'biology-jo-final', kind: 'deck', name: '조용민T', fullName: '생물(조용민T · 기말)', direction: 'right', symbol: '✳', description: '유전자 발현 조절(젖당 오페론 · 염색질 · 특수전사인자 · 선택적 스플라이싱) · 세포 분화와 발생(myoD · Hox · iPS).', cards: biologyJoFinalCards, writtenQuestions: biologyJoFinalWritten, figures: true },
+        // 7.13.0~: 조용민T도 박상영T처럼 왼쪽 기본 개념(개념 하나만 짧게) · 오른쪽 실전(원래 덱, id 그대로)으로 나뉜다.
+        { id: 'biology-jo-final-group', kind: 'group', name: '조용민T', direction: 'right', symbol: '✳', description: '왼쪽은 개념 하나만 짧게 묻는 기본 개념, 오른쪽은 상황 · 표 · 그림을 읽는 실전 문제.', children: [
+          { id: 'biology-jo-final', kind: 'deck', name: '실전', fullName: '생물(조용민T · 기말)', direction: 'right', symbol: '✳', description: '유전자 발현 조절(젖당 오페론 · 염색질 · 특수전사인자 · 선택적 스플라이싱) · 세포 분화와 발생(myoD · Hox · iPS).', cards: biologyJoFinalCards, writtenQuestions: biologyJoFinalWritten, figures: true },
+          { id: 'biology-jo-basic-final', kind: 'deck', name: '기본 개념', fullName: '생물(조용민T · 기본 개념)', direction: 'left', symbol: '✳', description: '유전자 발현의 개념 하나만 짧게 물어요. 젖당 오페론 · 염색질 · 인핸서 · 스플라이싱과 분해 · 세포 분화 · Hox · iPS까지 7단원.', cards: biologyJoBasicFinalCards },
+        ] },
       ] },
       { id: 'astronomy-final-group', kind: 'group', name: '지구과학', direction: 'left', symbol: '✦', description: '왼쪽은 황윤환T, 오른쪽은 전효진T. 공부할 파트를 골라요.', children: [
         { id: 'astronomy-hwang-final', kind: 'deck', name: '황윤환T', fullName: '행성우주과학(황윤환T · 기말)', direction: 'left', symbol: '✦', description: 'CCD와 CMOS · 노출 · DSLR 천체 촬영 · 토성 관측과 영상 처리 · 태양 자전 주기.', cards: astronomyHwangFinalCards, writtenQuestions: astronomyHwangFinalWritten },

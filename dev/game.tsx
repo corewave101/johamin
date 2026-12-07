@@ -4,6 +4,7 @@
  *   ?n=<수>         카드 앞에서부터 n장만
  *   ?only=figure    그림 카드만 · ?only=passage 지문 카드만 (그림 칸 · 지문 칸 확인용)
  *   ?topic=<단원>   그 단원 카드만 (예: ?deck=korean-final&topic=우리말과 매체의 변천)
+ *   ?ids=<번호,…>   id가 그 번호로 끝나는 카드만, 적은 순서대로 (예: ?deck=biology-jo-final&ids=052,037)
  *   ?screen=menu    과목 메뉴(기말) 처음 화면
  * 빌드는 index.html만 묶어서 이 페이지는 사이트에 안 나간다. 스크린샷은 scripts/shots.py.
  */
@@ -50,6 +51,8 @@ if (only === 'figure') cards = cards.filter(card => card.figure);
 if (only === 'passage') cards = cards.filter(card => card.passage);
 const topic = params.get('topic');
 if (topic) cards = cards.filter(card => card.topic === topic);
+const ids = params.get('ids');
+if (ids) cards = ids.split(',').map(id => cards.find(card => card.id.endsWith(id))!).filter(Boolean);
 const n = Number(params.get('n'));
 if (n > 0) cards = cards.slice(0, n);
 // 스크립트(scripts/shots.py)가 정답을 찾아 연속 정답 화면을 만들 수 있게.
