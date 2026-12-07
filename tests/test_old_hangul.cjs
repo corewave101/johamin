@@ -17,4 +17,18 @@ assert.ok(jamo.length > 0 && jamo.every(ch => OLD_HANGUL.test(ch)), '중세 국�
 assert.match(fs.readFileSync('app/globals.css', 'utf8'), /\[data-yet\]\s*\{\s*letter-spacing:\s*0 !important;\s*\}/, 'data-yet 글자 간격 0');
 assert.ok(lib.includes("setAttribute('data-yet', '')") && lib.includes('MutationObserver'), '글이 바뀌어도 다시 붙인다');
 for (const file of ['app/main.tsx', 'dev/game.tsx']) assert.ok(fs.readFileSync(file, 'utf8').includes('guardOldHangulSpacing();'), `${file}에서 켠다`);
-console.log('PASS: 옛한글이 든 글은 글자 간격 0(아이패드 Safari에서 자모가 밀리지 않음).');
+
+// 옛한글 글꼴(7.13.1): 아이패드 기본 글꼴은 일부 옛자모를 못 모아서 글자가 흩어졌다. 첫가끝 자모만 담은 글꼴을 맨 앞에 둔다.
+const globals = fs.readFileSync('app/globals.css', 'utf8');
+const faces = globals.match(/@font-face \{ font-family: "Johamin Old Hangul";[^}]+\}/g) || [];
+assert.equal(faces.length, 2, '옛한글 글꼴 두 굵기(400 · 700)');
+for (const face of faces) {
+  assert.match(face, /unicode-range: U\+1100-11FF, U\+A960-A97F, U\+D7B0-D7FF/, '옛한글 자모에만 쓴다(다른 글자는 Pretendard 그대로)');
+  const file = face.match(/url\('\/(fonts\/old-hangul-\d+\.woff2)'\)/)[1];
+  const size = fs.statSync(`public/${file}`).size;
+  assert.ok(size > 50_000 && size < 160_000, `${file} 크기 ${size}`);
+}
+assert.match(globals, /body \{[^}]*font-family: "Johamin Old Hangul", "Pretendard Variable"/, '글꼴 목록 맨 앞');
+assert.ok(fs.readFileSync('public/fonts/OFL.txt', 'utf8').includes('SIL OPEN FONT LICENSE Version 1.1'), 'OFL 라이선스');
+assert.ok(fs.readFileSync('scripts/make-old-hangul-font.py', 'utf8').includes("'ljmo', 'vjmo', 'tjmo'"), '글꼴 만드는 법');
+console.log('PASS: 옛한글은 글자 간격 0 + 옛한글 글꼴(아이패드에서 자모가 흩어지지 않음).');
