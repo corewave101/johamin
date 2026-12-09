@@ -114,6 +114,7 @@ export default function SettingsDock() {
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const pointer = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const dragged = useRef(false);
   const close = useCallback(() => { setOpen(false); button.current?.focus(); }, []);
   const [dev, setDev] = useState<'off' | 'pin' | 'shelf'>('off');
   const closeDev = useCallback(() => { setDev('off'); button.current?.focus(); }, []);
@@ -132,6 +133,7 @@ export default function SettingsDock() {
 
   const down = (event: PointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
+    dragged.current = false;
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -147,9 +149,17 @@ export default function SettingsDock() {
     if (!p || p.id !== event.pointerId) return;
     pointer.current = null;
     if (p.moved) {
+      dragged.current = true;
       const next = snapDock(event.clientX, event.clientY, window.innerWidth, window.innerHeight);
       setSpot(next); saveDockSpot(next); setDrag(null);
-    } else setOpen(o => !o);
+    }
+  };
+  // 7.14.1~: 여는 건 pointerup이 아니라 click에서. pointerup에서 열면 바로 깔린 설정 바탕막(settings-scrim)이
+  // 패드 Safari가 뒤따라 보내는 click을 받아 곧장 닫아 버려서, 탭으로는 안 열리고 끌어 본 뒤에야 열렸다.
+  // 끌어서 옮긴 직후의 click(마우스)은 건너뛴다.
+  const click = () => {
+    if (dragged.current) { dragged.current = false; return; }
+    setOpen(o => !o);
   };
   const cancel = () => { pointer.current = null; setDrag(null); };
   const style = (drag
@@ -158,7 +168,7 @@ export default function SettingsDock() {
   return <>
     <button ref={button} type="button" className={`settings-fab glass${drag ? ' is-dragging' : ''}${open ? ' is-open' : ''}`} style={style}
       aria-label="설정" aria-expanded={open} aria-haspopup="dialog" title="설정 · 끌어서 옮기기"
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClick={click}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setOpen(o => !o); } }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
     </button>

@@ -533,7 +533,8 @@
 .back-top strong { font-size: 16px; font-weight: 800; line-height: 1.4; word-break: keep-all; }
 .back-correct .swipe-result-icon { background: #3f8f5a; }
 .back-wrong .swipe-result-icon { background: #b3263a; }
-.back-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+/* 7.14.1~: 글 칸도 touch-action: none — 세로로 끌어도 카드가 넘어가게. 긴 해설은 SwipeGame이 손가락 따라 직접 굴린다(휠은 그대로). */
+.back-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: none; }
 .back-question { font-size: 13px; line-height: 1.5; color: var(--ink-soft); word-break: keep-all; }
 .back-explanation { margin-top: 8px; font-size: 15px; line-height: 1.7; word-break: keep-all; }
 .back-source { margin-top: 8px; font-size: 11.5px; color: var(--ink-soft); }
