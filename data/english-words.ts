@@ -204,7 +204,7 @@ function others(rows: WordRow[], index: number): string[] {
 /** 단어 행 → 4지선다(영단어 = 큰 글씨, 보기 = 품사 + 뜻). 7.8.0~ 기말 단어(english-final-words.ts)도 같은 틀로 만든다. */
 export function makeWordCards(rows: WordRow[], opts: { idPrefix: string; units: readonly string[]; source: (unit: number, page: number) => string }): SwipeCard[] {
   return rows.map((row, index) => {
-    const [word, pos, meaning, trap, context, unit, page, review] = row;
+    const [word, pos, meaning, trap, context, unit, page] = row;
     const custom = context.startsWith('!');
     const [a, b] = others(rows, index);
     return {
@@ -213,7 +213,8 @@ export function makeWordCards(rows: WordRow[], opts: { idPrefix: string; units: 
       question: custom ? context.slice(1) : `“${context}” 속 뜻과 품사는?`,
       answers: Object.fromEntries(directions.map((direction, i) => [direction, [label(pos, meaning), trap, a, b][i]])) as Record<Direction, string>,
       correct: 'up' as Direction,
-      explanation: (custom ? `${word}: ${posName[pos]} "${meaning}"의 뜻이다.` : `${word}: 본문에서 ${posName[pos]} "${meaning}"의 뜻으로 쓰였다.`) + (review ? ` (☆ ${review})` : ''),
+      explanation: (custom ? `${word}: ${posName[pos]} "${meaning}"의 뜻이다.` : `${word}: 본문에서 ${posName[pos]} "${meaning}"의 뜻으로 쓰였다.`),
+      // 필기 정정 메모(☆ review)는 학생 해설에 붙이지 않는다(2026-12-09, 해설은 정답 이유만). 검토용은 englishWordReview에 남는다.
       sourceNote: opts.source(unit, page),
     };
   });
