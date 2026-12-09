@@ -29,8 +29,9 @@ assert.equal(pick('rose').answers.up, '(동) 올라갔다(rise의 과거형)');
 assert.ok(Object.values(pick('rose').answers).includes('(명) 장미'));
 assert.ok(Object.values(pick('though').answers).includes('(접) 비록 ~이지만'));
 assert.equal(pick('noble').answers.up, '(명) 귀족');
-// 필기를 고친 단어는 해설과 검토 메모에 ☆로 남긴다.
-assert.ok(pick('weep').answers.up.startsWith('(동) 울다') && pick('weep').explanation.includes('☆'));
+// 필기를 고친 단어는 검토 메모(englishWordReview)에만 남기고, 학생이 보는 해설에는 붙이지 않는다(2026-12-09: 해설은 정답 이유만).
+assert.ok(pick('weep').answers.up.startsWith('(동) 울다') && !pick('weep').explanation.includes('☆'));
+assert.ok(englishWordReview[pick('weep').id]);
 assert.ok(Object.keys(englishWordReview).length >= 5);
 // 영어 덱 안에서 본문 문제와 함께 저장되고, 본문 문제(englishCards)는 그대로다.
 const english = subjectDecks.find(d => d.id === 'english');
