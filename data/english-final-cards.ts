@@ -20,7 +20,7 @@ const rows: Row[] = [
   ['연결사와 접속사', 'It rained heavily. The game, however, continued. 에서 however 앞뒤의 쉼표는?', ['반드시 필요하다', '없어도 된다', '앞에만 필요하다', '뒤에만 필요하다'], '연결사를 문장 중간에 넣을 때는 앞뒤를 쉼표로 끊는다. The game, however, continued.'],
   ['연결사와 접속사', '내용 사이의 관계를 나타내는 연결사와 접속사가 서로 다른 점은?', ['문법적 역할', '나타내는 의미 관계', '쓰이는 언어', '글자 수'], '연결사와 접속사는 모두 내용 사이의 관계를 나타내지만, 문법적 역할이 다르다.'],
   // 역접: 비가 많이 왔지만 경기가 계속되었다
-  ['역접', 'It rained heavily. ___, the game continued. (비가 많이 왔지만 경기가 계속되었다)', ['However', 'Although', 'Despite', 'Because'], '두 문장 사이에서 역접을 나타내는 연결사 However를 쓴다.'],
+  ['역접', 'It rained heavily. ___, the game continued. (비가 많이 왔지만 경기가 계속되었다)', ['However', 'Although', 'Despite', 'Because'], '두 문장 사이에서 역접을 나타내는 연결사 However를 쓴다. Although는 접속사, Despite는 전치사라 이 자리에 올 수 없다.'],
   ['역접', 'It rained heavily. The game continued, ___. (비가 많이 왔지만 경기가 계속되었다)', ['though', 'although', 'despite', 'because'], 'though는 연결사(부사)로 쓰일 때 문장 중간이나 끝에 올 수 있다.'],
   ['역접', '___ it rained heavily, the game continued. (비가 많이 왔지만 경기가 계속되었다)', ['Although', 'However', 'Despite', 'Therefore'], '뒤에 주어-동사(it rained)가 오므로 역접 접속사 Although(Though, Even though)를 쓴다.'],
   ['역접', 'The game continued ___ it rained heavily. (비가 많이 왔지만 경기가 계속되었다)', ['although', 'despite', 'however', 'therefore'], '두 절(The game continued / it rained heavily)을 한 문장으로 잇는 역접 접속사 although를 쓴다.'],
@@ -30,7 +30,7 @@ const rows: Row[] = [
   ['역접', '실제로 비가 많이 왔던 일을 두고 "비가 많이 왔지만"이라고 할 때 알맞은 것은?', ['Even though', 'Even if', 'However', 'Despite'], 'even though는 실제 사실을 두고 "~이지만"이라는 뜻이다.'],
   ['역접', '역접의 연결사와 접속사 양쪽에 모두 쓰이는 단어는?', ['though', 'however', 'although', 'despite'], 'though는 접속사(비록 ~이지만)로도, 연결사(그래도, 그러나)로도 쓰인다.'],
   // 인과: 길이 막혀서 늦었다
-  ['인과', 'The road was blocked. ___, we arrived late. (길이 막혀서 늦었다)', ['Therefore', 'Because', 'Because of', 'Although'], '두 문장 사이에서 결과를 이끄는 연결사 Therefore(Thus)를 쓴다.'],
+  ['인과', 'The road was blocked. ___, we arrived late. (길이 막혀서 늦었다)', ['Therefore', 'Because', 'Because of', 'Although'], '두 문장 사이에서 결과를 이끄는 연결사 Therefore(Thus)를 쓴다. Because는 접속사, Because of는 전치사구다.'],
   ['인과', 'The road was blocked. We, ___, arrived late. (길이 막혀서 늦었다)', ['thus', 'because', 'due to', 'although'], '결과를 나타내는 연결사 thus는 두 번째 문장 중간에 쉼표와 함께 넣을 수 있다.'],
   ['인과', '___ the road was blocked, we arrived late. (길이 막혀서 늦었다)', ['Because', 'Therefore', 'Due to', 'However'], '뒤에 주어-동사(the road was blocked)가 오므로 인과 접속사 Because(As, Since)를 쓴다.'],
   ['인과', 'We arrived late ___ the road was blocked. (길이 막혀서 늦었다)', ['since', 'due to', 'therefore', 'despite'], '두 절을 이어 원인을 나타내는 접속사 since(because, as)를 쓴다.'],

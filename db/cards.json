@@ -114524,7 +114524,7 @@
         "Because"
       ],
       "criteria": [],
-      "explanation": "두 문장 사이에서 역접을 나타내는 연결사 However를 쓴다.",
+      "explanation": "두 문장 사이에서 역접을 나타내는 연결사 However를 쓴다. Although는 접속사, Despite는 전치사라 이 자리에 올 수 없다.",
       "source_label": "진달래T 학습지 추가 1번",
       "source_page": 1,
       "source_slide": null,
@@ -114722,7 +114722,7 @@
         "Although"
       ],
       "criteria": [],
-      "explanation": "두 문장 사이에서 결과를 이끄는 연결사 Therefore(Thus)를 쓴다.",
+      "explanation": "두 문장 사이에서 결과를 이끄는 연결사 Therefore(Thus)를 쓴다. Because는 접속사, Because of는 전치사구다.",
       "source_label": "진달래T 학습지 추가 1번",
       "source_page": 1,
       "source_slide": null,
