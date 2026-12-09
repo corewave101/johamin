@@ -13,7 +13,7 @@ const lesson = (id: string, title: string, topicKeys: string[], summary: string,
 });
 
 export const socialJoFinalConcepts: ConceptLesson[] = [
-  lesson('social-jo-final-concept-1', '자본주의의 의미 · 경제 체제', ['자본주의의 의미와 특징', '경제 체제의 분류'],
+  lesson('social-jo-final-concept-1', '자본주의의 의미 · 경제 체제', ['자본주의와 경제 체제'],
     '자본주의는 사유 재산 제도를 바탕으로 시장에서 자유로운 경제활동을 보장하는 경제 체제다. 경제 체제는 기본적인 경제 문제를 해결하는 방식에 따라 시장 경제 체제와 계획 경제 체제로 나뉜다.',
     [
       { heading: '자본주의의 의미와 특징', points: [
@@ -26,7 +26,7 @@ export const socialJoFinalConcepts: ConceptLesson[] = [
         ['계획 경제 체제', '정부의 계획과 명령, 통제'],
       ] } },
     ]),
-  lesson('social-jo-final-concept-2', '상업 자본주의 · 산업 자본주의', ['자본주의의 전개', '상업 자본주의', '산업 자본주의'],
+  lesson('social-jo-final-concept-2', '상업 자본주의 · 산업 자본주의', ['정부 역할의 변화', '상업 자본주의', '산업 자본주의'],
     '자본주의는 상업 자본주의 → 산업 자본주의 → 수정 자본주의 → 신자유주의 순으로 전개되었다. 상업 자본주의는 유통에서, 산업 자본주의는 제조업에서 이윤을 얻었다.',
     [
       { heading: '상업 자본주의 (16~18세기)', points: [
