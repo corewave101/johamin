@@ -106,7 +106,7 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
   backRef.current = back;
   const [backDrag, setBackDrag] = useState<Offset>({ x: 0, y: 0 });
   const backDragRef = useRef<Offset>({ x: 0, y: 0 });
-  const backPointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const backPointer = useRef<{ id: number; x: number; y: number; lastY: number; mode: 'scroll' | 'drag' | null } | null>(null);
   const [thrown, setThrown] = useState<{ id: number; dir: Direction; from: Offset; attempt: Attempt } | null>(null);
   const thrownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const moveBack = (offset: Offset) => { backDragRef.current = offset; setBackDrag(offset); };
@@ -287,6 +287,41 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
     else moveCard({ x: 0, y: 0 });
   };
   const cancel = () => { pointer.current = null; moveCard({ x: 0, y: 0 }); };
+  // 해설 카드 끌기(7.14.1~): 해설 글 칸이 브라우저 세로 스크롤(touch-action: pan-y)을 쥐고 있어서 패드에서 위 · 아래로
+  // 넘기면 pointercancel이 나고 카드가 제자리로 돌아왔다. 이제 글 칸도 손가락을 놓지 않고, 처음 세로로 끈 쪽에
+  // 남은 글이 있으면 그 손짓 동안은 글만 굴리고(scroll), 아니면 카드를 끈다(drag).
+  const backDown = (event: PointerEvent<HTMLElement>) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    backPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastY: event.clientY, mode: null };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const backMove = (event: PointerEvent<HTMLElement>) => {
+    const b = backPointer.current;
+    if (!b || b.id !== event.pointerId) return;
+    const x = event.clientX - b.x, y = event.clientY - b.y;
+    if (!b.mode) {
+      if (Math.hypot(x, y) < 8) return;
+      const body = event.currentTarget.querySelector<HTMLElement>('.back-body');
+      const room = body ? (y < 0 ? body.scrollHeight - body.clientHeight - body.scrollTop : body.scrollTop) : 0;
+      b.mode = Math.abs(y) > Math.abs(x) && room > 1 ? 'scroll' : 'drag';
+    }
+    if (b.mode === 'scroll') {
+      const body = event.currentTarget.querySelector<HTMLElement>('.back-body');
+      if (body) body.scrollTop -= event.clientY - b.lastY;
+      b.lastY = event.clientY;
+      return;
+    }
+    moveBack({ x, y });
+  };
+  const backUp = (event: PointerEvent<HTMLElement>) => {
+    const b = backPointer.current;
+    if (!b || b.id !== event.pointerId) return;
+    backPointer.current = null;
+    if (b.mode === 'scroll') return;
+    const x = event.clientX - b.x, y = event.clientY - b.y;
+    if (Math.hypot(x, y) >= SWIPE_DISTANCE) { backDragRef.current = { x, y }; throwBack(directionOf(x, y)); } else moveBack({ x: 0, y: 0 });
+  };
+  const backCancel = () => { backPointer.current = null; moveBack({ x: 0, y: 0 }); };
 
   // 문제 화면 동안 <html>에 in-game을 붙여 페이지 스크롤을 잠그고(정보 · 실습 화면은 해당 없음), 위쪽 막대 자리를 바꾼다.
   useEffect(() => {
@@ -369,11 +404,7 @@ export default function SwipeGame({ cards = swipeCards, deckName = '샘플 덱',
             topic={flight.card.topic} subject={flight.card.subject} question={flight.card.question} />}
           {back && last && <article key={`back-${back.id}`} className={`swipe-card swipe-back from-${back.from} back-${toneOf(last)} ${backPointer.current ? 'is-dragging' : ''}`} aria-label="해설 카드"
             style={{ '--tx': `calc(${backDrag.x}px / var(--board-zoom, 1))`, '--ty': `calc(${backDrag.y}px / var(--board-zoom, 1))`, '--rot': `${backDrag.x / 22}deg` } as CSSProperties}
-            onPointerDown={event => { if (!event.isPrimary || event.button !== 0) return; backPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
-            onPointerMove={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; moveBack({ x: event.clientX - b.x, y: event.clientY - b.y }); }}
-            onPointerUp={event => { const b = backPointer.current; if (!b || b.id !== event.pointerId) return; const x = event.clientX - b.x, y = event.clientY - b.y; backPointer.current = null;
-              if (Math.hypot(x, y) >= SWIPE_DISTANCE) { backDragRef.current = { x, y }; throwBack(directionOf(x, y)); } else moveBack({ x: 0, y: 0 }); }}
-            onPointerCancel={() => { backPointer.current = null; moveBack({ x: 0, y: 0 }); }}>
+            onPointerDown={backDown} onPointerMove={backMove} onPointerUp={backUp} onPointerCancel={backCancel}>
             <BackFace attempt={last} />
           </article>}
           {thrown && <article key={`thrown-${thrown.id}`} aria-hidden="true" className={`swipe-card swipe-back back-${toneOf(thrown.attempt)} swipe-flying fly-${thrown.dir}`}
